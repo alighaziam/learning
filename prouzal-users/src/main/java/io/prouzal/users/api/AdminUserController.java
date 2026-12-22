@@ -4,6 +4,7 @@ import io.prouzal.users.api.dto.UpdateUserStatusRequest;
 import io.prouzal.users.api.dto.UserPageResponse;
 import io.prouzal.users.api.dto.UserProfileResponse;
 import io.prouzal.users.application.AdminUserService;
+import io.prouzal.users.domain.model.UserStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -32,9 +33,10 @@ public class AdminUserController {
     @GetMapping
     public UserPageResponse search(
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) UserStatus status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return service.search(q, page, size);
+        return service.search(q, status, page, size);
     }
 
     @GetMapping("/{id}")
