@@ -4,23 +4,51 @@ Prouzal is an online learning platform built with Java, Spring Boot and Angular.
 
 ## Architecture
 
-The project starts as a modular monolith with explicit business-module boundaries.
-See [ADR-0001](docs/adr/0001-modular-monolith.md) for the architecture baseline.
+The backend starts as a **Modular Monolith** with explicit business-module
+boundaries. See [ADR-0001](docs/adr/0001-modular-monolith.md).
 
-## Backend baseline
+## Technology baseline
 
-- Java 25
-- Spring Boot 4.2.1
+- Java 25 and Spring Boot 4.2.1
 - Maven multi-module build
-- Oracle with Flyway-managed migrations (planned)
-- Spring Security and external OIDC identity provider (planned)
-- Redis and RabbitMQ integration (planned)
+- Oracle + Flyway
+- Spring Security + OAuth2/OIDC
+- Redis and RabbitMQ
+- Angular (frontend phase)
 
-## Repository layout
+## Backend modules
 
-- `prouzal-kernel`: minimal shared technical primitives
-- `prouzal-app`: application composition root and initial runtime
+| Module | Responsibility |
+|---|---|
+| `prouzal-kernel` | Minimal shared technical primitives |
+| `prouzal-identity` | Identity provider integration and principal mapping |
+| `prouzal-users` | User profiles and account-facing data |
+| `prouzal-catalog` | Course discovery and catalog |
+| `prouzal-learning` | Enrolment and learning progress |
+| `prouzal-content` | Lessons and learning assets |
+| `prouzal-assessment` | Quizzes, assignments and evaluation |
+| `prouzal-billing` | Plans, orders and payments |
+| `prouzal-notification` | Email and in-app notifications |
+| `prouzal-analytics` | Reporting and learning analytics |
+| `prouzal-app` | Composition root and deployable application |
 
-Further business modules and the Angular frontend will be introduced in tested
-vertical slices. Infrastructure services are documented separately before
-being enabled by default.
+Modules must not access another module's repositories or tables directly.
+Cross-module interaction goes through published application interfaces or
+integration events.
+
+## Local infrastructure
+
+Copy `.env.example` to `.env`, replace all placeholder passwords, then follow
+[the local infrastructure guide](infra/README.md). The Compose stack includes
+Oracle Free, Redis, RabbitMQ and a local-only Keycloak development server.
+
+## Build
+
+Requires JDK 25 and Maven 3.9+:
+
+```bash
+mvn --batch-mode verify
+```
+
+The GitHub Actions workflow runs the same Maven verification on pushes and pull
+requests. A green workflow is required before merging the foundation branch.
