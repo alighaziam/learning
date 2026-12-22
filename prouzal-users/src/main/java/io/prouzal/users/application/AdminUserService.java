@@ -6,6 +6,7 @@ import io.prouzal.users.application.mapper.UserMapper;
 import io.prouzal.users.domain.model.UserStatus;
 import io.prouzal.users.infrastructure.persistence.entity.UserEntity;
 import io.prouzal.users.infrastructure.persistence.repository.UserRepository;
+import io.prouzal.users.infrastructure.persistence.specification.UserSpecifications;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -43,10 +44,7 @@ public class AdminUserService {
         }
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         String term = query == null ? "" : query.trim();
-        Page<UserEntity> result = term.isEmpty()
-                ? repository.findAll(pageable)
-                : repository.findByEmailContainingIgnoreCaseOrDisplayNameContainingIgnoreCase(
-                        term, term, pageable);
+        Page<UserEntity> result = repository.findAll(UserSpecifications.matchingText(term), pageable);
         return new UserPageResponse(
                 result.getContent().stream().map(mapper::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
