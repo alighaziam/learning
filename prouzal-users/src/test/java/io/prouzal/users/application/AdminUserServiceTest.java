@@ -1,5 +1,6 @@
 package io.prouzal.users.application;
 
+import io.prouzal.users.api.dto.UserPageResponse;
 import io.prouzal.users.api.dto.UserProfileResponse;
 import io.prouzal.users.application.mapper.UserMapper;
 import io.prouzal.users.domain.model.UserStatus;
@@ -10,11 +11,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -49,5 +54,21 @@ class AdminUserServiceTest {
         assertThat(user.getStatus()).isEqualTo(UserStatus.SUSPENDED);
         assertThat(result.status()).isEqualTo("SUSPENDED");
         verify(repository).save(user);
+    }
+
+    @Test
+    void searchesUsingCombinedTextAndStatusSpecification() {
+        when(repository.findAll(
+                org.mockito.ArgumentMatchers.<Specification<UserEntity>>any(),
+                any(Pageable.class))).thenReturn(Page.empty());
+
+        UserPageResponse result = service.search(" learner ", UserStatus.ACTIVE, 0, 20);
+
+        assertThat(result.items()).isEmpty();
+        assertThat(result.page()).isZero();
+        assertThat(result.size()).isEqualTo(20);
+        verify(repository).findAll(
+                org.mockito.ArgumentMatchers.<Specification<UserEntity>>any(),
+                any(Pageable.class));
     }
 }
