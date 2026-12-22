@@ -28,6 +28,18 @@ public class UserProfileService {
     }
 
     @Transactional
+    public UserProfileResponse updateDisplayName(String subject, String displayName) {
+        if (displayName == null || displayName.isBlank() || displayName.length() > 160) {
+            throw new IllegalArgumentException("Display name must contain 1 to 160 characters");
+        }
+        UserEntity user = userRepository.findByExternalSubject(subject)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND, "User profile not found"));
+        user.updateProfile(user.getEmail(), displayName.trim(), clock.instant());
+        return userMapper.toResponse(userRepository.save(user));
+    }
+
+    @Transactional
     public UserProfileResponse getOrProvision(String subject, String email, String displayName) {
         if (subject == null || subject.isBlank()) {
             throw new IllegalArgumentException("Authenticated identity subject is required");
