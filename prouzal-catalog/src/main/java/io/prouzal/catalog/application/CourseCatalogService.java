@@ -6,6 +6,7 @@ import io.prouzal.catalog.domain.model.CourseStatus;
 import io.prouzal.catalog.infrastructure.persistence.entity.CourseEntity;
 import io.prouzal.catalog.infrastructure.persistence.repository.CourseRepository;
 import io.prouzal.catalog.infrastructure.persistence.specification.CourseSpecifications;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -26,6 +27,7 @@ public class CourseCatalogService {
     private final CourseRepository repository;
     private final Clock clock;
 
+    @Autowired
     public CourseCatalogService(CourseRepository repository) {
         this(repository, Clock.systemUTC());
     }
