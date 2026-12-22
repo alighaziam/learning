@@ -47,20 +47,21 @@ The `test` Spring profile uses an isolated in-memory H2 database and disables
 Flyway. It does not connect to Oracle, Redis, RabbitMQ or Keycloak. Production
 and local runtime use Oracle and the configured OIDC issuer.
 
-
 ## Profile and administration APIs
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | GET | `/api/v1/users/me` | Authenticated | Provision or retrieve the caller profile |
 | PATCH | `/api/v1/users/me` | Authenticated | Update the caller display name |
-| GET | `/api/v1/admin/users` | `ROLE_ADMIN` | Search users with server-side pagination |
+| GET | `/api/v1/admin/users` | `ROLE_ADMIN` | Search users with server-side pagination and filters |
 | GET | `/api/v1/admin/users/{id}` | `ROLE_ADMIN` | Read a user profile |
 | PATCH | `/api/v1/admin/users/{id}/status` | `ROLE_ADMIN` | Activate or suspend an account |
 
-Admin search accepts `q`, `page` (zero-based) and `size` (1–100).
-The API returns a stable page envelope with items and pagination metadata.
-Only the ADMIN realm role grants access to the administrative endpoints.
+Admin search accepts `q`, `status` (`ACTIVE` or `SUSPENDED`),
+`page` (zero-based) and `size` (1–100). Text and status filters are combined
+at the database layer through Spring Data JPA Specifications. The API returns
+a stable page envelope with items and pagination metadata. Only the ADMIN
+realm role grants access to the administrative endpoints.
 
 The user may edit their local display name. Subsequent OIDC logins synchronize
 the verified email but do not overwrite that user-managed display name.
