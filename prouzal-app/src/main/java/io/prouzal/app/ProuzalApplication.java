@@ -2,8 +2,12 @@ package io.prouzal.app;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
-@SpringBootApplication
+@SpringBootApplication(scanBasePackages = "io.prouzal")
+@EntityScan(basePackages = "io.prouzal.users.infrastructure.persistence.entity")
+@EnableJpaRepositories(basePackages = "io.prouzal.users.infrastructure.persistence.repository")
 public class ProuzalApplication {
 
     public static void main(String[] args) {
