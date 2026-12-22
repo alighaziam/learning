@@ -23,8 +23,8 @@ public final class UserSpecifications {
         String pattern = "%" + escaped + "%";
 
         return (root, criteriaQuery, criteriaBuilder) -> criteriaBuilder.or(
-                criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), pattern, '\\\\'),
-                criteriaBuilder.like(criteriaBuilder.lower(root.get("displayName")), pattern, '\\\\')
+                criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), pattern, '\\'),
+                criteriaBuilder.like(criteriaBuilder.lower(root.get("displayName")), pattern, '\\')
         );
     }
 }
