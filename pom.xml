@@ -14,8 +14,8 @@
 
     <modules>
         <module>prouzal-kernel</module>
-        <module>prouzal-identity</module>
         <module>prouzal-users</module>
+        <module>prouzal-identity</module>
         <module>prouzal-catalog</module>
         <module>prouzal-learning</module>
         <module>prouzal-content</module>
