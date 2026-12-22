@@ -12,6 +12,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -60,7 +61,7 @@ class AdminUserServiceTest {
     void searchesUsingCombinedTextAndStatusSpecification() {
         when(repository.findAll(
                 org.mockito.ArgumentMatchers.<Specification<UserEntity>>any(),
-                any(Pageable.class))).thenReturn(Page.empty());
+                any(Pageable.class))).thenReturn(Page.empty(PageRequest.of(0, 20)));
 
         UserPageResponse result = service.search(" learner ", UserStatus.ACTIVE, 0, 20);
 
