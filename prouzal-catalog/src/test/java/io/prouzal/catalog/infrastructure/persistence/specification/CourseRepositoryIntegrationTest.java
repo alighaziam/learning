@@ -13,6 +13,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 
 import java.time.Instant;
@@ -30,6 +31,7 @@ class CourseRepositoryIntegrationTest {
 
     private final CourseRepository repository;
 
+    @Autowired
     CourseRepositoryIntegrationTest(CourseRepository repository) {
         this.repository = repository;
     }
