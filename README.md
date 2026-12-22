@@ -36,6 +36,13 @@ Modules must not access another module's repositories or tables directly.
 Cross-module interaction goes through published application interfaces or
 integration events.
 
+## Implemented vertical slice
+
+The first backend slice includes OIDC JWT validation, automatic local profile
+provisioning, self-service display-name updates, ADMIN-only user search/detail
+and account activation/suspension APIs. See
+[Identity and Users API documentation](docs/identity-and-users.md).
+
 ## Local infrastructure
 
 Copy `.env.example` to `.env`, replace all placeholder passwords, then follow
