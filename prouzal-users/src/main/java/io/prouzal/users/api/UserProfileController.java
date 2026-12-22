@@ -2,8 +2,9 @@ package io.prouzal.users.api;
 
 import io.prouzal.users.api.dto.UserProfileResponse;
 import io.prouzal.users.application.UserProfileService;
+import io.prouzal.users.application.port.AuthenticatedIdentity;
+import io.prouzal.users.application.port.CurrentIdentityProvider;
 import org.springframework.http.MediaType;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -13,22 +14,19 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserProfileController {
 
     private final UserProfileService userProfileService;
+    private final CurrentIdentityProvider currentIdentityProvider;
 
-    public UserProfileController(UserProfileService userProfileService) {
+    public UserProfileController(
+            UserProfileService userProfileService,
+            CurrentIdentityProvider currentIdentityProvider) {
         this.userProfileService = userProfileService;
+        this.currentIdentityProvider = currentIdentityProvider;
     }
 
     @GetMapping("/me")
-    public UserProfileResponse currentUser(JwtAuthenticationToken authentication) {
-        var jwt = authentication.getToken();
-        String name = jwt.getClaimAsString("name");
-        if (name == null || name.isBlank()) {
-            name = jwt.getClaimAsString("preferred_username");
-        }
+    public UserProfileResponse currentUser() {
+        AuthenticatedIdentity identity = currentIdentityProvider.currentIdentity();
         return userProfileService.getOrProvision(
-                jwt.getSubject(),
-                jwt.getClaimAsString("email"),
-                name
-        );
+                identity.subject(), identity.email(), identity.displayName());
     }
 }
