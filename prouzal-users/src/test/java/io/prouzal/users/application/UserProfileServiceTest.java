@@ -1,7 +1,7 @@
 package io.prouzal.users.application;
 
 import io.prouzal.users.api.dto.UserProfileResponse;
-import io.prouzal.users.application.mapper.UserMapper;
+import io.prouzal.users.application.mapper.UserMapper;\nimport io.prouzal.users.domain.model.UserStatus;\nimport org.springframework.security.access.AccessDeniedException;
 import io.prouzal.users.infrastructure.persistence.entity.UserEntity;
 import io.prouzal.users.infrastructure.persistence.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +13,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;\nimport static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
