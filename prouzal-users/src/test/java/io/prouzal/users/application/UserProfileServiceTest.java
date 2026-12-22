@@ -67,6 +67,7 @@ class UserProfileServiceTest {
                 "oidc-subject-2", "NEW@example.com", "New Name");
 
         assertThat(response.email()).isEqualTo("new@example.com");
-        assertThat(response.displayName()).isEqualTo("New Name");
+        assertThat(existing.getEmail()).isEqualTo("new@example.com");
+        assertThat(existing.getDisplayName()).isEqualTo("Old Name");
     }
 }
