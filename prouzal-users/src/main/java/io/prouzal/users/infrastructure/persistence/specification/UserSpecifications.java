@@ -1,5 +1,6 @@
 package io.prouzal.users.infrastructure.persistence.specification;
 
+import io.prouzal.users.domain.model.UserStatus;
 import io.prouzal.users.infrastructure.persistence.entity.UserEntity;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -26,5 +27,13 @@ public final class UserSpecifications {
                 criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), pattern, '\\'),
                 criteriaBuilder.like(criteriaBuilder.lower(root.get("displayName")), pattern, '\\')
         );
+    }
+
+    public static Specification<UserEntity> hasStatus(UserStatus status) {
+        if (status == null) {
+            return (root, criteriaQuery, criteriaBuilder) -> criteriaBuilder.conjunction();
+        }
+        return (root, criteriaQuery, criteriaBuilder) ->
+                criteriaBuilder.equal(root.get("status"), status);
     }
 }
