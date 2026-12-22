@@ -65,6 +65,14 @@ public class UserEntity {
         this.updatedAt = now;
     }
 
+    public void changeStatus(UserStatus status, Instant now) {
+        if (status == null) {
+            throw new IllegalArgumentException("User status is required");
+        }
+        this.status = status;
+        this.updatedAt = now;
+    }
+
     public String getId() { return id; }
     public String getExternalSubject() { return externalSubject; }
     public String getEmail() { return email; }
