@@ -4,9 +4,9 @@ import io.prouzal.users.api.dto.UserProfileResponse;
 import io.prouzal.users.application.mapper.UserMapper;
 import io.prouzal.users.infrastructure.persistence.entity.UserEntity;
 import io.prouzal.users.infrastructure.persistence.repository.UserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -27,8 +27,12 @@ class UserProfileServiceTest {
     @Mock
     UserMapper userMapper;
 
-    @InjectMocks
     UserProfileService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new UserProfileService(userRepository, userMapper);
+    }
 
     @Test
     void provisionsProfileForFirstAuthenticatedLogin() {
