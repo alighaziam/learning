@@ -7,17 +7,16 @@ import io.prouzal.users.domain.model.UserStatus;
 import io.prouzal.users.infrastructure.persistence.entity.UserEntity;
 import io.prouzal.users.infrastructure.persistence.repository.UserRepository;
 import io.prouzal.users.infrastructure.persistence.specification.UserSpecifications;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
-import java.time.Instant;
 
 @Service
 public class AdminUserService {
@@ -38,13 +37,15 @@ public class AdminUserService {
     }
 
     @Transactional(readOnly = true)
-    public UserPageResponse search(String query, int page, int size) {
+    public UserPageResponse search(String query, UserStatus status, int page, int size) {
         if (page < 0 || size < 1 || size > 100) {
             throw new IllegalArgumentException("Page must be non-negative and size must be between 1 and 100");
         }
         PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         String term = query == null ? "" : query.trim();
-        Page<UserEntity> result = repository.findAll(UserSpecifications.matchingText(term), pageable);
+        Page<UserEntity> result = repository.findAll(
+                UserSpecifications.matchingText(term).and(UserSpecifications.hasStatus(status)),
+                pageable);
         return new UserPageResponse(
                 result.getContent().stream().map(mapper::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
