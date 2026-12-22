@@ -6,6 +6,7 @@ import io.prouzal.users.domain.model.UserStatus;
 import io.prouzal.users.infrastructure.persistence.entity.UserEntity;
 import io.prouzal.users.infrastructure.persistence.repository.UserRepository;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,7 @@ public class UserProfileService {
     private final UserMapper userMapper;
     private final Clock clock;
 
+    @Autowired
     public UserProfileService(UserRepository userRepository, UserMapper userMapper) {
         this(userRepository, userMapper, Clock.systemUTC());
     }
