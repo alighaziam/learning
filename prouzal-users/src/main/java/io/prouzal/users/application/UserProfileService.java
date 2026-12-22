@@ -1,0 +1,50 @@
+package io.prouzal.users.application;
+
+import io.prouzal.users.api.dto.UserProfileResponse;
+import io.prouzal.users.application.mapper.UserMapper;
+import io.prouzal.users.infrastructure.persistence.entity.UserEntity;
+import io.prouzal.users.infrastructure.persistence.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Clock;
+import java.time.Instant;
+
+@Service
+public class UserProfileService {
+
+    private final UserRepository userRepository;
+    private final UserMapper userMapper;
+    private final Clock clock;
+
+    public UserProfileService(UserRepository userRepository, UserMapper userMapper) {
+        this(userRepository, userMapper, Clock.systemUTC());
+    }
+
+    UserProfileService(UserRepository userRepository, UserMapper userMapper, Clock clock) {
+        this.userRepository = userRepository;
+        this.userMapper = userMapper;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public UserProfileResponse getOrProvision(String subject, String email, String displayName) {
+        if (subject == null || subject.isBlank()) {
+            throw new IllegalArgumentException("Authenticated identity subject is required");
+        }
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Authenticated identity email is required");
+        }
+        String safeName = displayName == null || displayName.isBlank() ? email : displayName.trim();
+        Instant now = clock.instant();
+
+        UserEntity user = userRepository.findByExternalSubject(subject)
+                .map(existing -> {
+                    existing.updateProfile(email.trim().toLowerCase(), safeName, now);
+                    return existing;
+                })
+                .orElseGet(() -> new UserEntity(subject, email.trim().toLowerCase(), safeName, now));
+
+        return userMapper.toResponse(userRepository.save(user));
+    }
+}
