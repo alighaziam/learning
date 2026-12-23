@@ -16,6 +16,8 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.ContextConfiguration;
 import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @DataJpaTest(properties={"spring.flyway.enabled=false","spring.jpa.hibernate.ddl-auto=create-drop","spring.datasource.url=jdbc:h2:mem:content;DB_CLOSE_DELAY=-1","spring.datasource.driver-class-name=org.h2.Driver"})
 @ContextConfiguration(classes=LessonRepositoryIntegrationTest.JpaTestApplication.class)
@@ -52,6 +54,10 @@ class LessonRepositoryIntegrationTest {
   assertThat(repository.existsByCourseIdAndOrder("course-a",1)).isTrue();
   assertThat(repository.existsByCourseIdAndSlug("course-b","first")).isFalse();
   assertThat(repository.existsByCourseIdAndOrder("course-b",1)).isFalse();
+ }
+ @Test void databaseRejectsDuplicateCourseSlugAndOrder(){
+  save("course-a","First","first",1,LessonStatus.DRAFT);
+  assertThatThrownBy(()->repository.saveAndFlush(new LessonEntity("course-a","Duplicate slug","first",null,"body",2,Instant.parse("2026-01-03T00:00:00Z")))).isInstanceOf(DataIntegrityViolationException.class);
  }
  private void save(String courseId,String title,String slug,int order,LessonStatus status){
   LessonEntity lesson=new LessonEntity(courseId,title,slug,null,"body",order,Instant.parse("2026-01-01T00:00:00Z"));
