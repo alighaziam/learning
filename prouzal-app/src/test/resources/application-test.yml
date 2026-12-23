@@ -15,15 +15,14 @@ spring:
       repositories:
         enabled: false
 
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+
 management:
   health:
     redis:
       enabled: false
     rabbit:
       enabled: false
-
-spring:
-  rabbitmq:
-    listener:
-      simple:
-        auto-startup: false
