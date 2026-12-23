@@ -13,6 +13,7 @@ public class LearningController {
  @PostMapping("/enrollments") @ResponseStatus(HttpStatus.CREATED) public EnrollmentResponse enroll(@RequestParam String courseId){return service.enroll(courseId);}
  @GetMapping("/enrollments") public EnrollmentPageResponse search(@RequestParam(required=false) EnrollmentStatus status,@RequestParam(required=false) String q,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="updatedAt") String sort,@RequestParam(defaultValue="DESC") Sort.Direction direction){return service.search(status,q,page,size,sort,direction);}
  @GetMapping("/enrollments/{id}") public EnrollmentResponse get(@PathVariable String id){return service.get(id);}
+ @PostMapping("/enrollments/{id}/cancel") public EnrollmentResponse cancel(@PathVariable String id){return service.cancel(id);}
  @PutMapping("/enrollments/{id}/progress") public LessonProgressResponse record(@PathVariable String id,@Valid @RequestBody RecordLessonProgressRequest request){return service.record(id,request);}
  @GetMapping("/enrollments/{id}/progress") public List<LessonProgressResponse> progress(@PathVariable String id){return service.progress(id);}
 }
