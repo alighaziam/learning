@@ -66,7 +66,7 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
               <label class="dialog-field">{{field.label}}
                 @if(field.type==='textarea'){<textarea rows="4" [value]="field.value" (input)="setDialogValue(field.key,$any($event.target).value)"></textarea>}
                 @else if(field.type==='select'){<select [value]="field.value" (change)="setDialogValue(field.key,$any($event.target).value)">@for(option of field.options??[];track option){<option [value]="option">{{option}}</option>}</select>}
-                @else {<input [type]="field.type??'text'" [value]="field.value" (input)="setDialogValue(field.key,$any($event.target).value)" [required]="field.key==='title'||field.key==='slug'||field.key==='prompt'"/>}
+                @else {<input [type]="field.type??'text'" [value]="field.value" (input)="setDialogValue(field.key,$any($event.target).value)" [required]="['title','slug','prompt','courseId','learnerSubject','description','amount','currency','points','order','options','passingScorePercent','maxAttempts'].includes(field.key)"/>}
               </label>
             }
             <div class="dialog-actions"><button type="button" class="btn btn-quiet" [disabled]="savingDialog()" (click)="closeDialog()">انصراف</button><button type="submit" class="btn btn-primary" [disabled]="savingDialog()">{{savingDialog()?'در حال ذخیره…':'ذخیره'}}</button></div>
