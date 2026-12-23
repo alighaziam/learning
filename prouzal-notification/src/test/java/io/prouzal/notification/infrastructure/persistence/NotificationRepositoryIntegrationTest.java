@@ -6,9 +6,11 @@ import io.prouzal.notification.infrastructure.persistence.specification.Notifica
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.data.domain.PageRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
+@ContextConfiguration(classes=NotificationJpaTestConfiguration.class)
 @DataJpaTest(properties={"spring.datasource.url=jdbc:h2:mem:notification-it;DB_CLOSE_DELAY=-1;MODE=Oracle","spring.jpa.hibernate.ddl-auto=create-drop"})
 class NotificationRepositoryIntegrationTest{
  @Autowired NotificationRepository notifications;
