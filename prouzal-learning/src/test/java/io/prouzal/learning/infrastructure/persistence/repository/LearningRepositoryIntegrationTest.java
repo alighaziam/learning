@@ -3,6 +3,13 @@ package io.prouzal.learning.infrastructure.persistence.repository;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.learning.infrastructure.persistence.entity.EnrollmentEntity;
 import io.prouzal.learning.infrastructure.persistence.entity.LessonProgressEntity;
+import io.prouzal.learning.infrastructure.persistence.repository.EnrollmentRepository;
+import io.prouzal.learning.infrastructure.persistence.repository.LessonProgressRepository;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+
 import io.prouzal.learning.infrastructure.persistence.specification.EnrollmentSpecifications;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +28,14 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
 class LearningRepositoryIntegrationTest {
+
+    @SpringBootConfiguration
+    @EnableAutoConfiguration
+    @EntityScan(basePackageClasses = EnrollmentEntity.class)
+    @EnableJpaRepositories(basePackageClasses = EnrollmentRepository.class)
+    static class TestApplication {
+    }
+
 
     @Autowired
     private EnrollmentRepository enrollments;
