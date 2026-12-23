@@ -15,6 +15,7 @@ public class EnrollmentEntity {
  @Version @Column(name="VERSION",nullable=false) private long version;
  protected EnrollmentEntity() {}
  public EnrollmentEntity(String subject,String courseId,Instant now){this.id=UUID.randomUUID().toString();this.learnerSubject=subject;this.courseId=courseId;this.status=EnrollmentStatus.ACTIVE;this.enrolledAt=now;this.updatedAt=now;}
+ public void cancel(Instant now){if(status==EnrollmentStatus.COMPLETED)throw new IllegalStateException("Completed enrollment cannot be cancelled");if(status!=EnrollmentStatus.CANCELLED){this.status=EnrollmentStatus.CANCELLED;this.updatedAt=now;}}
  public void recordProgress(String lessonId,boolean completed,Instant now){if(status==EnrollmentStatus.CANCELLED)throw new IllegalStateException("Progress cannot be changed for a cancelled enrollment");this.lastLessonId=lessonId;this.updatedAt=now;}
  public String getId(){return id;} public String getLearnerSubject(){return learnerSubject;} public String getCourseId(){return courseId;} public EnrollmentStatus getStatus(){return status;} public String getLastLessonId(){return lastLessonId;} public Instant getEnrolledAt(){return enrolledAt;} public Instant getUpdatedAt(){return updatedAt;} public long getVersion(){return version;}
 }
