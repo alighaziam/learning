@@ -210,7 +210,7 @@ export class ResourcePageComponent {
   createInvoice():void {
     this.openDialog('ایجاد صورتحساب',[{key:'learnerSubject',label:'شناسه کاربر (Subject)',value:''},{key:'courseId',label:'شناسه دوره',value:''},{key:'description',label:'شرح صورتحساب',value:''},{key:'amount',label:'مبلغ',value:'',type:'number'},{key:'currency',label:'واحد پول (سه حرف بزرگ)',value:'USD'}],v=>{
       const amount=Number(v['amount']);if(!v['learnerSubject'].trim()||!v['courseId'].trim()||!v['description'].trim()||!Number.isFinite(amount)||amount<=0||! /^[A-Z]{3}$/.test(v['currency'])){this.setOperation('اطلاعات صورتحساب معتبر نیست؛ مبلغ مثبت و واحد پول سه حرف بزرگ باشد.',true);return;}
-      this.http.post('/api/v1/admin/billing/invoices',{learnerSubject:v['learnerSubject'].trim(),courseId:v['courseId'].trim(),description:v['description'].trim(),amount,currency:v['currency']}).pipe(catchError(e=>{this.setOperation(e?.error?.message??'ایجاد صورتحساب ناموفق بود.',true);return of(null);})).subscribe(result=>{if(result){this.invoiceId.set((result as any)['id']??'');this.setOperation('صورتحساب با موفقیت ایجاد شد. شناسه آن در کادر عملیات قرار گرفت.',false);}});
+      this.http.post('/api/v1/admin/billing/invoices',{learnerSubject:v['learnerSubject'].trim(),courseId:v['courseId'].trim(),description:v['description'].trim(),amount,currency:v['currency']}).pipe(catchError(e=>{this.setOperation(e?.error?.message??'ایجاد صورتحساب ناموفق بود.',true);return of(null);})).subscribe(result=>{if(result){this.invoiceId.set((result as any)['id']??'');this.setOperation('صورتحساب با موفقیت ایجاد شد. شناسه آن در کادر عملیات قرار گرفت.',false);this.closeDialog();}});
     });
   }
   issueInvoice():void {const id=this.invoiceId().trim();if(!id){this.setOperation('ابتدا شناسه صورتحساب را وارد کنید.',true);return;}this.requestConfirmation('صورتحساب با شناسه «'+id+'» صادر شود؟',()=>{this.http.post('/api/v1/admin/billing/invoices/'+encodeURIComponent(id)+'/issue',{}).pipe(catchError(e=>{this.setOperation(e?.error?.message??'صدور صورتحساب ناموفق بود.',true);return of(null);})).subscribe(result=>{if(result)this.setOperation('صورتحساب صادر شد.',false);});});}
@@ -223,23 +223,23 @@ export class ResourcePageComponent {
   private openDialog(title:string,fields:DialogField[],action:(values:Record<string,string>)=>void):void { this.dialogTitle.set(title);this.dialogFields.set(fields);this.dialogAction=action;this.dialogOpen.set(true); }
   closeDialog():void {this.dialogOpen.set(false);this.dialogAction=null;this.dialogFields.set([]);}
   setDialogValue(key:string,value:string):void {this.dialogFields.update(fields=>fields.map(field=>field.key===key?{...field,value}:field));}
-  submitDialog():void {if(this.savingDialog())return;const values=Object.fromEntries(this.dialogFields().map(field=>[field.key,field.value]));if(this.dialogFields().some(field=>(field.key==='title'||field.key==='slug'||field.key==='prompt')&&!field.value.trim())){this.error.set('فیلدهای ضروری را تکمیل کنید.');return;}const action=this.dialogAction;if(!action)return;this.savingDialog.set(true);try{action(values);}finally{this.savingDialog.set(false);this.closeDialog();}}
+  submitDialog():void {if(this.savingDialog())return;const values=Object.fromEntries(this.dialogFields().map(field=>[field.key,field.value]));if(this.dialogFields().some(field=>(field.key==='title'||field.key==='slug'||field.key==='prompt')&&!field.value.trim())){this.error.set('فیلدهای ضروری را تکمیل کنید.');return;}const action=this.dialogAction;if(!action)return;this.savingDialog.set(true);try{action(values);}finally{this.savingDialog.set(false);}}
   createAssessment():void {
     this.openDialog('ایجاد آزمون',[{key:'courseId',label:'شناسه دوره',value:''},{key:'title',label:'عنوان آزمون',value:''},{key:'description',label:'توضیحات',value:'',type:'textarea'},{key:'passingScorePercent',label:'درصد نمره قبولی',value:'60',type:'number'},{key:'maxAttempts',label:'حداکثر دفعات مجاز',value:'1',type:'number'}],v=>{
       const pass=Number(v['passingScorePercent']),attempts=Number(v['maxAttempts']);
       if(!v['courseId'].trim()||!Number.isInteger(pass)||pass<0||pass>100||!Number.isInteger(attempts)||attempts<0){this.error.set('شناسه دوره و مقادیر معتبر را وارد کنید.');return;}
-      this.http.post('/api/v1/admin/assessments/courses/'+encodeURIComponent(v['courseId'].trim()),{title:v['title'].trim(),description:v['description'],passingScorePercent:pass,maxAttempts:attempts}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ایجاد آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
+      this.http.post('/api/v1/admin/assessments/courses/'+encodeURIComponent(v['courseId'].trim()),{title:v['title'].trim(),description:v['description'],passingScorePercent:pass,maxAttempts:attempts}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ایجاد آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});
     });
   }
   editAssessment(row:Record<string,any>):void {
     this.openDialog('ویرایش آزمون',[{key:'title',label:'عنوان آزمون',value:row['title']??''},{key:'description',label:'توضیحات',value:row['description']??'',type:'textarea'},{key:'passingScorePercent',label:'درصد نمره قبولی',value:String(row['passingScorePercent']??60),type:'number'},{key:'maxAttempts',label:'حداکثر دفعات مجاز',value:String(row['maxAttempts']??1),type:'number'}],v=>{
       const pass=Number(v['passingScorePercent']),attempts=Number(v['maxAttempts']);if(!Number.isInteger(pass)||pass<0||pass>100||!Number.isInteger(attempts)||attempts<0){this.error.set('مقادیر واردشده معتبر نیستند.');return;}
-      this.http.put('/api/v1/admin/assessments/'+row['id'],{title:v['title'].trim(),description:v['description'],passingScorePercent:pass,maxAttempts:attempts}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ویرایش آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
+      this.http.put('/api/v1/admin/assessments/'+row['id'],{title:v['title'].trim(),description:v['description'],passingScorePercent:pass,maxAttempts:attempts}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ویرایش آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});
     });
   }
   publishAssessment(row:Record<string,any>):void {
     this.requestConfirmation('آزمون منتشر شود؟',()=>{
-    this.http.post('/api/v1/admin/assessments/'+row['id']+'/publish',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'انتشار آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});});
+    this.http.post('/api/v1/admin/assessments/'+row['id']+'/publish',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'انتشار آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});});
   }
   archiveAssessment(row:Record<string,any>):void {
     this.requestConfirmation('آزمون «'+row['title']+'» بایگانی شود؟',()=>{
@@ -263,7 +263,7 @@ export class ResourcePageComponent {
       if(!options.length){this.error.set('حداقل یک گزینه معتبر وارد کنید.');return;}
       const payload={prompt:v['prompt'].trim(),type:v['type'],points,order,options};const assessment=this.selectedAssessment();if(!assessment)return;
       const request=existing?this.http.put('/api/v1/admin/assessments/'+assessment['id']+'/questions/'+existing['id'],payload):this.http.post('/api/v1/admin/assessments/'+assessment['id']+'/questions',payload);
-      request.pipe(catchError(e=>{this.error.set(e?.error?.message??'ذخیره سؤال ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.loadQuestions();});
+      request.pipe(catchError(e=>{this.error.set(e?.error?.message??'ذخیره سؤال ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.loadQuestions();}});
     });
   }
   createQuestion():void {if(this.selectedAssessment())this.questionPayload();}
@@ -285,19 +285,19 @@ export class ResourcePageComponent {
   createLesson():void {
     this.openDialog('ایجاد درس',[{key:'title',label:'عنوان درس',value:''},{key:'slug',label:'شناسه لاتین',value:''},{key:'summary',label:'خلاصه',value:'',type:'textarea'},{key:'body',label:'متن درس',value:'',type:'textarea'},{key:'order',label:'ترتیب',value:'1',type:'number'}],v=>{
       const order=Number(v['order']);if(!Number.isInteger(order)||order<1){this.error.set('ترتیب درس باید عدد صحیح مثبت باشد.');return;}
-      this.http.post('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons',{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary'],body:v['body'],order}).pipe(catchError(e=>{this.error.set(e?.status===409?'شناسه درس تکراری است.':'ایجاد درس ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.loadLessons();});
+      this.http.post('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons',{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary'],body:v['body'],order}).pipe(catchError(e=>{this.error.set(e?.status===409?'شناسه درس تکراری است.':'ایجاد درس ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.loadLessons();}});
     });
   }
   editLesson(row:Record<string,any>):void {
     this.openDialog('ویرایش درس',[{key:'title',label:'عنوان درس',value:row['title']??''},{key:'slug',label:'شناسه لاتین',value:row['slug']??''},{key:'summary',label:'خلاصه',value:row['summary']??'',type:'textarea'},{key:'body',label:'متن درس',value:row['body']??'',type:'textarea'},{key:'order',label:'ترتیب',value:String(row['order']??1),type:'number'}],v=>{
       const order=Number(v['order']);if(!Number.isInteger(order)||order<1){this.error.set('ترتیب درس باید عدد صحیح مثبت باشد.');return;}
-      this.http.put('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id'],{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary'],body:v['body'],order}).pipe(catchError(e=>{this.error.set('ویرایش درس ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.loadLessons();});
+      this.http.put('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id'],{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary'],body:v['body'],order}).pipe(catchError(e=>{this.error.set('ویرایش درس ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.loadLessons();}});
     });
   }
   changeLessonStatus(row:Record<string,any>,status:string):void {
     this.requestConfirmation('وضعیت درس تغییر کند؟',()=>{
     const params=new HttpParams().set('status',status);
-    this.http.patch('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id']+'/status',null,{params}).pipe(catchError(e=>{this.error.set('تغییر وضعیت درس ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.loadLessons();});});
+    this.http.patch('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id']+'/status',null,{params}).pipe(catchError(e=>{this.error.set('تغییر وضعیت درس ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.loadLessons();}});});
   }
   archiveLesson(row:Record<string,any>):void {
     this.requestConfirmation('درس «'+row['title']+'» بایگانی شود؟',()=>{
@@ -305,17 +305,17 @@ export class ResourcePageComponent {
   }
   createCourse():void {
     this.openDialog('ایجاد دوره',[{key:'title',label:'عنوان دوره',value:''},{key:'slug',label:'شناسه لاتین',value:''},{key:'summary',label:'توضیحات دوره',value:'',type:'textarea'}],v=>{
-      this.http.post(this.config().endpoint!,{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary']}).pipe(catchError(e=>{this.error.set(e?.status===409?'این شناسه قبلاً ثبت شده است.':'ایجاد دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
+      this.http.post(this.config().endpoint!,{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary']}).pipe(catchError(e=>{this.error.set(e?.status===409?'این شناسه قبلاً ثبت شده است.':'ایجاد دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});
     });
   }
   editCourse(row:Record<string,any>):void {
     this.openDialog('ویرایش دوره',[{key:'title',label:'عنوان دوره',value:row['title']??''},{key:'slug',label:'شناسه لاتین',value:row['slug']??''},{key:'summary',label:'توضیحات دوره',value:row['summary']??'',type:'textarea'}],v=>{
-      this.http.put(this.config().endpoint+'/'+row['id'],{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary']}).pipe(catchError(e=>{this.error.set('ویرایش دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
+      this.http.put(this.config().endpoint+'/'+row['id'],{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary']}).pipe(catchError(e=>{this.error.set('ویرایش دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});
     });
   }
-  changeCourseStatus(row:Record<string,any>,status:string):void { this.requestConfirmation('وضعیت دوره تغییر کند؟',()=>{ this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});}); }
+  changeCourseStatus(row:Record<string,any>,status:string):void { this.requestConfirmation('وضعیت دوره تغییر کند؟',()=>{ this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});}); }
   archiveCourse(row:Record<string,any>):void { this.requestConfirmation('دوره «'+row['title']+'» بایگانی شود؟',()=>{ this.http.delete(this.config().endpoint+'/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی دوره ناموفق بود.');return of(null);})).subscribe(()=>this.load());}); }
-  toggleUser(row:Record<string,any>):void { const status=row['status']==='ACTIVE'?'SUSPENDED':'ACTIVE'; this.requestConfirmation(status==='SUSPENDED'?'این حساب تعلیق شود؟':'این حساب دوباره فعال شود؟',()=>{ this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت کاربر ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});}); }
+  toggleUser(row:Record<string,any>):void { const status=row['status']==='ACTIVE'?'SUSPENDED':'ACTIVE'; this.requestConfirmation(status==='SUSPENDED'?'این حساب تعلیق شود؟':'این حساب دوباره فعال شود؟',()=>{ this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت کاربر ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});}); }
   load():void {
     const cfg=this.config(); if(!cfg.endpoint)return;
     this.loading.set(true);this.error.set('');
