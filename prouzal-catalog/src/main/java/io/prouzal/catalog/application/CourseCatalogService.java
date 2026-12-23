@@ -6,6 +6,7 @@ import io.prouzal.catalog.domain.model.CourseStatus;
 import io.prouzal.catalog.infrastructure.persistence.entity.CourseEntity;
 import io.prouzal.catalog.infrastructure.persistence.repository.CourseRepository;
 import io.prouzal.catalog.infrastructure.persistence.specification.CourseSpecifications;
+import io.prouzal.kernel.outbox.OutboxService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -26,15 +27,21 @@ public class CourseCatalogService {
 
     private final CourseRepository repository;
     private final Clock clock;
+    private final OutboxService outbox;
 
     @Autowired
-    public CourseCatalogService(CourseRepository repository) {
-        this(repository, Clock.systemUTC());
+    public CourseCatalogService(CourseRepository repository, OutboxService outbox) {
+        this(repository, Clock.systemUTC(), outbox);
     }
 
     CourseCatalogService(CourseRepository repository, Clock clock) {
+        this(repository, clock, null);
+    }
+
+    CourseCatalogService(CourseRepository repository, Clock clock, OutboxService outbox) {
         this.repository = repository;
         this.clock = clock;
+        this.outbox = outbox;
     }
 
     @Transactional(readOnly = true)
@@ -70,7 +77,9 @@ public class CourseCatalogService {
         if (repository.existsBySlug(slug)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Course slug already exists");
         }
-        return toResponse(repository.save(new CourseEntity(title.trim(), slug, normalize(summary), clock.instant())));
+        CourseEntity saved = repository.save(new CourseEntity(title.trim(), slug, normalize(summary), clock.instant()));
+        recordEvent(saved, "course.created");
+        return toResponse(saved);
     }
 
     @Transactional
@@ -84,7 +93,9 @@ public class CourseCatalogService {
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
         }
-        return toResponse(repository.save(course));
+        CourseEntity saved = repository.save(course);
+        recordEvent(saved, "course.updated");
+        return toResponse(saved);
     }
 
     @Transactional
@@ -95,14 +106,25 @@ public class CourseCatalogService {
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
         }
-        return toResponse(repository.save(course));
+        CourseEntity saved = repository.save(course);
+        recordEvent(saved, status == CourseStatus.PUBLISHED ? "course.published"
+                : status == CourseStatus.ARCHIVED ? "course.archived" : "course.status.changed");
+        return toResponse(saved);
     }
 
     @Transactional
     public void archive(String id) {
         CourseEntity course = findCourse(id);
         course.changeStatus(CourseStatus.ARCHIVED, clock.instant());
-        repository.save(course);
+        CourseEntity saved = repository.save(course);
+        recordEvent(saved, "course.archived");
+    }
+
+    private void recordEvent(CourseEntity course, String eventType) {
+        if (outbox != null) {
+            outbox.append("COURSE", course.getId(), eventType,
+                    "{\"courseId\":\"" + course.getId() + "\"}");
+        }
     }
 
     private CourseEntity findCourse(String id) {

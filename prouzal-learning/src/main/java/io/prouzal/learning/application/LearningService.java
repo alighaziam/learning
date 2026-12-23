@@ -10,6 +10,7 @@ import io.prouzal.learning.infrastructure.persistence.entity.LessonProgressEntit
 import io.prouzal.learning.infrastructure.persistence.repository.EnrollmentRepository;
 import io.prouzal.learning.infrastructure.persistence.repository.LessonProgressRepository;
 import io.prouzal.learning.infrastructure.persistence.specification.EnrollmentSpecifications;
+import io.prouzal.kernel.outbox.OutboxService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -31,14 +32,16 @@ public class LearningService {
     private final PublishedCourseLookup courses;
     private final PublishedLessonLookup lessons;
     private final Clock clock;
+    private final OutboxService outbox;
 
     @Autowired
     public LearningService(EnrollmentRepository enrollments,
                            LessonProgressRepository progress,
                            CurrentLearner learner,
                            PublishedCourseLookup courses,
-                           PublishedLessonLookup lessons) {
-        this(enrollments, progress, learner, courses, lessons, Clock.systemUTC());
+                           PublishedLessonLookup lessons,
+                           OutboxService outbox) {
+        this(enrollments, progress, learner, courses, lessons, Clock.systemUTC(), outbox);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -47,12 +50,23 @@ public class LearningService {
                     PublishedCourseLookup courses,
                     PublishedLessonLookup lessons,
                     Clock clock) {
+        this(enrollments, progress, learner, courses, lessons, clock, null);
+    }
+
+    LearningService(EnrollmentRepository enrollments,
+                    LessonProgressRepository progress,
+                    CurrentLearner learner,
+                    PublishedCourseLookup courses,
+                    PublishedLessonLookup lessons,
+                    Clock clock,
+                    OutboxService outbox) {
         this.enrollments = enrollments;
         this.progress = progress;
         this.learner = learner;
         this.courses = courses;
         this.lessons = lessons;
         this.clock = clock;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -68,7 +82,9 @@ public class LearningService {
         if (existing.isPresent()) {
             return response(existing.get());
         }
-        return response(enrollments.save(new EnrollmentEntity(subject, courseId, clock.instant())));
+        EnrollmentEntity created = enrollments.save(new EnrollmentEntity(subject, courseId, clock.instant()));
+        recordEvent(created, "enrollment.created", null);
+        return response(created);
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +120,7 @@ public class LearningService {
         }
         enrollment.cancel(clock.instant());
         enrollments.save(enrollment);
+        recordEvent(enrollment, "enrollment.cancelled", null);
         return response(enrollment);
     }
 
@@ -129,6 +146,7 @@ public class LearningService {
                         id, request.lessonId(), request.positionSeconds(), request.completed(), now));
 
         progress.save(item);
+        EnrollmentStatus previousStatus = enrollment.getStatus();
         enrollment.recordProgress(request.lessonId(), request.completed(), now);
 
         var publishedLessonIds = lessons.publishedLessonIds(enrollment.getCourseId());
@@ -141,6 +159,11 @@ public class LearningService {
         }
 
         enrollments.save(enrollment);
+        recordEvent(enrollment, "lesson.progress.recorded", request.lessonId());
+        if (previousStatus != EnrollmentStatus.COMPLETED
+                && enrollment.getStatus() == EnrollmentStatus.COMPLETED) {
+            recordEvent(enrollment, "enrollment.completed", request.lessonId());
+        }
         return new LessonProgressResponse(
                 item.getLessonId(), item.isCompleted(), item.getLastPositionSeconds(), item.getUpdatedAt());
     }
@@ -152,6 +175,15 @@ public class LearningService {
                 .map(p -> new LessonProgressResponse(
                         p.getLessonId(), p.isCompleted(), p.getLastPositionSeconds(), p.getUpdatedAt()))
                 .toList();
+    }
+
+    private void recordEvent(EnrollmentEntity enrollment, String eventType, String lessonId) {
+        if (outbox == null) return;
+        String payload = lessonId == null
+                ? "{\"enrollmentId\":\"" + enrollment.getId() + "\"}"
+                : "{\"enrollmentId\":\"" + enrollment.getId() + "\",\"courseId\":\""
+                    + enrollment.getCourseId() + "\",\"lessonId\":\"" + lessonId + "\"}";
+        outbox.append("ENROLLMENT", enrollment.getId(), eventType, payload);
     }
 
     private EnrollmentEntity owned(String id) {
