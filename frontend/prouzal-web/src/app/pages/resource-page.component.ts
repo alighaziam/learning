@@ -125,7 +125,7 @@ export class ResourcePageComponent {
     if(this.query().trim())params=params.set('q',this.query().trim());
     if(this.status())params=params.set('status',this.status());
     this.http.get<any>('/api/v1/admin/courses/'+encodeURIComponent(course)+'/lessons',{params}).pipe(takeUntilDestroyed(this.destroyRef),catchError(e=>{this.error.set(e?.status===404?'دوره پیدا نشد یا شناسه آن معتبر نیست.':e?.status===403?'دسترسی مدیریتی مجاز نیست.':'دریافت درس‌ها ناموفق بود.');return of(null);})).subscribe(result=>{
-      this.loading.set(false);if(!result)return;this.rows.set(result.content??[]);this.total.set(result.totalElements??0);this.pages.set(Math.max(1,result.totalPages??1));
+      this.loading.set(false);if(!result)return;this.rows.set(result.items??[]);this.total.set(result.totalElements??0);this.pages.set(Math.max(1,result.totalPages??1));
     });
   }
   createLesson():void {
