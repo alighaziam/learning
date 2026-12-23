@@ -24,6 +24,6 @@ Assessment owns quiz definitions, question options, learner attempts, submitted 
 - Question types: SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE. Each question must have positive points and at least one correct option; single-answer questions have exactly one correct option; TRUE_FALSE has exactly two options.
 - Learner answers are validated against the question's actual option IDs. The backend never trusts client-provided score or correctness.
 - Automatic grading awards full points only when the selected option set exactly equals the correct option set. Unanswered/incorrect questions earn zero.
-- `maxAttempts=0` means unlimited attempts. Otherwise attempt creation is rejected after the limit.
+- `maxAttempts=0` means unlimited attempts. Otherwise attempt creation is rejected after the limit. Attempt creation locks the assessment row while checking and consuming the limit, preventing concurrent requests from exceeding it.
 - Attempt submission is idempotent. Learner ownership is enforced by OIDC subject.
 - Oracle migration V5 is forward-only. H2 tests validate repository and service behavior; real Oracle deployment validation remains outstanding.

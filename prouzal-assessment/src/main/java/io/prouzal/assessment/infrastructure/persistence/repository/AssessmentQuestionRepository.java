@@ -9,5 +9,7 @@ public interface AssessmentQuestionRepository extends JpaRepository<AssessmentQu
  Page<AssessmentQuestionEntity> findAllByAssessmentId(String assessmentId,Pageable pageable);
  List<AssessmentQuestionEntity> findAllByAssessmentIdOrderByOrderAsc(String assessmentId);
  Optional<AssessmentQuestionEntity> findByIdAndAssessmentId(String id,String assessmentId);
+ boolean existsByAssessmentIdAndOrder(String assessmentId,int order);
+ boolean existsByAssessmentIdAndOrderAndIdNot(String assessmentId,int order,String id);
  long countByAssessmentId(String assessmentId);
 }
