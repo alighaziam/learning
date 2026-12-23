@@ -6,6 +6,7 @@ import io.prouzal.content.infrastructure.persistence.entity.LessonEntity;
 import io.prouzal.content.infrastructure.persistence.repository.LessonRepository;
 import io.prouzal.content.infrastructure.persistence.specification.LessonSpecifications;
 import org.springframework.data.domain.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +17,7 @@ import java.util.Set;
 public class LessonCatalogService {
  private static final Set<String> SORTS=Set.of("title","slug","order","status","createdAt","updatedAt");
  private final LessonRepository repository; private final CourseLookup courses; private final Clock clock;
- public LessonCatalogService(LessonRepository repository,CourseLookup courses){this(repository,courses,Clock.systemUTC());}
+ @Autowired public LessonCatalogService(LessonRepository repository,CourseLookup courses){this(repository,courses,Clock.systemUTC());}
  LessonCatalogService(LessonRepository repository,CourseLookup courses,Clock clock){this.repository=repository;this.courses=courses;this.clock=clock;}
  @Transactional(readOnly=true) public LessonPageResponse search(String courseId,String q,LessonStatus status,int page,int size,String sort,Sort.Direction direction){
   requireCourse(courseId);if(page<0||size<1||size>100)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"page must be >= 0 and size between 1 and 100");if(!SORTS.contains(sort))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unsupported sort field");
