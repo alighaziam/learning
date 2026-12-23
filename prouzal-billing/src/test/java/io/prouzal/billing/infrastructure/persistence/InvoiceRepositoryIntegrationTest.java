@@ -6,11 +6,13 @@ import io.prouzal.billing.infrastructure.persistence.specification.InvoiceSpecif
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import java.math.BigDecimal;
 import java.time.Instant;
 import static org.assertj.core.api.Assertions.assertThat;
+@ContextConfiguration(classes=BillingJpaTestConfiguration.class)
 @DataJpaTest(properties={"spring.datasource.url=jdbc:h2:mem:billing-it;DB_CLOSE_DELAY=-1;MODE=Oracle","spring.jpa.hibernate.ddl-auto=create-drop"})
 class InvoiceRepositoryIntegrationTest {
  @Autowired InvoiceRepository invoices;
