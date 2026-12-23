@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 interface AcademicYear { id:string; title:string; startsOn:string; endsOn:string; status:'PLANNED'|'ACTIVE'|'CLOSED'; }
 interface Classroom { id:string; academicYearId:string; title:string; gradeCode:string; capacity:number; teacherCount:number; learnerCount:number; }
 interface Member { id:string; classroomId:string; userSubject:string; role:'TEACHER'|'LEARNER'; }
+interface DirectoryUser { id:string; externalSubject:string; email:string; displayName:string; status:string; }
 
 @Component({
   selector:'pz-academic-management', standalone:true,
@@ -53,8 +54,15 @@ interface Member { id:string; classroomId:string; userSubject:string; role:'TEAC
             @if(selectedClass()?.id===room.id){
               <div class="roster">
                 <h4>افزودن عضو</h4>
+                <form class="form-grid" (submit)="searchUsers(userQuery.value); $event.preventDefault()">
+                  <label>جست‌وجوی کاربر (نام یا ایمیل)<input #userQuery maxlength="160" placeholder="نام یا ایمیل کاربر"></label>
+                  <button class="btn btn-quiet" [disabled]="loading()">جست‌وجو</button>
+                </form>
+                @for(user of userResults();track user.id){
+                  <div class="member-row"><span>{{user.displayName}} · {{user.email}} · {{user.status}}</span><button type="button" class="btn btn-quiet" [disabled]="user.status!=='ACTIVE'" (click)="chooseUser(user)">انتخاب کاربر</button></div>
+                }
                 <form class="form-grid" (submit)="addMember(room, subject.value, role.value); $event.preventDefault()">
-                  <label>شناسه کاربر در سامانه هویت<input #subject required maxlength="255" placeholder="شناسه subject کاربر"></label>
+                  <label>شناسه کاربر در سامانه هویت<input #subject required maxlength="255" [value]="selectedSubject()" (input)="selectedSubject.set(subject.value)" placeholder="شناسه subject کاربر"></label>
                   <label>نقش<select #role><option value="LEARNER">دانش‌آموز</option><option value="TEACHER">معلم</option></select></label>
                   <button class="btn btn-primary" [disabled]="loading()">افزودن</button>
                 </form>
@@ -85,6 +93,8 @@ export class AcademicManagementComponent {
   readonly years=signal<AcademicYear[]>([]);
   readonly classrooms=signal<Classroom[]>([]);
   readonly members=signal<Member[]>([]);
+  readonly userResults=signal<DirectoryUser[]>([]);
+  readonly selectedSubject=signal('');
   readonly selectedYear=signal<AcademicYear|null>(null);
   readonly selectedClass=signal<Classroom|null>(null);
   readonly loading=signal(false);
@@ -97,6 +107,8 @@ export class AcademicManagementComponent {
   async selectYear(year:AcademicYear):Promise<void>{this.selectedYear.set(year);this.selectedClass.set(null);this.members.set([]);this.loading.set(true);this.error.set('');try{this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes')));}catch{this.error.set('دریافت کلاس‌ها ناموفق بود.');}finally{this.loading.set(false);}}
   async createClass(title:string,gradeCode:string,capacity:number):Promise<void>{const year=this.selectedYear();if(!year||!title.trim()||!gradeCode.trim()||!Number.isInteger(capacity)||capacity<1||capacity>1000){this.error.set('اطلاعات کلاس و ظرفیت بین ۱ تا ۱۰۰۰ را بررسی کنید.');return;}this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes',{title:title.trim(),gradeCode:gradeCode.trim(),capacity}));this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes')));this.message.set('کلاس ایجاد شد.');}catch{this.error.set('ایجاد کلاس ناموفق بود؛ نام کلاس در این سال نباید تکراری باشد.');}finally{this.loading.set(false);}}
   async selectClass(room:Classroom):Promise<void>{this.selectedClass.set(room);this.loading.set(true);this.error.set('');try{this.members.set(await firstValueFrom(this.http.get<Member[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members')));}catch{this.error.set('دریافت اعضای کلاس ناموفق بود.');}finally{this.loading.set(false);}}
+  async searchUsers(query:string):Promise<void>{this.loading.set(true);this.error.set('');try{const result=await firstValueFrom(this.http.get<{items:DirectoryUser[]}>('/api/v1/admin/users',{params:{q:query.trim(),page:0,size:20}}));this.userResults.set(result.items);}catch{this.error.set('جست‌وجوی کاربران ناموفق بود.');}finally{this.loading.set(false);}}
+  chooseUser(user:DirectoryUser):void{if(user.status!=='ACTIVE')return;this.selectedSubject.set(user.externalSubject);this.message.set('کاربر انتخاب شد؛ نقش را مشخص و افزودن را ثبت کنید.');}
   async addMember(room:Classroom,userSubject:string,role:string):Promise<void>{if(!userSubject.trim()||!['TEACHER','LEARNER'].includes(role)){this.error.set('شناسه کاربر و نقش معتبر را وارد کنید.');return;}this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members',{userSubject:userSubject.trim(),role}));await this.selectClass(room);this.message.set('عضو به کلاس اضافه شد.');await this.refreshCounts();}catch{this.error.set('افزودن عضو ناموفق بود؛ ظرفیت کلاس و تکراری نبودن عضویت را بررسی کنید.');}finally{this.loading.set(false);}}
   async removeMember(room:Classroom,member:Member):Promise<void>{if(!window.confirm('این عضو از کلاس حذف شود؟'))return;this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.delete('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members/'+encodeURIComponent(member.id)));await this.selectClass(room);this.message.set('عضو از کلاس حذف شد.');await this.refreshCounts();}catch{this.error.set('حذف عضو ناموفق بود.');}finally{this.loading.set(false);}}
   private async refreshCounts():Promise<void>{const year=this.selectedYear();if(year)this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes')));}
