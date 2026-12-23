@@ -47,13 +47,14 @@ class AdminUserServiceTest {
         when(repository.findById(user.getId())).thenReturn(Optional.of(user));
         when(repository.save(user)).thenReturn(user);
         when(mapper.toResponse(user)).thenReturn(new UserProfileResponse(
-                user.getId(), user.getEmail(), user.getDisplayName(), "SUSPENDED",
+                user.getId(), user.getExternalSubject(), user.getEmail(), user.getDisplayName(), "SUSPENDED",
                 user.getCreatedAt(), user.getUpdatedAt()));
 
         UserProfileResponse result = service.changeStatus(user.getId(), UserStatus.SUSPENDED);
 
         assertThat(user.getStatus()).isEqualTo(UserStatus.SUSPENDED);
         assertThat(result.status()).isEqualTo("SUSPENDED");
+        assertThat(result.externalSubject()).isEqualTo("subject-admin-test");
         verify(repository).save(user);
     }
 
