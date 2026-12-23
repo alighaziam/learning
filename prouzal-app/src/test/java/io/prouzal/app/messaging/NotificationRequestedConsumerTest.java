@@ -109,7 +109,7 @@ class NotificationRequestedConsumerTest {
                  "templateKey":"welcome","payload":"welcome-message"}
                 """.formatted(notificationId);
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(AmqpRejectAndDontRequeueException.class,
                 () -> consumer.consume(message(eventId, "notification.requested", body)));
         verify(processedMessages, never()).save(any(ProcessedMessageEntity.class));
     }
