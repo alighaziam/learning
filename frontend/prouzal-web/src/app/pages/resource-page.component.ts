@@ -61,6 +61,7 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
         <section class="form-dialog" role="dialog" aria-modal="true" [attr.aria-label]="dialogTitle()" (click)="$event.stopPropagation()">
           <div class="dialog-heading"><div><span class="eyebrow">فرم مدیریت</span><h2>{{dialogTitle()}}</h2></div><button type="button" class="icon-button" aria-label="بستن" (click)="closeDialog()">×</button></div>
           <form (submit)="$event.preventDefault();submitDialog()">
+            @if(error()){<p class="operation-feedback error-state" role="alert">{{error()}}</p>}
             @for (field of dialogFields(); track field.key) {
               <label class="dialog-field">{{field.label}}
                 @if(field.type==='textarea'){<textarea rows="4" [value]="field.value" (input)="setDialogValue(field.key,$any($event.target).value)"></textarea>}
@@ -220,7 +221,7 @@ export class ResourcePageComponent {
   private requestConfirmation(message:string,action:()=>void):void {this.confirmMessage.set(message);this.confirmAction=action;this.confirmOpen.set(true);}
   cancelConfirmation():void {this.confirmOpen.set(false);this.confirmAction=null;}
   acceptConfirmation():void {const action=this.confirmAction;this.cancelConfirmation();action?.();}
-  private openDialog(title:string,fields:DialogField[],action:(values:Record<string,string>)=>void):void { this.dialogTitle.set(title);this.dialogFields.set(fields);this.dialogAction=action;this.dialogOpen.set(true); }
+  private openDialog(title:string,fields:DialogField[],action:(values:Record<string,string>)=>void):void { this.error.set('');this.dialogTitle.set(title);this.dialogFields.set(fields);this.dialogAction=action;this.dialogOpen.set(true); }
   closeDialog():void {this.dialogOpen.set(false);this.dialogAction=null;this.dialogFields.set([]);}
   setDialogValue(key:string,value:string):void {this.dialogFields.update(fields=>fields.map(field=>field.key===key?{...field,value}:field));}
   submitDialog():void {if(this.savingDialog())return;const values=Object.fromEntries(this.dialogFields().map(field=>[field.key,field.value]));if(this.dialogFields().some(field=>(field.key==='title'||field.key==='slug'||field.key==='prompt')&&!field.value.trim())){this.error.set('فیلدهای ضروری را تکمیل کنید.');return;}const action=this.dialogAction;if(!action)return;this.savingDialog.set(true);try{action(values);}finally{this.savingDialog.set(false);}}
