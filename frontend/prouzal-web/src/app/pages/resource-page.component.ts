@@ -316,7 +316,7 @@ export class ResourcePageComponent {
     });
   }
   changeCourseStatus(row:Record<string,any>,status:string):void { this.requestConfirmation('وضعیت دوره تغییر کند؟',()=>{ this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});}); }
-  archiveCourse(row:Record<string,any>):void { this.requestConfirmation('دوره «'+row['title']+'» بایگانی شود؟',()=>{ this.http.delete(this.config().endpoint+'/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی دوره ناموفق بود.');return of(null);})).subscribe(()=>this.load());}); }
+  archiveCourse(row:Record<string,any>):void { this.requestConfirmation('دوره «'+row['title']+'» بایگانی شود؟',()=>{ this.http.delete(this.config().endpoint+'/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی دوره ناموفق بود.');return EMPTY;})).subscribe(()=>this.load());}); }
   toggleUser(row:Record<string,any>):void { const status=row['status']==='ACTIVE'?'SUSPENDED':'ACTIVE'; this.requestConfirmation(status==='SUSPENDED'?'این حساب تعلیق شود؟':'این حساب دوباره فعال شود؟',()=>{ this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت کاربر ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.closeDialog();this.load();}});}); }
   load():void {
     const cfg=this.config(); if(!cfg.endpoint)return;
