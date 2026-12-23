@@ -5,6 +5,7 @@ import io.prouzal.billing.domain.model.InvoiceStatus;
 import io.prouzal.billing.infrastructure.persistence.entity.InvoiceEntity;
 import io.prouzal.billing.infrastructure.persistence.repository.InvoiceRepository;
 import io.prouzal.billing.infrastructure.persistence.specification.InvoiceSpecifications;
+import io.prouzal.kernel.outbox.OutboxService;
 import org.springframework.data.domain.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -18,23 +19,25 @@ import java.util.Set;
 @Transactional
 public class InvoiceService {
  private static final Set<String> SORT_FIELDS=Set.of("createdAt","updatedAt","amount","status","invoiceNumber");
- private final InvoiceRepository invoices; private final Clock clock;
+ private final InvoiceRepository invoices; private final Clock clock; private final OutboxService outbox;
  @Autowired
- public InvoiceService(InvoiceRepository invoices){this(invoices,Clock.systemUTC());}
- InvoiceService(InvoiceRepository invoices,Clock clock){this.invoices=invoices;this.clock=clock;}
+ public InvoiceService(InvoiceRepository invoices,OutboxService outbox){this(invoices,Clock.systemUTC(),outbox);}
+ InvoiceService(InvoiceRepository invoices,Clock clock){this(invoices,clock,null);}
+ InvoiceService(InvoiceRepository invoices,Clock clock,OutboxService outbox){this.invoices=invoices;this.clock=clock;this.outbox=outbox;}
  public InvoiceResponse create(CreateInvoiceRequest request){
   InvoiceEntity entity=InvoiceEntity.draft(request.learnerSubject(),request.courseId(),request.description(),
    request.amount(),request.currency(),Instant.now(clock));
-  return InvoiceResponse.from(invoices.save(entity));
+  InvoiceEntity saved=invoices.save(entity);recordEvent(saved,"invoice.created");return InvoiceResponse.from(saved);
  }
  public InvoiceResponse issue(String id){
   InvoiceEntity invoice=invoices.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
-  invoice.issue(Instant.now(clock));return InvoiceResponse.from(invoice);
+  invoice.issue(Instant.now(clock));recordEvent(invoice,"invoice.issued");return InvoiceResponse.from(invoice);
  }
  public InvoiceResponse voidInvoice(String id){
   InvoiceEntity invoice=invoices.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
-  invoice.voidInvoice(Instant.now(clock));return InvoiceResponse.from(invoice);
+  invoice.voidInvoice(Instant.now(clock));recordEvent(invoice,"invoice.voided");return InvoiceResponse.from(invoice);
  }
+ private void recordEvent(InvoiceEntity invoice,String eventType){if(outbox!=null)outbox.append("INVOICE",invoice.getId(),eventType,"{\"invoiceId\":\""+invoice.getId()+"\",\"courseId\":\""+invoice.getCourseId()+"\",\"amount\":\""+invoice.getAmount()+"\",\"currency\":\""+invoice.getCurrency()+"\"}");}
  @Transactional(readOnly=true)
  public Page<InvoiceResponse> mine(String learner,String query,InvoiceStatus status,int page,int size,String sort,String direction){
   if(page<0||size<1||size>100)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid page or size");
