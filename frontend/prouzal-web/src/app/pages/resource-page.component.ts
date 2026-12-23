@@ -27,7 +27,7 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
   template: `
     <div class="page-heading">
       <div><div class="eyebrow">فضای مدیریت / {{ config().title }}</div><h1>{{ config().title }}</h1><p>{{ config().subtitle }}</p></div>
-      @if (total() !== null) { <span class="record-count">{{ total() }} رکورد</span> }
+      <div class="heading-actions">@if (total() !== null) { <span class="record-count">{{ total() }} رکورد</span> } @if(key==='courses'){<button class="btn btn-primary" (click)="createCourse()">＋ ایجاد دوره جدید</button>}</div>
     </div>
 
     @if (key === 'analytics') {
@@ -62,8 +62,8 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
         @if (loading()) { <div class="state-panel"><span class="spinner"></span> در حال دریافت اطلاعات از سرور...</div> }
         @if (error()) { <div class="state-panel error-state"><strong>دریافت اطلاعات ناموفق بود</strong><p>{{ error() }}</p><button class="btn btn-quiet" (click)="load()">تلاش دوباره</button></div> }
         @if (!loading() && !error()) {
-          <div class="table-scroll"><table><thead><tr>@for (column of config().columns; track column.key) { <th>{{ column.label }}</th> }</tr></thead>
-            <tbody>@for (row of rows(); track row.id) { <tr>@for (column of config().columns; track column.key) { <td>@if(column.key === 'status'){<span class="status-pill" [class.success]="row[column.key] === 'PUBLISHED' || row[column.key] === 'ACTIVE'" [class.warning]="row[column.key] === 'DRAFT' || row[column.key] === 'SUSPENDED'">{{ statusLabel(row[column.key]) }}</span>} @else { {{ formatValue(row[column.key]) }} }</td> }</tr> }
+          <div class="table-scroll"><table><thead><tr>@for (column of config().columns; track column.key) { <th>{{ column.label }}</th> } @if(key==='courses'||key==='learners'){<th>عملیات</th>}</tr></thead>
+            <tbody>@for (row of rows(); track row['id']) { <tr>@for (column of config().columns; track column.key) { <td>@if(column.key === 'status'){<span class="status-pill" [class.success]="row[column.key] === 'PUBLISHED' || row[column.key] === 'ACTIVE'" [class.warning]="row[column.key] === 'DRAFT' || row[column.key] === 'SUSPENDED'">{{ statusLabel(row[column.key]) }}</span>} @else { {{ formatValue(row[column.key]) }} }</td> } @if(key==='courses'){<td><div class="row-actions"><button class="table-action" (click)="editCourse(row)">ویرایش</button>@if(row['status']==='DRAFT'){<button class="table-action positive" (click)="changeCourseStatus(row,'PUBLISHED')">انتشار</button>}@if(row['status']==='PUBLISHED'){<button class="table-action" (click)="changeCourseStatus(row,'DRAFT')">پیش‌نویس</button>}<button class="table-action danger" (click)="archiveCourse(row)">بایگانی</button></div></td>} @if(key==='learners'){<td><button class="table-action" (click)="toggleUser(row)">{{row['status']==='ACTIVE'?'تعلیق':'فعال‌سازی'}}</button></td>}</tr> }
             @empty { <tr><td class="empty-state" [attr.colspan]="config().columns.length">داده‌ای برای نمایش وجود ندارد.</td></tr> }</tbody>
           </table></div>
           <div class="table-pagination"><span>صفحه {{ page()+1 }} از {{ pages() }} · مجموع {{ total() }} رکورد</span><div><button [disabled]="page()===0" (click)="page.set(page()-1);load()">قبلی</button><button class="current-page">{{ page()+1 }}</button><button [disabled]="page()+1>=pages()" (click)="page.set(page()+1);load()">بعدی</button></div></div>
@@ -91,6 +91,11 @@ export class ResourcePageComponent {
     if(this.config().endpoint && this.key!=='analytics') this.load();
     if(this.key==='analytics'){const now=new Date();const before=new Date(now.getTime()-7*86400000);this.to.set(this.toLocal(now));this.from.set(this.toLocal(before));}
   }
+  createCourse():void { const title=window.prompt('عنوان دوره را وارد کنید'); if(!title?.trim())return; const slug=window.prompt('شناسه لاتین را وارد کنید'); if(!slug?.trim())return; const summary=window.prompt('توضیحات دوره (اختیاری)')??''; this.http.post(this.config().endpoint!,{title:title.trim(),slug:slug.trim(),summary}).pipe(catchError(e=>{this.error.set(e?.status===409?'این شناسه قبلاً ثبت شده است.':'ایجاد دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();}); }
+  editCourse(row:Record<string,any>):void { const title=window.prompt('عنوان دوره',row['title']??''); if(!title?.trim())return; const slug=window.prompt('شناسه لاتین',row['slug']??''); if(!slug?.trim())return; const summary=window.prompt('توضیحات دوره',row['summary']??'')??''; this.http.put(this.config().endpoint+'/'+row['id'],{title:title.trim(),slug:slug.trim(),summary}).pipe(catchError(e=>{this.error.set('ویرایش دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();}); }
+  changeCourseStatus(row:Record<string,any>,status:string):void { if(!window.confirm('وضعیت دوره تغییر کند؟'))return; this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();}); }
+  archiveCourse(row:Record<string,any>):void { if(!window.confirm('دوره «'+row['title']+'» بایگانی شود؟'))return; this.http.delete(this.config().endpoint+'/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی دوره ناموفق بود.');return of(null);})).subscribe(()=>this.load()); }
+  toggleUser(row:Record<string,any>):void { const status=row['status']==='ACTIVE'?'SUSPENDED':'ACTIVE'; if(!window.confirm(status==='SUSPENDED'?'این حساب تعلیق شود؟':'این حساب دوباره فعال شود؟'))return; this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت کاربر ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();}); }
   load():void {
     const cfg=this.config(); if(!cfg.endpoint)return;
     this.loading.set(true);this.error.set('');
