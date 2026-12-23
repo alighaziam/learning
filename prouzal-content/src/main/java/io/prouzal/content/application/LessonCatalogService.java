@@ -37,6 +37,7 @@ public class LessonCatalogService {
  @Transactional public LessonResponse changeStatus(String courseId,String id,LessonStatus status){var lesson=find(courseId,id);try{lesson.changeStatus(status,clock.instant());}catch(IllegalStateException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,ex.getMessage());}return response(repository.save(lesson));}
  @Transactional public void archive(String courseId,String id){var lesson=find(courseId,id);lesson.changeStatus(LessonStatus.ARCHIVED,clock.instant());repository.save(lesson);}
  @Transactional(readOnly=true) public boolean isPublished(String courseId,String lessonId){return repository.findByIdAndCourseId(lessonId,courseId).map(l->l.getStatus()==LessonStatus.PUBLISHED).orElse(false);}
+ @Transactional(readOnly=true) public long countPublishedLessons(String courseId){requireCourse(courseId);return repository.countByCourseIdAndStatus(courseId,LessonStatus.PUBLISHED);}
  private void requireCourse(String id){if(id==null||id.isBlank()||!courses.exists(id))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Course not found");}
  private LessonEntity find(String courseId,String id){requireCourse(courseId);return repository.findByIdAndCourseId(id,courseId).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Lesson not found"));}
  private String normalize(String s){return s==null||s.isBlank()?null:s.trim();}
