@@ -8,11 +8,13 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 @SpringBootApplication(scanBasePackages = "io.prouzal")
 @EntityScan(basePackages = {
         "io.prouzal.users.infrastructure.persistence.entity",
-        "io.prouzal.catalog.infrastructure.persistence.entity"
+        "io.prouzal.catalog.infrastructure.persistence.entity",
+        "io.prouzal.learning.infrastructure.persistence.entity"
 })
 @EnableJpaRepositories(basePackages = {
         "io.prouzal.users.infrastructure.persistence.repository",
-        "io.prouzal.catalog.infrastructure.persistence.repository"
+        "io.prouzal.catalog.infrastructure.persistence.repository",
+        "io.prouzal.learning.infrastructure.persistence.repository"
 })
 public class ProuzalApplication {
 
