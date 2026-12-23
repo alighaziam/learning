@@ -48,7 +48,7 @@ class AssessmentRepositoryIntegrationTest {
  @Test void escapesLikeWildcardsAsLiteralSearchCharacters(){
   assessments.saveAndFlush(new AssessmentEntity("course-a","100%_ Java",null,50,0,NOW));
   assessments.saveAndFlush(new AssessmentEntity("course-a","100XX Java",null,50,0,NOW));
-  var result=assessments.findAll(AssessmentSpecifications.matching("%_"));
+  var result=assessments.findAll(AssessmentSpecifications.matching("%_"),PageRequest.of(0,10));
   assertThat(result).hasSize(1);
   assertThat(result.getContent().getFirst().getTitle()).isEqualTo("100%_ Java");
  }
