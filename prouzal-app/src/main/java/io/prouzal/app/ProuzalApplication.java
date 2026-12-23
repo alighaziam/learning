@@ -11,14 +11,16 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
         "io.prouzal.catalog.infrastructure.persistence.entity",
         "io.prouzal.learning.infrastructure.persistence.entity",
         "io.prouzal.content.infrastructure.persistence.entity",
-        "io.prouzal.assessment.infrastructure.persistence.entity"
+        "io.prouzal.assessment.infrastructure.persistence.entity",
+        "io.prouzal.billing.infrastructure.persistence.entity"
 })
 @EnableJpaRepositories(basePackages = {
         "io.prouzal.users.infrastructure.persistence.repository",
         "io.prouzal.catalog.infrastructure.persistence.repository",
         "io.prouzal.learning.infrastructure.persistence.repository",
         "io.prouzal.content.infrastructure.persistence.repository",
-        "io.prouzal.assessment.infrastructure.persistence.repository"
+        "io.prouzal.assessment.infrastructure.persistence.repository",
+        "io.prouzal.billing.infrastructure.persistence.repository"
 })
 public class ProuzalApplication {
 
