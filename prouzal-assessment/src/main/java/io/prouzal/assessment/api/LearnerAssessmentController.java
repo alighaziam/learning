@@ -1,6 +1,7 @@
 package io.prouzal.assessment.api;
 import io.prouzal.assessment.api.dto.*;
 import io.prouzal.assessment.application.AssessmentService;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
