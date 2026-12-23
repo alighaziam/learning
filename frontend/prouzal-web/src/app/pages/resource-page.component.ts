@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { debounceTime, distinctUntilChanged, Subject, switchMap, catchError, of } from 'rxjs';
+import { debounceTime, distinctUntilChanged, Subject, switchMap, catchError, EMPTY, of } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 type ResourceKey = 'courses' | 'learners' | 'lessons' | 'enrollments' | 'assessments' | 'billing' | 'analytics' | 'notifications';
@@ -245,7 +245,7 @@ export class ResourcePageComponent {
   }
   archiveAssessment(row:Record<string,any>):void {
     this.requestConfirmation('آزمون «'+row['title']+'» بایگانی شود؟',()=>{
-    this.http.delete('/api/v1/admin/assessments/'+row['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'بایگانی آزمون ناموفق بود.');return of(null);})).subscribe(()=>this.load());});
+    this.http.delete('/api/v1/admin/assessments/'+row['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'بایگانی آزمون ناموفق بود.');return EMPTY;})).subscribe(()=>this.load());});
   }
   openQuestions(row:Record<string,any>):void {this.selectedAssessment.set(row);this.questionPage.set(0);this.loadQuestions();}
   closeQuestions():void {this.selectedAssessment.set(null);this.questions.set([]);this.error.set('');this.load();}
@@ -272,7 +272,7 @@ export class ResourcePageComponent {
   editQuestion(question:Record<string,any>):void {this.questionPayload(question);}
   deleteQuestion(question:Record<string,any>):void {
     const assessment=this.selectedAssessment();if(!assessment)return;this.requestConfirmation('این سؤال حذف شود؟',()=>{
-    this.http.delete('/api/v1/admin/assessments/'+assessment['id']+'/questions/'+question['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'حذف سؤال ناموفق بود.');return of(null);})).subscribe(()=>this.loadQuestions());});
+    this.http.delete('/api/v1/admin/assessments/'+assessment['id']+'/questions/'+question['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'حذف سؤال ناموفق بود.');return EMPTY;})).subscribe(()=>this.loadQuestions());});
   }
   loadLessons():void {
     const course=this.courseId().trim();if(!course){this.error.set('شناسه دوره را وارد کنید.');return;}
@@ -303,7 +303,7 @@ export class ResourcePageComponent {
   }
   archiveLesson(row:Record<string,any>):void {
     this.requestConfirmation('درس «'+row['title']+'» بایگانی شود؟',()=>{
-    this.http.delete('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی درس ناموفق بود.');return of(null);})).subscribe(()=>this.loadLessons());});
+    this.http.delete('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی درس ناموفق بود.');return EMPTY;})).subscribe(()=>this.loadLessons());});
   }
   createCourse():void {
     this.openDialog('ایجاد دوره',[{key:'title',label:'عنوان دوره',value:''},{key:'slug',label:'شناسه لاتین',value:''},{key:'summary',label:'توضیحات دوره',value:'',type:'textarea'}],v=>{
