@@ -79,7 +79,7 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
         </section>
       } @else {
         <section class="panel resource-panel">
-          <div class="resource-toolbar"><div><h2>{{selectedAssessment()?.title}}</h2><p>مدیریت سؤال‌های این آزمون</p></div><div class="toolbar-actions"><button class="btn btn-quiet" (click)="closeQuestions()">بازگشت به آزمون‌ها</button><button class="btn btn-primary" (click)="createQuestion()">＋ افزودن سؤال</button></div></div>
+          <div class="resource-toolbar"><div><h2>{{selectedAssessment()?.['title']}}</h2><p>مدیریت سؤال‌های این آزمون</p></div><div class="toolbar-actions"><button class="btn btn-quiet" (click)="closeQuestions()">بازگشت به آزمون‌ها</button><button class="btn btn-primary" (click)="createQuestion()">＋ افزودن سؤال</button></div></div>
           @if (loading()) { <div class="state-panel"><span class="spinner"></span> در حال دریافت سؤال‌ها...</div> }
           @if (error()) { <div class="state-panel error-state"><p>{{error()}}</p><button class="btn btn-quiet" (click)="loadQuestions()">تلاش دوباره</button></div> }
           @if (!loading() && !error()) {
