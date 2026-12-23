@@ -5,12 +5,11 @@ import jakarta.validation.constraints.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Date;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -76,14 +75,20 @@ public class AcademicStructureController {
 
     @PostMapping("/classes/{classId}/members")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public Member addMember(@PathVariable String classId, @Valid @RequestBody AddMember request) {
         validateId(classId);
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOMS WHERE ID=?", Integer.class, classId) == 0)
+        final Integer capacity;
+        try {
+            // Serialize roster writes per classroom so concurrent requests cannot exceed learner capacity.
+            capacity = jdbc.queryForObject("SELECT CAPACITY FROM SCHOOL_CLASSROOMS WHERE ID=? FOR UPDATE", Integer.class, classId);
+        } catch (org.springframework.dao.EmptyResultDataAccessException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
         if ("LEARNER".equals(request.role())) {
             Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER'", Integer.class, classId);
-            Integer capacity = jdbc.queryForObject("SELECT CAPACITY FROM SCHOOL_CLASSROOMS WHERE ID=?", Integer.class, classId);
-            if (count != null && capacity != null && count >= capacity) throw new ResponseStatusException(HttpStatus.CONFLICT, "Class capacity reached");
+            if (count != null && capacity != null && count >= capacity)
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Class capacity reached");
         }
         String id = UUID.randomUUID().toString();
         try {
