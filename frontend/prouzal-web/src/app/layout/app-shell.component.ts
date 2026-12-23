@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, HostListener, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 @Component({
@@ -31,4 +31,11 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       @if(menuOpen()){<button class="scrim" aria-label="بستن منو" (click)="menuOpen.set(false)"></button>}
     </div>`
 })
-export class AppShellComponent { readonly menuOpen=signal(false); }
+export class AppShellComponent {
+  readonly menuOpen=signal(false);
+
+  @HostListener('document:keydown.escape')
+  closeMenuOnEscape(): void {
+    if (this.menuOpen()) this.menuOpen.set(false);
+  }
+}
