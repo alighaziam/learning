@@ -8,6 +8,7 @@ import java.util.Optional;
 public interface LessonRepository extends JpaRepository<LessonEntity,String>,JpaSpecificationExecutor<LessonEntity>{
  boolean existsByCourseIdAndSlug(String courseId,String slug);
  boolean existsByCourseIdAndSlugAndIdNot(String courseId,String slug,String id);
+ boolean existsByCourseIdAndOrder(String courseId,int order);
  boolean existsByCourseIdAndOrderAndIdNot(String courseId,int order,String id);
  Optional<LessonEntity> findByIdAndCourseId(String id,String courseId);
  List<LessonEntity> findAllByCourseIdAndStatusOrderByOrderAsc(String courseId,LessonStatus status);
