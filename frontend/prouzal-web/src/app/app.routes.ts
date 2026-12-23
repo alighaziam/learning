@@ -3,6 +3,7 @@ import { DashboardComponent } from './pages/dashboard.component';
 import { ResourcePageComponent } from './pages/resource-page.component';
 import { authGuard } from './core/auth.guard';
 import { AccessManagementComponent } from './pages/access-management.component';
+import { AcademicManagementComponent } from './pages/academic-management.component';
 import { GamesComponent } from './pages/games.component';
 import { TutorComponent } from './pages/tutor.component';
 import { MyLessonsComponent } from './pages/my-lessons.component';
@@ -14,6 +15,7 @@ const protectedRoutes: Routes = [
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
   { path: 'my-assessments', component: MyAssessmentsComponent, title: 'آزمون‌های من | پروزال' },
   { path: 'homework', component: HomeworkComponent, title: 'تکلیف‌ها | پروزال' },
+  { path: 'academic', component: AcademicManagementComponent, title: 'سال تحصیلی و کلاس‌ها | پروزال' },
   { path: 'games', component: GamesComponent, title: 'شهر بازی | پروزال' },
   { path: 'tutor', component: TutorComponent, title: 'یار تمرین ریاضی | پروزال' },
   { path: 'access', component: AccessManagementComponent, title: 'کاربران و دسترسی‌ها | پروزال' },
