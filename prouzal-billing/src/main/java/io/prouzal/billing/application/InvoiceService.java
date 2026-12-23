@@ -6,6 +6,7 @@ import io.prouzal.billing.infrastructure.persistence.entity.InvoiceEntity;
 import io.prouzal.billing.infrastructure.persistence.repository.InvoiceRepository;
 import io.prouzal.billing.infrastructure.persistence.specification.InvoiceSpecifications;
 import org.springframework.data.domain.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import java.util.Set;
 public class InvoiceService {
  private static final Set<String> SORT_FIELDS=Set.of("createdAt","updatedAt","amount","status","invoiceNumber");
  private final InvoiceRepository invoices; private final Clock clock;
+ @Autowired
  public InvoiceService(InvoiceRepository invoices){this(invoices,Clock.systemUTC());}
  InvoiceService(InvoiceRepository invoices,Clock clock){this.invoices=invoices;this.clock=clock;}
  public InvoiceResponse create(CreateInvoiceRequest request){
