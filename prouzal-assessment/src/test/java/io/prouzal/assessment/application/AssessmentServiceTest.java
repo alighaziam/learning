@@ -1,0 +1,83 @@
+package io.prouzal.assessment.application;
+
+import io.prouzal.assessment.application.port.CurrentLearner;
+import io.prouzal.assessment.application.port.PublishedCourseLookup;
+import io.prouzal.assessment.domain.model.AssessmentStatus;
+import io.prouzal.assessment.domain.model.AttemptStatus;
+import io.prouzal.assessment.domain.model.QuestionType;
+import io.prouzal.assessment.infrastructure.persistence.entity.*;
+import io.prouzal.assessment.infrastructure.persistence.repository.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AssessmentServiceTest {
+ private static final Instant NOW=Instant.parse("2026-01-01T00:00:00Z");
+ @Mock AssessmentRepository assessments;
+ @Mock AssessmentQuestionRepository questions;
+ @Mock AssessmentOptionRepository options;
+ @Mock AssessmentAttemptRepository attempts;
+ @Mock AssessmentAnswerRepository answers;
+ @Mock CurrentLearner learner;
+ @Mock PublishedCourseLookup courses;
+ private AssessmentService service;
+ @BeforeEach void setUp(){service=new AssessmentService(assessments,questions,options,attempts,answers,learner,courses,Clock.fixed(NOW,ZoneOffset.UTC));}
+
+ @Test void gradesOnlyExactCorrectOptionSetsAndPersistsPassDecision(){
+  String assessmentId="assessment-1",attemptId="attempt-1",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Java Basics",null,70,3,NOW);assessment.publish(NOW);
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,NOW);
+  var q1=new AssessmentQuestionEntity(assessmentId,"Which is Java?",QuestionType.SINGLE_CHOICE,5,1,NOW);
+  var q2=new AssessmentQuestionEntity(assessmentId,"Select all correct",QuestionType.MULTIPLE_CHOICE,5,2,NOW);
+  var q1Correct=new AssessmentOptionEntity(q1.getId(),"Java",true,1);
+  var q1Wrong=new AssessmentOptionEntity(q1.getId(),"Python",false,2);
+  var q2CorrectA=new AssessmentOptionEntity(q2.getId(),"A",true,1);
+  var q2CorrectB=new AssessmentOptionEntity(q2.getId(),"B",true,2);
+  var q2Wrong=new AssessmentOptionEntity(q2.getId(),"C",false,3);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(assessments.findById(assessmentId)).thenReturn(Optional.of(assessment));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(q1,q2));
+  when(options.findAllByQuestionIdOrderByOrderAsc(q1.getId())).thenReturn(List.of(q1Correct,q1Wrong));
+  when(options.findAllByQuestionIdOrderByOrderAsc(q2.getId())).thenReturn(List.of(q2CorrectA,q2CorrectB,q2Wrong));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,q1.getId())).thenReturn(Optional.of(new AssessmentAnswerEntity(attemptId,q1.getId(),Set.of(q1Correct.getId()),NOW)));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,q2.getId())).thenReturn(Optional.of(new AssessmentAnswerEntity(attemptId,q2.getId(),Set.of(q2CorrectA.getId(),q2Wrong.getId()),NOW)));
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  var result=service.submit(attemptId);
+
+  assertThat(result.status()).isEqualTo(AttemptStatus.SUBMITTED);
+  assertThat(result.earnedPoints()).isEqualTo(5);
+  assertThat(result.totalPoints()).isEqualTo(10);
+  assertThat(result.scorePercent()).isEqualTo(50);
+  assertThat(result.passed()).isFalse();
+  verify(attempts).save(attempt);
+ }
+
+ @Test void submittingAnAlreadySubmittedAttemptIsIdempotent(){
+  String attemptId="attempt-2",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity("assessment-1",subject,NOW);
+  attempt.submit(8,10,80,true,NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+
+  var result=service.submit(attemptId);
+
+  assertThat(result.status()).isEqualTo(AttemptStatus.SUBMITTED);
+  assertThat(result.scorePercent()).isEqualTo(80);
+  verify(attempts,never()).save(any(AssessmentAttemptEntity.class));
+  verifyNoInteractions(assessments,questions,options,answers);
+ }
+}
