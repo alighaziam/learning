@@ -1,0 +1,29 @@
+# Assessment bounded context
+
+## Scope
+Assessment owns quiz definitions, question options, learner attempts, submitted answers, and automatic scoring. Course publication is validated through a read-only Catalog port. Assessment never reads Catalog tables directly.
+
+## Admin API
+- `GET /api/v1/admin/assessments`: server-side search, status filter, pagination, allow-listed sorting.
+- `POST /api/v1/admin/assessments/courses/{courseId}`: create a draft assessment for a published course.
+- `GET /api/v1/admin/assessments/{id}`, `PUT /api/v1/admin/assessments/{id}`: read/update draft assessment metadata.
+- `POST /api/v1/admin/assessments/{id}/publish`: publish after question and option validation.
+- `DELETE /api/v1/admin/assessments/{id}`: archive; no physical delete.
+- Nested question endpoints support paginated read, create, update, and delete while the assessment is DRAFT.
+
+## Learner API
+- `GET /api/v1/me/assessments/courses/{courseId}`: published assessments for a course.
+- `GET /api/v1/me/assessments/{id}/questions`: paginated learner-safe questions/options. Correct-answer flags are never exposed.
+- `POST /api/v1/me/assessments/{id}/attempts`: start an attempt.
+- `PUT /api/v1/me/assessments/attempts/{attemptId}/questions/{questionId}/answer`: save or replace an answer.
+- `POST /api/v1/me/assessments/attempts/{attemptId}/submit`: submit and score.
+- `GET /api/v1/me/assessments/attempts` and `GET /api/v1/me/assessments/attempts/{attemptId}`: current learner's attempts only.
+
+## Rules
+- New assessments are DRAFT. Only drafts can have metadata/questions changed. Published assessments can be archived but not edited.
+- Question types: SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE. Each question must have positive points and at least one correct option; single-answer questions have exactly one correct option; TRUE_FALSE has exactly two options.
+- Learner answers are validated against the question's actual option IDs. The backend never trusts client-provided score or correctness.
+- Automatic grading awards full points only when the selected option set exactly equals the correct option set. Unanswered/incorrect questions earn zero.
+- `maxAttempts=0` means unlimited attempts. Otherwise attempt creation is rejected after the limit. Attempt creation locks the assessment row while checking and consuming the limit, preventing concurrent requests from exceeding it.
+- Attempt submission is idempotent. Learner ownership is enforced by OIDC subject.
+- Oracle migration V5 is forward-only. H2 tests validate repository and service behavior; real Oracle deployment validation remains outstanding.

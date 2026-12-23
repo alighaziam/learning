@@ -1,0 +1,19 @@
+package io.prouzal.learning.api;
+import io.prouzal.learning.api.dto.*;
+import io.prouzal.learning.application.LearningService;
+import io.prouzal.learning.domain.model.EnrollmentStatus;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import java.util.List;
+@RestController @RequestMapping("/api/v1/me/learning")
+public class LearningController {
+ private final LearningService service; public LearningController(LearningService service){this.service=service;}
+ @PostMapping("/enrollments") @ResponseStatus(HttpStatus.CREATED) public EnrollmentResponse enroll(@RequestParam String courseId){return service.enroll(courseId);}
+ @GetMapping("/enrollments") public EnrollmentPageResponse search(@RequestParam(required=false) EnrollmentStatus status,@RequestParam(required=false) String q,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="updatedAt") String sort,@RequestParam(defaultValue="DESC") Sort.Direction direction){return service.search(status,q,page,size,sort,direction);}
+ @GetMapping("/enrollments/{id}") public EnrollmentResponse get(@PathVariable String id){return service.get(id);}
+ @PostMapping("/enrollments/{id}/cancel") public EnrollmentResponse cancel(@PathVariable String id){return service.cancel(id);}
+ @PutMapping("/enrollments/{id}/progress") public LessonProgressResponse record(@PathVariable String id,@Valid @RequestBody RecordLessonProgressRequest request){return service.record(id,request);}
+ @GetMapping("/enrollments/{id}/progress") public List<LessonProgressResponse> progress(@PathVariable String id){return service.progress(id);}
+}

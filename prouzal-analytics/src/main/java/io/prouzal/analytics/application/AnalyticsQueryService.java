@@ -1,0 +1,6 @@
+package io.prouzal.analytics.application;
+import io.prouzal.analytics.infrastructure.persistence.repository.AnalyticsEventRepository;import java.time.Instant;import java.util.List;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
+@Service public class AnalyticsQueryService{
+ private final AnalyticsEventRepository events;public AnalyticsQueryService(AnalyticsEventRepository events){this.events=events;}
+ @Transactional(readOnly=true) public AnalyticsSummary summary(Instant from,Instant to){if(from==null||to==null||!from.isBefore(to))throw new IllegalArgumentException("The from instant must be before the to instant");if(to.isAfter(Instant.now().plusSeconds(60)))throw new IllegalArgumentException("The to instant cannot be in the future");long total=events.countByReceivedAtGreaterThanEqualAndReceivedAtLessThan(from,to);List<AnalyticsSummary.EventTypeMetric> metrics=events.countByTypeBetween(from,to).stream().map(r->new AnalyticsSummary.EventTypeMetric(r.getEventType(),r.getEventCount())).toList();return new AnalyticsSummary(from,to,total,metrics);}
+}

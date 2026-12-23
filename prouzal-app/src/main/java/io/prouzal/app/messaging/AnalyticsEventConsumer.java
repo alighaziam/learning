@@ -1,0 +1,7 @@
+package io.prouzal.app.messaging;
+import io.prouzal.analytics.infrastructure.persistence.entity.AnalyticsEventEntity;import io.prouzal.analytics.infrastructure.persistence.repository.AnalyticsEventRepository;import java.time.Instant;import org.springframework.amqp.AmqpRejectAndDontRequeueException;import org.springframework.amqp.core.Message;import org.springframework.amqp.rabbit.annotation.RabbitListener;import org.springframework.stereotype.Component;import org.springframework.transaction.annotation.Transactional;
+@Component public class AnalyticsEventConsumer{
+ private final AnalyticsEventRepository events;public AnalyticsEventConsumer(AnalyticsEventRepository events){this.events=events;}
+ @RabbitListener(queues="${prouzal.messaging.analytics-queue:prouzal.analytics.events}") @Transactional public void consume(Message message){var p=message.getMessageProperties();String id=p.getMessageId();Object type=p.getHeaders().get("eventType"),aggregateType=p.getHeaders().get("aggregateType"),aggregateId=p.getHeaders().get("aggregateId");if(blank(id)||!(type instanceof String t)||blank(t)||!(aggregateType instanceof String at)||blank(at)||!(aggregateId instanceof String ai)||blank(ai))throw new AmqpRejectAndDontRequeueException("Invalid event metadata for analytics");if(events.existsByEventId(id))return;events.save(AnalyticsEventEntity.received(id,t,at,ai,Instant.now()));}
+ private boolean blank(String s){return s==null||s.isBlank();}
+}
