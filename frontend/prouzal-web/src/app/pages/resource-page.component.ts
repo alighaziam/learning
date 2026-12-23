@@ -106,7 +106,7 @@ export class ResourcePageComponent {
     const start=this.from(),end=this.to();if(!start||!end){this.error.set('بازه زمانی را کامل انتخاب کنید.');return;}
     const params=new HttpParams().set('from',new Date(start).toISOString()).set('to',new Date(end).toISOString());
     this.loading.set(true);this.error.set('');
-    this.http.get<any>(this.config().endpoint!,{params}).pipe(catchError(e=>{this.error.set(e?.status===401||e?.status===403?'دسترسی مجاز نیست؛ ورود و نقش ADMIN را بررسی کنید.':'گزارش دریافت نشد؛ اتصال API را بررسی کنید.');return of(null);})).subscribe(result=>{this.loading.set(false);if(result)this.analytics.set(result);});
+    this.http.get<any>(this.config().endpoint!,{params}).pipe(takeUntilDestroyed(this.destroyRef),catchError(e=>{this.error.set(e?.status===401||e?.status===403?'دسترسی مجاز نیست؛ ورود و نقش ADMIN را بررسی کنید.':'گزارش دریافت نشد؛ اتصال API را بررسی کنید.');return of(null);})).subscribe(result=>{this.loading.set(false);if(result)this.analytics.set(result);});
   }
   statusLabel(value:string):string{return ({DRAFT:'پیش‌نویس',PUBLISHED:'منتشرشده',ARCHIVED:'بایگانی',ACTIVE:'فعال',SUSPENDED:'تعلیق‌شده'} as Record<string,string>)[value]??value??'—';}
   formatValue(value:any):string {if(!value)return '—';if(typeof value==='string' && /^\d{4}-\d\d-\d\dT/.test(value))return new Intl.DateTimeFormat('fa-IR',{dateStyle:'medium'}).format(new Date(value));return String(value);}
