@@ -19,6 +19,7 @@ import { AuthService } from '../core/auth.service';
           <a routerLink="/games" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">🎮</span><span>شهر بازی</span></a>
           <a routerLink="/my-lessons" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">📚</span><span>درس‌های من</span></a>
             <a routerLink="/my-assessments" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">📝</span><span>آزمون‌های من</span></a>
+            <a routerLink="/homework" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">📚</span><span>تکلیف‌ها</span></a>
           <a routerLink="/tutor" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">✦</span><span>یار تمرین ریاضی</span></a>
           <div class="nav-caption">مدیریت کاربران</div>
           <a routerLink="/learners" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">♙</span><span>هنرجویان</span></a>

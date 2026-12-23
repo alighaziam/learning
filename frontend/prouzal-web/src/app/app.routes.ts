@@ -8,10 +8,12 @@ import { TutorComponent } from './pages/tutor.component';
 import { MyLessonsComponent } from './pages/my-lessons.component';
 import { LoginComponent } from './pages/login.component';
 import { MyAssessmentsComponent } from './pages/my-assessments.component';
+import { HomeworkComponent } from './pages/homework.component';
 
 const protectedRoutes: Routes = [
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
   { path: 'my-assessments', component: MyAssessmentsComponent, title: 'آزمون‌های من | پروزال' },
+  { path: 'homework', component: HomeworkComponent, title: 'تکلیف‌ها | پروزال' },
   { path: 'games', component: GamesComponent, title: 'شهر بازی | پروزال' },
   { path: 'tutor', component: TutorComponent, title: 'یار تمرین ریاضی | پروزال' },
   { path: 'access', component: AccessManagementComponent, title: 'کاربران و دسترسی‌ها | پروزال' },
