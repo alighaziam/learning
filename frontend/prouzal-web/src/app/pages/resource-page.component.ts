@@ -57,7 +57,7 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
       </div>
     }
     @if (dialogOpen()) {
-      <div class="modal-backdrop" role="presentation" (click)="closeDialog()">
+      <div class="modal-backdrop" role="presentation" (click)="!savingDialog() && closeDialog()">
         <section class="form-dialog" role="dialog" aria-modal="true" [attr.aria-label]="dialogTitle()" (click)="$event.stopPropagation()">
           <div class="dialog-heading"><div><span class="eyebrow">فرم مدیریت</span><h2>{{dialogTitle()}}</h2></div><button type="button" class="icon-button" aria-label="بستن" [disabled]="savingDialog()" (click)="closeDialog()">×</button></div>
           <form (submit)="$event.preventDefault();submitDialog()">
@@ -222,7 +222,7 @@ export class ResourcePageComponent {
   cancelConfirmation():void {this.confirmOpen.set(false);this.confirmAction=null;}
   acceptConfirmation():void {const action=this.confirmAction;this.cancelConfirmation();action?.();}
   private openDialog(title:string,fields:DialogField[],action:(values:Record<string,string>)=>void):void { this.error.set('');this.dialogTitle.set(title);this.dialogFields.set(fields);this.dialogAction=action;this.dialogOpen.set(true); }
-  closeDialog():void {if(this.savingDialog())return;this.dialogOpen.set(false);this.dialogAction=null;this.dialogFields.set([]);}
+  closeDialog():void {this.dialogOpen.set(false);this.dialogAction=null;this.dialogFields.set([]);this.savingDialog.set(false);}
   setDialogValue(key:string,value:string):void {this.dialogFields.update(fields=>fields.map(field=>field.key===key?{...field,value}:field));}
   submitDialog():void {if(this.savingDialog())return;const values=Object.fromEntries(this.dialogFields().map(field=>[field.key,field.value]));if(this.dialogFields().some(field=>(field.key==='title'||field.key==='slug'||field.key==='prompt')&&!field.value.trim())){this.dialogFailure('فیلدهای ضروری را تکمیل کنید.');return;}const action=this.dialogAction;if(!action)return;this.savingDialog.set(true);action(values);}
   private dialogFailure(message:string):void {this.error.set(message);this.savingDialog.set(false);}
