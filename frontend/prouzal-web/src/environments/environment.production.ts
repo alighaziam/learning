@@ -1,4 +1,5 @@
 export const environment = {
   production: true,
-  apiBaseUrl: '/api'
+  // API endpoints already include /api/v1; use the same-origin path without duplicating /api.
+  apiBaseUrl: ''
 } as const;
