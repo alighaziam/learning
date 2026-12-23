@@ -4,6 +4,8 @@ import io.prouzal.content.application.LessonCatalogService;
 import io.prouzal.learning.application.port.PublishedLessonLookup;
 import org.springframework.stereotype.Component;
 
+import java.util.Set;
+
 @Component
 public class ContentPublishedLessonLookup implements PublishedLessonLookup {
     private final LessonCatalogService lessons;
@@ -18,7 +20,7 @@ public class ContentPublishedLessonLookup implements PublishedLessonLookup {
     }
 
     @Override
-    public long countPublishedLessons(String courseId) {
-        return lessons.countPublishedLessons(courseId);
+    public Set<String> publishedLessonIds(String courseId) {
+        return lessons.publishedLessonIds(courseId);
     }
 }
