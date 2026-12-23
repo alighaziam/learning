@@ -47,6 +47,22 @@ class LearningRepositoryIntegrationTest {
     }
 
     @Test
+    void reactivatedEnrollmentRetainsPersistedProgress() {
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        var enrollment = enrollments.save(new EnrollmentEntity("learner-reactivate", "course-reactivate", now));
+        progress.save(new LessonProgressEntity(enrollment.getId(), "lesson-1", 125, true, now));
+        enrollment.cancel(now.plusSeconds(1));
+        enrollments.saveAndFlush(enrollment);
+        enrollment.reactivate(now.plusSeconds(2));
+        enrollments.saveAndFlush(enrollment);
+
+        var stored = enrollments.findByLearnerSubjectAndCourseId("learner-reactivate", "course-reactivate").orElseThrow();
+        assertThat(stored.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+        assertThat(progress.findAllByEnrollmentIdOrderByUpdatedAtDesc(stored.getId()))
+                .singleElement().satisfies(item -> assertThat(item.isCompleted()).isTrue());
+    }
+
+    @Test
     void filtersByLearnerAndStatusAndPaginatesWithStableSort() {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
         enrollments.save(new EnrollmentEntity("learner-a", "course-alpha", now));

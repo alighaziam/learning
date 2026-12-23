@@ -1,4 +1,11 @@
 target/
+.maven-cache/
+.app-local.log
+.app-local.err.log
+node_modules/
+.angular/
+dist/
+infra/docker-compose.local.yml
 .idea/
 .vscode/
 *.iml
@@ -6,3 +13,4 @@ target/
 .env
 .env.*
 !.env.example
+/data/media/

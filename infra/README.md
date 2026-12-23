@@ -25,9 +25,85 @@ Oracle application credentials are created from `ORACLE_APP_USER` and
 production Oracle licensing, topology, backup and recovery must be decided
 separately.
 
+All published ports bind to `127.0.0.1`, limiting access to this machine.
+
 Keycloak uses `start-dev` and is strictly for local development. Do not expose
 this configuration to the public internet or reuse its bootstrap credentials
 in production.
+
+## Lesson media storage
+
+Lesson images and videos uploaded by administrators are stored under
+`./data/media` relative to the backend working directory. Configure
+`prouzal.media.directory` to use another location, and include that directory
+in backups. Supported files are JPEG, PNG, MP4 and WebM, up to 100 MB each.
+Media upload requires the administrator role. Enrolled learners can view media
+for published lessons in published courses through the "درس‌های من" page.
+The API checks enrollment and publication on each request. Local filesystem storage is for
+single-instance development: multiple backend instances need a shared durable
+volume or an object-storage implementation before they can share uploads.
+
+## Local sample data
+
+`node infra/seed-demo-identity.cjs` previews the separate local Keycloak demo
+accounts in `infra/demo-identity-users.json`. To create them explicitly, supply
+the identity service client credentials as environment variables and run the
+script with `--apply`. It targets only the local `prouzal` realm, skips existing
+usernames, and assigns no passwords or roles. These login identities are separate
+from the database profiles created by the SQL script below.
+
+`infra/demo-data.sql` adds local sample users, courses, lessons, assessments,
+questions, enrollments, invoices, notifications and analytics events. It is an
+explicit, development-only script: connect SQL*Plus as the application database
+user to the local PDB and run `@infra/demo-data.sql`. It does not run as a Flyway
+migration. Re-running it skips records with the same sample IDs; existing data
+is not deleted. The sample users are database profiles, not Keycloak login
+accounts. Some records are not yet visible in the administration UI because
+their global list APIs have not been implemented.
+
+On first startup, Keycloak imports `keycloak-realm.json` with a local public
+client and a `prouzal-admin` user. The user's password is the value of
+`KEYCLOAK_ADMIN_PASSWORD` in `.env`. Imports do not overwrite an existing realm.
+The imported realm enables temporary lockout after repeated failed logins.
+Configure brute-force protection separately in existing realms: modifying the
+import file does not change a realm already stored in the Keycloak volume.
+Account lockout alone is not an IP-based rate limit and can be used to deny
+access to a known account; production deployments also need rate limiting at
+the ingress and monitoring of login failures.
+
+The in-app login uses Keycloak direct access grants. Existing realms need that
+setting enabled for the `prouzal-web` client separately; realm import changes do
+not update them. This password grant is intended for this local setup and does
+not implement interactive authentication flows such as required actions,
+password reset, or OTP enrollment. The login form accepts a one-time code for
+accounts that already have a compatible Keycloak OTP credential. Access and refresh tokens are kept
+in browser session storage until logout or the browser tab closes. Do not use
+this login flow as a production security design without reviewing these limits.
+
+## Identity administration
+
+The access-management page calls backend endpoints guarded by the `ADMIN`
+realm role. The backend authenticates to Keycloak with a confidential service
+client; its secret must never be sent to the browser. Configure
+`KEYCLOAK_ADMIN_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_SERVICE_CLIENT_ID`, and
+`KEYCLOAK_SERVICE_CLIENT_SECRET` in the backend environment. The service
+client requires service accounts enabled and realm-management permissions for
+user and realm role administration. Creating realm roles requires the broad
+`manage-realm` permission; protect and audit this service account accordingly.
+Existing realms require this client to be provisioned separately. Without the
+client and its permissions, the API returns service unavailable. Restart the
+backend after changing its environment. `COURSES_READ` grants read-only access
+to course catalog APIs; `COURSES_WRITE` grants course catalog read and write
+access. Assign either role to individual users on the access-management page.
+`ADMIN` retains all administrative access. Other administrative sections still
+require `ADMIN`. Existing realms must have these roles created separately.
+Role changes take effect when a new access token is issued; a previously issued
+token remains valid until expiry, including after a role is removed.
+
+When provisioned locally, credentials can be kept in the ignored
+`.env.identity` file. Load those variables into the backend process on future
+starts; Docker Compose does not automatically inject this file into a
+separately launched backend.
 
 ## Stop services
 

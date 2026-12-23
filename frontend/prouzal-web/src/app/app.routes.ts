@@ -1,8 +1,20 @@
 import { Routes } from '@angular/router';
 import { DashboardComponent } from './pages/dashboard.component';
 import { ResourcePageComponent } from './pages/resource-page.component';
+import { authGuard } from './core/auth.guard';
+import { AccessManagementComponent } from './pages/access-management.component';
+import { GamesComponent } from './pages/games.component';
+import { TutorComponent } from './pages/tutor.component';
+import { MyLessonsComponent } from './pages/my-lessons.component';
+import { LoginComponent } from './pages/login.component';
+import { MyAssessmentsComponent } from './pages/my-assessments.component';
 
-export const routes: Routes = [
+const protectedRoutes: Routes = [
+  { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
+  { path: 'my-assessments', component: MyAssessmentsComponent, title: 'آزمون‌های من | پروزال' },
+  { path: 'games', component: GamesComponent, title: 'شهر بازی | پروزال' },
+  { path: 'tutor', component: TutorComponent, title: 'یار تمرین ریاضی | پروزال' },
+  { path: 'access', component: AccessManagementComponent, title: 'کاربران و دسترسی‌ها | پروزال' },
   { path: '', component: DashboardComponent, title: 'نمای کلی | پروزال' },
   { path: 'courses', component: ResourcePageComponent, data: { key: 'courses' }, title: 'دوره‌ها | پروزال' },
   { path: 'learners', component: ResourcePageComponent, data: { key: 'learners' }, title: 'هنرجویان | پروزال' },
@@ -14,3 +26,6 @@ export const routes: Routes = [
   { path: 'notifications', component: ResourcePageComponent, data: { key: 'notifications' }, title: 'اعلان‌ها | پروزال' },
   { path: '**', redirectTo: '' }
 ];
+
+export const routes: Routes = [{ path: 'login', component: LoginComponent, title: 'ورود | پروزال' }, ...protectedRoutes.map(route =>
+  route.redirectTo ? route : { ...route, canActivate: [authGuard] })];

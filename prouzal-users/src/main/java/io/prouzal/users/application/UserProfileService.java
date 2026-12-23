@@ -31,6 +31,16 @@ public class UserProfileService {
         this.clock = clock;
     }
 
+    @Transactional(readOnly = true)
+    public boolean canAccess(String subject) {
+        if (subject == null || subject.isBlank()) {
+            return false;
+        }
+        return userRepository.findByExternalSubject(subject)
+                .map(user -> user.getStatus() == UserStatus.ACTIVE)
+                .orElse(true);
+    }
+
     @Transactional
     public UserProfileResponse updateDisplayName(String subject, String displayName) {
         if (displayName == null || displayName.isBlank() || displayName.length() > 160) {

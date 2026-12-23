@@ -80,7 +80,13 @@ public class LearningService {
         }
         var existing = enrollments.findByLearnerSubjectAndCourseId(subject, courseId);
         if (existing.isPresent()) {
-            return response(existing.get());
+            var enrollment = existing.get();
+            if (enrollment.getStatus() == EnrollmentStatus.CANCELLED) {
+                enrollment.reactivate(clock.instant());
+                enrollments.save(enrollment);
+                recordEvent(enrollment, "enrollment.created", null);
+            }
+            return response(enrollment);
         }
         EnrollmentEntity created = enrollments.save(new EnrollmentEntity(subject, courseId, clock.instant()));
         recordEvent(created, "enrollment.created", null);

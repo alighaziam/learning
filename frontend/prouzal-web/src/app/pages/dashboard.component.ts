@@ -11,17 +11,27 @@ interface AnalyticsSummary { totalEvents?: number; eventsByType?: {eventType:str
   standalone: true,
   imports: [RouterLink],
   template: `
-    <div class="page-heading">
-      <div><div class="eyebrow">فضای مدیریت / نمای کلی</div><h1>سلام، خوش آمدید <span class="wave">✦</span></h1><p>نمای کلی اطلاعات ثبت‌شده در سامانه پروزال.</p></div>
-      <div class="heading-actions"><button class="btn btn-quiet" (click)="refresh()">↻ بروزرسانی</button><a class="btn btn-primary" routerLink="/courses">＋ ایجاد دوره جدید</a></div>
-    </div>
+    <section class="school-hero" aria-labelledby="welcome-title">
+      <div class="school-hero-content"><span class="school-kicker">✦ مدرسه هوشمند مجازی</span><h1 id="welcome-title">یادگیری لذت‌بخش،<br><span>آینده‌ای روشن‌تر!</span></h1><p>به فضای مدیریت پروزال خوش آمدید. از اینجا محتوای آموزشی، آزمون‌ها و دانش‌آموزان مدرسه را مدیریت کنید.</p><div class="school-hero-actions"><a class="btn school-hero-primary" routerLink="/courses">مشاهده دوره‌ها <span aria-hidden="true">←</span></a><a class="btn school-hero-secondary" routerLink="/lessons">محتوای آموزشی</a></div></div>
+      <div class="school-illustration" aria-hidden="true"><span class="hero-star star-one">✦</span><span class="hero-star star-two">★</span><div class="illustration-orbit"><span class="illustration-books">📚</span><span class="illustration-cap">🎓</span><span class="illustration-pencil">✏️</span></div><div class="illustration-label">با هم یاد می‌گیریم!</div></div>
+    </section>
+    <div class="section-heading"><div><span class="section-kicker">همه چیز در یک نگاه</span><h2>امکانات مدرسه</h2><p>برای شروع، یکی از بخش‌های زیر را انتخاب کنید.</p></div></div>
+    <section class="school-features" aria-label="امکانات مدرسه">
+      <a class="feature-card feature-blue" routerLink="/lessons"><span class="feature-icon" aria-hidden="true">▣</span><span class="feature-body"><strong>کلاس درس</strong><small>مدیریت درس‌ها و محتوای آموزشی</small></span><span class="feature-arrow" aria-hidden="true">←</span></a>
+      <a class="feature-card feature-mint" routerLink="/assessments"><span class="feature-icon" aria-hidden="true">✎</span><span class="feature-body"><strong>تمرین و تکلیف</strong><small>مدیریت سؤال‌ها و فعالیت‌های آموزشی</small></span><span class="feature-arrow" aria-hidden="true">←</span></a>
+      <a class="feature-card feature-peach" routerLink="/games"><span class="feature-icon" aria-hidden="true">🎮</span><span class="feature-body"><strong>شهر بازی</strong><small>تمرین بازی‌گونه ریاضی</small></span><span class="feature-arrow" aria-hidden="true">←</span></a>
+      <a class="feature-card feature-lavender" routerLink="/tutor"><span class="feature-icon" aria-hidden="true">✦</span><span class="feature-body"><strong>یار تمرین ریاضی</strong><small>پاسخ به محاسبات چهار عمل اصلی</small></span><span class="feature-arrow" aria-hidden="true">←</span></a>
+      <a class="feature-card feature-pink" routerLink="/assessments"><span class="feature-icon" aria-hidden="true">☑</span><span class="feature-body"><strong>آزمون و سنجش</strong><small>ایجاد و مدیریت آزمون‌ها</small></span><span class="feature-arrow" aria-hidden="true">←</span></a>
+      <a class="feature-card feature-aqua" routerLink="/learners"><span class="feature-icon" aria-hidden="true">↗</span><span class="feature-body"><strong>پیشرفت آموزشی هنرجویان</strong><small>مشاهده دوره‌ها و درس‌های تکمیل‌شده در جزئیات هنرجو</small></span><span class="feature-arrow" aria-hidden="true">←</span></a>
+    </section>
+    <div class="section-heading school-overview-heading"><div><span class="section-kicker">نمای کلی مدرسه</span><h2>آمار مدرسه</h2><p>آخرین اطلاعات ثبت‌شده در سامانه</p></div><button class="btn btn-quiet" (click)="refresh()">↻ بروزرسانی</button></div>
     @if(loading()){<div class="dashboard-loading">در حال دریافت آمار واقعی از سرویس‌ها...</div>}
     @if(error()){<div class="dashboard-error">{{error()}} <button class="btn btn-quiet" (click)="refresh()">تلاش دوباره</button></div>}
     <section class="stats-grid">
-      <article class="stat-card"><div class="stat-top"><span>کل هنرجویان</span><span class="stat-icon indigo">♙</span></div><strong>{{users()===null?'—':number(users()!)}}</strong><div class="stat-foot"><span>منبع: API مدیریت کاربران</span></div></article>
-      <article class="stat-card"><div class="stat-top"><span>کل دوره‌ها</span><span class="stat-icon cyan">▤</span></div><strong>{{courses()===null?'—':number(courses()!)}}</strong><div class="stat-foot"><span>منبع: API کاتالوگ دوره‌ها</span></div></article>
-      <article class="stat-card"><div class="stat-top"><span>دوره‌های منتشرشده</span><span class="stat-icon green">✓</span></div><strong>{{publishedCourses()===null?'—':number(publishedCourses()!)}}</strong><div class="stat-foot"><span>وضعیت PUBLISHED</span></div></article>
-      <article class="stat-card"><div class="stat-top"><span>رویدادهای ۳۰ روز اخیر</span><span class="stat-icon amber">◈</span></div><strong>{{events()===null?'—':number(events()!)}}</strong><div class="stat-foot"><span>منبع: سرویس تحلیل رویدادها</span></div></article>
+      <article class="stat-card"><div class="stat-top"><span>دانش‌آموزان</span><span class="stat-icon indigo">♙</span></div><strong>{{users()===null?'—':number(users()!)}}</strong><div class="stat-foot"><span>کاربران ثبت‌شده</span></div></article>
+      <article class="stat-card"><div class="stat-top"><span>کل دوره‌ها</span><span class="stat-icon cyan">▤</span></div><strong>{{courses()===null?'—':number(courses()!)}}</strong><div class="stat-foot"><span>دوره‌های آموزشی</span></div></article>
+      <article class="stat-card"><div class="stat-top"><span>دوره‌های منتشرشده</span><span class="stat-icon green">✓</span></div><strong>{{publishedCourses()===null?'—':number(publishedCourses()!)}}</strong><div class="stat-foot"><span>آماده نمایش</span></div></article>
+      <article class="stat-card"><div class="stat-top"><span>رویدادهای اخیر</span><span class="stat-icon amber">◈</span></div><strong>{{events()===null?'—':number(events()!)}}</strong><div class="stat-foot"><span>در ۳۰ روز گذشته</span></div></article>
     </section>
     <section class="dashboard-grid">
       <article class="panel">

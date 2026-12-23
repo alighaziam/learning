@@ -15,7 +15,7 @@ public class InvoiceEntity {
  @Column(name="COURSE_ID",length=36,nullable=false) private String courseId;
  @Column(name="DESCRIPTION",length=500,nullable=false) private String description;
  @Column(name="AMOUNT",precision=19,scale=4,nullable=false) private BigDecimal amount;
- @Column(name="CURRENCY",length=3,nullable=false) private String currency;
+ @org.hibernate.annotations.JdbcTypeCode(java.sql.Types.CHAR) @Column(name="CURRENCY",length=3,nullable=false) private String currency;
  @Enumerated(EnumType.STRING) @Column(name="STATUS",length=16,nullable=false) private InvoiceStatus status;
  @Column(name="CREATED_AT",nullable=false) private Instant createdAt;
  @Column(name="ISSUED_AT") private Instant issuedAt;

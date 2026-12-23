@@ -2,6 +2,7 @@ package io.prouzal.assessment.application;
 
 import io.prouzal.assessment.application.port.CurrentLearner;
 import io.prouzal.assessment.application.port.PublishedCourseLookup;
+import io.prouzal.assessment.application.port.EnrollmentAccess;
 import io.prouzal.assessment.domain.model.AssessmentStatus;
 import io.prouzal.assessment.domain.model.AttemptStatus;
 import io.prouzal.assessment.domain.model.QuestionType;
@@ -32,8 +33,9 @@ class AssessmentServiceTest {
  @Mock AssessmentAnswerRepository answers;
  @Mock CurrentLearner learner;
  @Mock PublishedCourseLookup courses;
+ @Mock EnrollmentAccess enrollments;
  private AssessmentService service;
- @BeforeEach void setUp(){service=new AssessmentService(assessments,questions,options,attempts,answers,learner,courses,Clock.fixed(NOW,ZoneOffset.UTC));}
+ @BeforeEach void setUp(){service=new AssessmentService(assessments,questions,options,attempts,answers,learner,courses,enrollments,Clock.fixed(NOW,ZoneOffset.UTC));}
 
  @Test void gradesOnlyExactCorrectOptionSetsAndPersistsPassDecision(){
   String assessmentId="assessment-1",attemptId="attempt-1",subject="learner-subject";
@@ -86,6 +88,7 @@ class AssessmentServiceTest {
   when(learner.subject()).thenReturn(subject);
   when(assessments.findByIdForUpdate(assessmentId)).thenReturn(Optional.of(assessment));
   when(courses.isPublished("course-1")).thenReturn(true);
+  when(enrollments.canAccess(subject,"course-1")).thenReturn(true);
   when(attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId)).thenReturn(2L);
 
   org.assertj.core.api.Assertions.assertThatThrownBy(()->service.startAttempt(assessmentId))
@@ -93,6 +96,18 @@ class AssessmentServiceTest {
     .hasMessageContaining("Maximum attempts reached");
   verify(attempts,never()).save(any(AssessmentAttemptEntity.class));
   verify(questions,never()).countByAssessmentId(anyString());
+ }
+
+ @Test void refusesToStartAnAttemptWithoutEnrollment(){
+  var assessment=new AssessmentEntity("course-1","Java Basics",null,70,2,NOW);assessment.publish(NOW);
+  when(learner.subject()).thenReturn("learner-subject");
+  when(assessments.findByIdForUpdate("assessment-1")).thenReturn(Optional.of(assessment));
+  when(courses.isPublished("course-1")).thenReturn(true);
+  when(enrollments.canAccess("learner-subject","course-1")).thenReturn(false);
+  org.assertj.core.api.Assertions.assertThatThrownBy(()->service.startAttempt("assessment-1"))
+    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+    .hasMessageContaining("Course enrollment required");
+  verify(attempts,never()).save(any());
  }
 
  @Test void rejectsAnswersContainingAnOptionFromAnotherQuestion(){

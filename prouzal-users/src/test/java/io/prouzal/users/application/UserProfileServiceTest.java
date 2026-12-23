@@ -39,6 +39,17 @@ class UserProfileServiceTest {
     }
 
     @Test
+    void accessChecksRejectSuspendedAccountsAndAllowNewUsers() {
+        UserEntity suspended = new UserEntity("suspended", "user@example.com", "User", Instant.now());
+        suspended.changeStatus(UserStatus.SUSPENDED, Instant.now());
+        when(userRepository.findByExternalSubject("suspended")).thenReturn(Optional.of(suspended));
+        when(userRepository.findByExternalSubject("new-user")).thenReturn(Optional.empty());
+        assertThat(service.canAccess("suspended")).isFalse();
+        assertThat(service.canAccess("new-user")).isTrue();
+        assertThat(service.canAccess(null)).isFalse();
+    }
+
+    @Test
     void provisionsProfileForFirstAuthenticatedLogin() {
         UserEntity user = new UserEntity("oidc-subject-1", "learner@example.com", "Learner", Instant.now());
         UserProfileResponse expected = new UserProfileResponse(

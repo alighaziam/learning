@@ -39,6 +39,7 @@ public class AdminCourseCatalogController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_READ', 'COURSES_WRITE')")
     public CoursePageResponse search(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) CourseStatus status,
@@ -50,28 +51,33 @@ public class AdminCourseCatalogController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_READ', 'COURSES_WRITE')")
     public CourseResponse get(@PathVariable String id) {
         return service.get(id);
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_WRITE')")
     @ResponseStatus(HttpStatus.CREATED)
     public CourseResponse create(@Valid @RequestBody CreateCourseRequest request) {
         return service.create(request.title(), request.slug(), request.summary());
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_WRITE')")
     public CourseResponse update(@PathVariable String id, @Valid @RequestBody UpdateCourseRequest request) {
         return service.update(id, request.title(), request.slug(), request.summary());
     }
 
     @PatchMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_WRITE')")
     public CourseResponse changeStatus(@PathVariable String id,
                                        @Valid @RequestBody ChangeCourseStatusRequest request) {
         return service.changeStatus(id, request.status());
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_WRITE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void archive(@PathVariable String id) {
         service.archive(id);

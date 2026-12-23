@@ -52,7 +52,7 @@ Create/edit forms use in-app dialogs with required-field validation, duplicate-s
 
 ## Authentication and deployment prerequisites
 
-The backend uses JWT/OIDC security and requires an authorized administrator role. The frontend currently does not include a configured browser OIDC login flow or route guard. Do not deploy it as a production admin console until a Keycloak realm, browser public-client ID, redirect URIs, and logout configuration are supplied and the login flow is implemented and tested.
+The local frontend uses an in-app password grant against Keycloak. Administrative endpoints require the `ADMIN` realm role. See `infra/README.md` for the security and service-client limitations; production authentication requires a separate security review.
 
 Production hosting must also configure:
 - A reverse proxy for same-origin `/api/v1` requests.
@@ -66,3 +66,11 @@ The current backend does not expose a global administrative list API for enrollm
 ## CI
 
 The frontend CI workflow installs dependencies and runs the Angular production build. Backend CI is separate and is not modified by frontend changes.
+
+## Tests
+
+From the repository root, run `mvn --batch-mode verify` for backend unit and database integration tests. The database integration tests use H2; they do not verify Oracle migrations.
+
+For browser tests, install frontend dependencies, start the Angular server and Keycloak, and run `npm run test:selenium` in another terminal. Set `SELENIUM_USERNAME` and `SELENIUM_PASSWORD` to the local test account credentials. Chrome and a compatible ChromeDriver must be available; Selenium Manager may download a driver when necessary. Set `WEB_BASE_URL` to test a different frontend address.
+
+With the backend and frontend running, execute `npm run test:smoke` to check the health endpoint, anonymous admin access, and the frontend shell. Set `API_BASE_URL` and `WEB_BASE_URL` when using non-default addresses. Smoke tests expect the real secured backend, not the `test` Spring profile.

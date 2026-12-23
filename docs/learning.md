@@ -4,7 +4,7 @@
 The Learning module owns learner enrollments and lesson progress. It does not own course or lesson content. Enrollment accepts a course only when the Catalog bounded context reports it as published. Learner identity comes from the authenticated OIDC JWT subject; the module never accepts a learner ID from request input.
 
 ## API
-- `POST /api/v1/me/learning/enrollments?courseId={id}`: enroll in a published course. Repeating an enrollment request returns the existing enrollment.
+- `POST /api/v1/me/learning/enrollments?courseId={id}`: enroll in a published course. Repeating an enrollment request returns the existing enrollment; a cancelled enrollment is reactivated with its previous progress intact.
 - `GET /api/v1/me/learning/enrollments`: current learner's enrollments, with server-side pagination, status filter, course-id search, allow-listed sorting and stable ID tie-breaker.
 - `GET /api/v1/me/learning/enrollments/{id}`: enrollment details, scoped to the current learner.
 - `POST /api/v1/me/learning/enrollments/{id}/cancel`: cancel the current learner's active enrollment; repeating cancellation is safe.

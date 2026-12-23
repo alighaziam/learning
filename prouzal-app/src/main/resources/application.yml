@@ -1,6 +1,10 @@
 spring:
   application:
     name: prouzal
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 101MB
   jackson:
     time-zone: UTC
   datasource:
@@ -18,7 +22,7 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
-    locations: classpath*:db/migration
+    locations: classpath:db/migration
   security:
     oauth2:
       resourceserver:
@@ -59,3 +63,10 @@ info:
     name: Prouzal
     description: Modular online learning platform
     version: 0.1.0-SNAPSHOT
+
+prouzal:
+  identity:
+    admin-url: ${KEYCLOAK_ADMIN_URL:http://localhost:8081}
+    realm: ${KEYCLOAK_REALM:prouzal}
+    client-id: ${KEYCLOAK_SERVICE_CLIENT_ID:prouzal-admin-service}
+    client-secret: ${KEYCLOAK_SERVICE_CLIENT_SECRET:}

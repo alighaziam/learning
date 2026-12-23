@@ -1,0 +1,22 @@
+[
+  {"username":"demo-student-01","firstName":"آرین","lastName":"محمدی","email":"demo-student-01@example.invalid"},
+  {"username":"demo-student-02","firstName":"هستی","lastName":"احمدی","email":"demo-student-02@example.invalid"},
+  {"username":"demo-student-03","firstName":"پارسا","lastName":"رضایی","email":"demo-student-03@example.invalid"},
+  {"username":"demo-student-04","firstName":"ریحانه","lastName":"حسینی","email":"demo-student-04@example.invalid"},
+  {"username":"demo-student-05","firstName":"محمد","lastName":"کریمی","email":"demo-student-05@example.invalid"},
+  {"username":"demo-student-06","firstName":"ستایش","lastName":"موسوی","email":"demo-student-06@example.invalid"},
+  {"username":"demo-student-07","firstName":"امیرعلی","lastName":"جعفری","email":"demo-student-07@example.invalid"},
+  {"username":"demo-student-08","firstName":"فاطمه","lastName":"مرادی","email":"demo-student-08@example.invalid"},
+  {"username":"demo-student-09","firstName":"سام","lastName":"قاسمی","email":"demo-student-09@example.invalid"},
+  {"username":"demo-student-10","firstName":"نرگس","lastName":"صادقی","email":"demo-student-10@example.invalid"},
+  {"username":"demo-student-11","firstName":"یاسین","lastName":"محمدی","email":"demo-student-11@example.invalid"},
+  {"username":"demo-student-12","firstName":"زهرا","lastName":"احمدی","email":"demo-student-12@example.invalid"},
+  {"username":"demo-student-13","firstName":"علی","lastName":"رضایی","email":"demo-student-13@example.invalid"},
+  {"username":"demo-student-14","firstName":"رها","lastName":"حسینی","email":"demo-student-14@example.invalid"},
+  {"username":"demo-student-15","firstName":"کیان","lastName":"کریمی","email":"demo-student-15@example.invalid"},
+  {"username":"demo-student-16","firstName":"مریم","lastName":"موسوی","email":"demo-student-16@example.invalid"},
+  {"username":"demo-student-17","firstName":"آوا","lastName":"جعفری","email":"demo-student-17@example.invalid"},
+  {"username":"demo-student-18","firstName":"سینا","lastName":"مرادی","email":"demo-student-18@example.invalid"},
+  {"username":"demo-student-19","firstName":"باران","lastName":"قاسمی","email":"demo-student-19@example.invalid"},
+  {"username":"demo-student-20","firstName":"مهدی","lastName":"صادقی","email":"demo-student-20@example.invalid"}
+]
