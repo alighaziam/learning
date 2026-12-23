@@ -14,3 +14,11 @@
 .dialog-field input:focus,.dialog-field textarea:focus,.dialog-field select:focus{border-color:#7960c9;box-shadow:0 0 0 3px rgba(121,96,201,.12)}
 .dialog-actions{display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid #f0edf5;margin-top:20px}
 @media(max-width:600px){.form-dialog{padding:20px;border-radius:16px}.modal-backdrop{padding:10px}}
+
+.billing-actions{padding:24px}
+.billing-id-row{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:22px 0;border-top:1px solid #f0edf5;border-bottom:1px solid #f0edf5}
+.billing-id-row label{display:flex;flex:1;max-width:440px;flex-direction:column;gap:8px;color:#4d4560;font-size:13px;font-weight:600}
+.billing-id-row input{width:100%;box-sizing:border-box;border:1px solid #e4dfed;border-radius:11px;background:#fcfbfe;padding:11px 13px;font:inherit}
+.btn-danger{border:1px solid #f0d1d5;background:#fff5f5;color:#b42332;border-radius:10px;padding:10px 15px;cursor:pointer}
+.muted-note{margin:16px 0 0;color:#777087;font-size:13px;line-height:1.8}
+@media(max-width:680px){.billing-id-row{align-items:stretch;flex-direction:column}.billing-id-row label{max-width:none}.billing-id-row .toolbar-actions{flex-wrap:wrap}}
