@@ -120,7 +120,8 @@ public class AcademicStructureController {
         try { UUID.fromString(value); } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
     }
 
-    public record ChangeYearStatus(@NotBlank @Pattern(regexp="PLANNED|ACTIVE|CLOSED") String status) {}\n    public record CreateYear(@NotBlank @Size(max=120) String title, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn) {}
+    public record ChangeYearStatus(@NotBlank @Pattern(regexp="PLANNED|ACTIVE|CLOSED") String status) {}
+    public record CreateYear(@NotBlank @Size(max=120) String title, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn) {}
     public record CreateClass(@NotBlank @Size(max=120) String title, @NotBlank @Size(max=40) String gradeCode, @Min(1) @Max(1000) int capacity) {}
     public record AddMember(@NotBlank @Size(max=255) String userSubject, @NotBlank @Pattern(regexp="TEACHER|LEARNER") String role) {}
     public record AcademicYear(String id,String title,LocalDate startsOn,LocalDate endsOn,String status) {}
