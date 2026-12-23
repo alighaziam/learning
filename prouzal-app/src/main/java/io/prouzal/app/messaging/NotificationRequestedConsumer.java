@@ -1,6 +1,6 @@
 package io.prouzal.app.messaging;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
+import java.io.IOException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.prouzal.app.messaging.inbox.ProcessedMessageEntity;
@@ -45,7 +45,7 @@ public class NotificationRequestedConsumer {
         final JsonNode event;
         try {
             event = mapper.readTree(message.getBody());
-        } catch (JsonProcessingException ex) {
+        } catch (IOException ex) {
             throw new AmqpRejectAndDontRequeueException("Malformed notification event payload", ex);
         }
 
