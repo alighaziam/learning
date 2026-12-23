@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   push:
-    branches: [main, "feature/prouzal-frontend"]
+    branches: [main, "feature/**"]
     paths:
       - "frontend/prouzal-web/**"
       - ".github/workflows/frontend-ci.yml"
