@@ -56,7 +56,8 @@ public class NotificationRequestedConsumer {
         String payload = text(event, "payload");
 
         var notification = notifications.findById(notificationId)
-                .orElseThrow(() -> new IllegalStateException("Notification row is not visible yet"));
+                .orElseThrow(() -> new AmqpRejectAndDontRequeueException(
+                        "Notification row is missing for event " + eventId));
 
         if (!notification.getRecipientSubject().equals(recipient)
                 || !notification.getChannel().equals(channel)
