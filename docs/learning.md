@@ -1,4 +1,5 @@
 # Learning bounded context
+
 ## Scope
 The Learning module owns learner enrollments and lesson progress. It does not own course or lesson content. Enrollment accepts a course only when the Catalog bounded context reports it as published. Learner identity comes from the authenticated OIDC JWT subject; the module never accepts a learner ID from request input.
 
@@ -7,7 +8,7 @@ The Learning module owns learner enrollments and lesson progress. It does not ow
 - `GET /api/v1/me/learning/enrollments`: current learner's enrollments, with server-side pagination, status filter, course-id search, allow-listed sorting and stable ID tie-breaker.
 - `GET /api/v1/me/learning/enrollments/{id}`: enrollment details, scoped to the current learner.
 - `POST /api/v1/me/learning/enrollments/{id}/cancel`: cancel the current learner's active enrollment; repeating cancellation is safe.
-- `PUT /api/v1/me/learning/enrollments/{id}/progress`: upsert a lesson's completion and last playback position.
+- `PUT /api/v1/me/learning/enrollments/{id}/progress`: upsert a published lesson's completion and last playback position.
 - `GET /api/v1/me/learning/enrollments/{id}/progress`: progress rows ordered by latest update.
 
 ## Data ownership and rules
@@ -16,6 +17,12 @@ The Learning module owns learner enrollments and lesson progress. It does not ow
 - Course and lesson identifiers are references only. No Catalog or Content entity/repository is imported into this module.
 - All learner reads and writes are scoped by JWT subject. IDs supplied by clients cannot select another learner's enrollment.
 - Cancellation is idempotent for already-cancelled enrollments. Completed enrollments cannot be cancelled; cancelled enrollments cannot record further lesson progress.
+- Progress can only be changed while an enrollment is ACTIVE. Completed and cancelled enrollments are immutable through the progress API.
+- Learning calls the Content public port to validate that a lesson is published and belongs to the enrolled course. It also obtains the current published-lesson count through that port; it does not query Content tables directly.
+- An enrollment becomes COMPLETED when the number of completed lesson-progress rows reaches the number of currently published lessons in that course. A course with no published lessons cannot be completed through progress recording.
+- Completion is based on the currently published lesson set. If course owners need a frozen curriculum/version per enrollment, that must be introduced as a separate curriculum snapshot policy before production use.
 
 ## Follow-up boundaries
-Lesson existence, lesson ordering, and course completion rules require a public Content/Catalog lesson contract. Until that contract exists, lesson IDs are opaque references and the current completion flag is learner-reported. A lesson completion flag does not complete the entire enrollment. Enrollment status remains ACTIVE until a future completion policy can verify all required lessons through the Content contract. A later increment should validate lesson membership, compute course completion from required lessons, and add audit/outbox events. Oracle migration is forward-only and uses V3 in the shared migration namespace.
+- The current completion rule treats every published lesson as required. Optional lessons, weighted assessments, minimum watch percentages, certificate eligibility, and historical curriculum snapshots are not yet modeled.
+- Audit/outbox events, concurrency conflict translation/retry, and Oracle-backed end-to-end migration validation remain follow-up work.
+- Oracle migration is forward-only and uses V3 in the shared migration namespace.
