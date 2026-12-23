@@ -1,0 +1,10 @@
+package io.prouzal.billing.infrastructure.persistence;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.persistence.autoconfigure.EntityScan;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+@SpringBootConfiguration
+@EnableAutoConfiguration
+@EntityScan(basePackages="io.prouzal.billing.infrastructure.persistence.entity")
+@EnableJpaRepositories(basePackages="io.prouzal.billing.infrastructure.persistence.repository")
+class BillingJpaTestConfiguration { }
