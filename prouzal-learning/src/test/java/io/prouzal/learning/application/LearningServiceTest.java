@@ -51,19 +51,14 @@ class LearningServiceTest {
         when(learner.subject()).thenReturn(LEARNER);
         when(enrollments.findByIdAndLearnerSubject(ENROLLMENT_ID, LEARNER))
                 .thenReturn(Optional.of(enrollment));
-        when(progress.findByEnrollmentIdAndLessonId(ENROLLMENT_ID, "lesson-1"))
-                .thenReturn(Optional.empty());
-        when(progress.findByEnrollmentIdAndLessonId(ENROLLMENT_ID, "lesson-2"))
-                .thenReturn(Optional.empty());
-        when(progress.save(any(LessonProgressEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
     void completesEnrollmentOnlyWhenEveryPublishedLessonIsCompleted() {
+        stubProgressWrite("lesson-1");
         when(lessons.isPublished(COURSE, "lesson-1")).thenReturn(true);
-        when(lessons.countPublishedLessons(COURSE)).thenReturn(2L);
-        when(progress.countByEnrollmentIdAndCompletedTrue(ENROLLMENT_ID)).thenReturn(1L);
+        when(lessons.publishedLessonIds(COURSE)).thenReturn(java.util.Set.of("lesson-1", "lesson-2"));
+        when(progress.countByEnrollmentIdAndLessonIdInAndCompletedTrue(ENROLLMENT_ID, java.util.Set.of("lesson-1", "lesson-2"))).thenReturn(1L);
 
         service.record(ENROLLMENT_ID, new RecordLessonProgressRequest("lesson-1", 90, true));
 
@@ -73,9 +68,10 @@ class LearningServiceTest {
 
     @Test
     void completesEnrollmentWhenCompletedProgressCoversAllPublishedLessons() {
+        stubProgressWrite("lesson-2");
         when(lessons.isPublished(COURSE, "lesson-2")).thenReturn(true);
-        when(lessons.countPublishedLessons(COURSE)).thenReturn(2L);
-        when(progress.countByEnrollmentIdAndCompletedTrue(ENROLLMENT_ID)).thenReturn(2L);
+        when(lessons.publishedLessonIds(COURSE)).thenReturn(java.util.Set.of("lesson-1", "lesson-2"));
+        when(progress.countByEnrollmentIdAndLessonIdInAndCompletedTrue(ENROLLMENT_ID, java.util.Set.of("lesson-1", "lesson-2"))).thenReturn(2L);
 
         service.record(ENROLLMENT_ID, new RecordLessonProgressRequest("lesson-2", 120, true));
 
@@ -85,13 +81,19 @@ class LearningServiceTest {
 
     @Test
     void doesNotCompleteAnEnrollmentWhenCourseHasNoPublishedLessons() {
+        stubProgressWrite("lesson-1");
         when(lessons.isPublished(COURSE, "lesson-1")).thenReturn(true);
-        when(lessons.countPublishedLessons(COURSE)).thenReturn(0L);
-        when(progress.countByEnrollmentIdAndCompletedTrue(ENROLLMENT_ID)).thenReturn(0L);
+        when(lessons.publishedLessonIds(COURSE)).thenReturn(java.util.Set.of());
 
         service.record(ENROLLMENT_ID, new RecordLessonProgressRequest("lesson-1", 10, false));
 
         assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+    }
+
+    private void stubProgressWrite(String lessonId) {
+        when(progress.findByEnrollmentIdAndLessonId(ENROLLMENT_ID, lessonId)).thenReturn(Optional.empty());
+        when(progress.save(any(LessonProgressEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test

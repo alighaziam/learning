@@ -18,8 +18,8 @@ The Learning module owns learner enrollments and lesson progress. It does not ow
 - All learner reads and writes are scoped by JWT subject. IDs supplied by clients cannot select another learner's enrollment.
 - Cancellation is idempotent for already-cancelled enrollments. Completed enrollments cannot be cancelled; cancelled enrollments cannot record further lesson progress.
 - Progress can only be changed while an enrollment is ACTIVE. Completed and cancelled enrollments are immutable through the progress API.
-- Learning calls the Content public port to validate that a lesson is published and belongs to the enrolled course. It also obtains the current published-lesson count through that port; it does not query Content tables directly.
-- An enrollment becomes COMPLETED when the number of completed lesson-progress rows reaches the number of currently published lessons in that course. A course with no published lessons cannot be completed through progress recording.
+- Learning calls the Content public port to validate that a lesson is published and belongs to the enrolled course. It obtains the current published lesson IDs through that port; it does not query Content tables directly.
+- An enrollment becomes COMPLETED only when every currently published lesson has a completed progress row. Completed progress for archived or unpublished lessons is excluded. A course with no published lessons cannot be completed through progress recording.
 - Completion is based on the currently published lesson set. If course owners need a frozen curriculum/version per enrollment, that must be introduced as a separate curriculum snapshot policy before production use.
 
 ## Follow-up boundaries

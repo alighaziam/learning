@@ -131,10 +131,13 @@ public class LearningService {
         progress.save(item);
         enrollment.recordProgress(request.lessonId(), request.completed(), now);
 
-        long completedLessons = progress.countByEnrollmentIdAndCompletedTrue(id);
-        long requiredLessons = lessons.countPublishedLessons(enrollment.getCourseId());
-        if (requiredLessons > 0 && completedLessons >= requiredLessons) {
-            enrollment.complete(now);
+        var publishedLessonIds = lessons.publishedLessonIds(enrollment.getCourseId());
+        if (!publishedLessonIds.isEmpty()) {
+            long completedPublishedLessons = progress.countByEnrollmentIdAndLessonIdInAndCompletedTrue(
+                    id, publishedLessonIds);
+            if (completedPublishedLessons >= publishedLessonIds.size()) {
+                enrollment.complete(now);
+            }
         }
 
         enrollments.save(enrollment);

@@ -16,6 +16,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -85,6 +86,19 @@ class LearningRepositoryIntegrationTest {
         assertThat(rows.getFirst().getLessonId()).isEqualTo("lesson-1");
         assertThat(rows.getFirst().isCompleted()).isTrue();
         assertThat(progress.countByEnrollmentIdAndCompletedTrue(enrollment.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void countsOnlyCompletedLessonsInThePublishedCurriculum() {
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        var enrollment = enrollments.save(new EnrollmentEntity("learner-a", "course-alpha", now));
+        progress.save(new LessonProgressEntity(enrollment.getId(), "published-1", 10, true, now));
+        progress.save(new LessonProgressEntity(enrollment.getId(), "published-2", 20, true, now));
+        progress.save(new LessonProgressEntity(enrollment.getId(), "archived-lesson", 30, true, now));
+        assertThat(progress.countByEnrollmentIdAndLessonIdInAndCompletedTrue(
+                enrollment.getId(), List.of("published-1", "published-2"))).isEqualTo(2);
+        assertThat(progress.countByEnrollmentIdAndLessonIdInAndCompletedTrue(
+                enrollment.getId(), List.of("published-2"))).isEqualTo(1);
     }
 
     @Test

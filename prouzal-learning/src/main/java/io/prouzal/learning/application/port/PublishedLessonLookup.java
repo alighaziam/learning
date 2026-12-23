@@ -1,10 +1,9 @@
 package io.prouzal.learning.application.port;
 
-/**
- * Read-only boundary to the Content bounded context.
- */
+import java.util.Set;
+
+/** Read-only boundary to the Content bounded context. */
 public interface PublishedLessonLookup {
     boolean isPublished(String courseId, String lessonId);
-
-    long countPublishedLessons(String courseId);
+    Set<String> publishedLessonIds(String courseId);
 }
