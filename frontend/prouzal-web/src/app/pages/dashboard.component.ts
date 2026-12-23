@@ -70,3 +70,5 @@ export class DashboardComponent {
   }
   number(value:number):string{return new Intl.NumberFormat('fa-IR').format(value);}
 }
+
+// Dashboard values are read from the backend APIs; unavailable metrics are intentionally omitted.
