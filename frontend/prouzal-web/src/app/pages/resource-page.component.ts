@@ -109,6 +109,12 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
           }
         </section>
       }
+    } @else if (key === 'billing') {
+      <section class="panel resource-panel billing-actions">
+        <div class="resource-toolbar"><div><h2>عملیات صورتحساب</h2><p>ایجاد، صدور یا ابطال صورتحساب از طریق API مدیریتی</p></div><button class="btn btn-primary" (click)="createInvoice()">＋ ایجاد صورتحساب</button></div>
+        <div class="billing-id-row"><label>شناسه صورتحساب <input [value]="invoiceId()" (input)="invoiceId.set($any($event.target).value)" placeholder="شناسه صورتحساب موجود"/></label><div class="toolbar-actions"><button class="btn btn-primary" (click)="issueInvoice()">صدور صورتحساب</button><button class="btn btn-danger" (click)="voidInvoice()">ابطال صورتحساب</button></div></div>
+        <p class="muted-note">در نسخه فعلی بک‌اند، API فهرست سراسری صورتحساب‌ها وجود ندارد؛ بنابراین این بخش فقط عملیات مدیریتی پشتیبانی‌شده را اجرا می‌کند و فهرست ساختگی نمایش نمی‌دهد.</p>
+      </section>
     } @else if (key === 'analytics') {
       <section class="panel analytics-filter">
         <label>از تاریخ <input type="datetime-local" [value]="from()" (input)="from.set($any($event.target).value)" /></label>
@@ -164,7 +170,7 @@ export class ResourcePageComponent {
   readonly rows=signal<Record<string,any>[]>([]); readonly total=signal<number|null>(null); readonly pages=signal(1);
   readonly loading=signal(false); readonly error=signal(''); readonly analytics=signal<any|null>(null);
   readonly from=signal(''); readonly to=signal('');
-  readonly courseId=signal(''); readonly lessonReady=signal(false);
+  readonly courseId=signal(''); readonly lessonReady=signal(false); readonly invoiceId=signal('');
   readonly selectedAssessment=signal<Record<string,any>|null>(null); readonly questions=signal<Record<string,any>[]>([]); readonly questionPage=signal(0); readonly questionPages=signal(1); readonly questionTotal=signal(0);
   readonly dialogOpen=signal(false); readonly dialogTitle=signal(''); readonly dialogFields=signal<DialogField[]>([]); readonly savingDialog=signal(false);
   private dialogAction:((values:Record<string,string>)=>void)|null=null;
@@ -174,6 +180,14 @@ export class ResourcePageComponent {
     if(this.config().endpoint && this.key!=='analytics') this.load();
     if(this.key==='analytics'){const now=new Date();const before=new Date(now.getTime()-7*86400000);this.to.set(this.toLocal(now));this.from.set(this.toLocal(before));}
   }
+  createInvoice():void {
+    this.openDialog('ایجاد صورتحساب',[{key:'learnerSubject',label:'شناسه کاربر (Subject)',value:''},{key:'courseId',label:'شناسه دوره',value:''},{key:'description',label:'شرح صورتحساب',value:''},{key:'amount',label:'مبلغ',value:'',type:'number'},{key:'currency',label:'واحد پول (سه حرف بزرگ)',value:'USD'}],v=>{
+      const amount=Number(v['amount']);if(!v['learnerSubject'].trim()||!v['courseId'].trim()||!v['description'].trim()||!Number.isFinite(amount)||amount<=0||! /^[A-Z]{3}$/.test(v['currency'])){this.error.set('اطلاعات صورتحساب معتبر نیست؛ مبلغ مثبت و واحد پول سه حرف بزرگ باشد.');return;}
+      this.http.post('/api/v1/admin/billing/invoices',{learnerSubject:v['learnerSubject'].trim(),courseId:v['courseId'].trim(),description:v['description'].trim(),amount,currency:v['currency']}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ایجاد صورتحساب ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.invoiceId.set((result as any)['id']??'');this.error.set('صورتحساب با موفقیت ایجاد شد. شناسه آن در کادر عملیات قرار گرفت.');}});
+    });
+  }
+  issueInvoice():void {const id=this.invoiceId().trim();if(!id){this.error.set('ابتدا شناسه صورتحساب را وارد کنید.');return;}this.http.post('/api/v1/admin/billing/invoices/'+encodeURIComponent(id)+'/issue',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'صدور صورتحساب ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.error.set('صورتحساب صادر شد.');});}
+  voidInvoice():void {const id=this.invoiceId().trim();if(!id){this.error.set('ابتدا شناسه صورتحساب را وارد کنید.');return;}this.http.post('/api/v1/admin/billing/invoices/'+encodeURIComponent(id)+'/void',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ابطال صورتحساب ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.error.set('صورتحساب با موفقیت باطل شد.');});}
   private openDialog(title:string,fields:DialogField[],action:(values:Record<string,string>)=>void):void { this.dialogTitle.set(title);this.dialogFields.set(fields);this.dialogAction=action;this.dialogOpen.set(true); }
   closeDialog():void {this.dialogOpen.set(false);this.dialogAction=null;this.dialogFields.set([]);}
   setDialogValue(key:string,value:string):void {this.dialogFields.update(fields=>fields.map(field=>field.key===key?{...field,value}:field));}
