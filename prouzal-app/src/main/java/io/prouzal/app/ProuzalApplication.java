@@ -16,7 +16,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "io.prouzal.assessment.infrastructure.persistence.entity",
         "io.prouzal.billing.infrastructure.persistence.entity",
         "io.prouzal.notification.infrastructure.persistence.entity",
-        "io.prouzal.kernel.outbox"
+        "io.prouzal.kernel.outbox",
+        "io.prouzal.app.messaging.inbox"
 })
 @EnableJpaRepositories(basePackages = {
         "io.prouzal.users.infrastructure.persistence.repository",
@@ -26,7 +27,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "io.prouzal.assessment.infrastructure.persistence.repository",
         "io.prouzal.billing.infrastructure.persistence.repository",
         "io.prouzal.notification.infrastructure.persistence.repository",
-        "io.prouzal.kernel.outbox"
+        "io.prouzal.kernel.outbox",
+        "io.prouzal.app.messaging.inbox"
 })
 public class ProuzalApplication {
 

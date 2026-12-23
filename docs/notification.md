@@ -10,3 +10,10 @@ Recipient identity is the OIDC subject. Payloads must not contain credentials, p
 
 ## Remaining integration
 The schema and persistence model are the foundation only. A production worker still needs atomic row claiming/locking, retry backoff and dead-letter policy, RabbitMQ topology, transactional outbox publishing, provider adapters, and operational metrics. No notification is claimed as delivered until a provider confirms it.
+
+
+## RabbitMQ consumer and inbox idempotency
+
+The application consumes `notification.requested` from the durable queue. The consumer validates the message headers and payload against the notification row created in the same transaction as the outbox event. It records the broker event ID in `PROCESSED_MESSAGES`; the primary key makes redelivery idempotent. The listener transaction commits before the container acknowledges the delivery. Invalid message headers/payloads are rejected without requeue and routed to the durable dead-letter queue; transient database failures are allowed to be retried by the broker.
+
+This consumer currently confirms durable intake only. It deliberately does **not** mark a notification as SENT or claim that email/SMS/push was delivered. A channel-specific delivery provider and its retry lifecycle are a separate implementation step.
