@@ -47,6 +47,15 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
         </section>
       </div>
     }
+    @if (confirmOpen()) {
+      <div class="modal-backdrop" role="presentation">
+        <section class="form-dialog confirm-dialog" role="alertdialog" aria-modal="true" aria-label="تأیید عملیات">
+          <div class="dialog-heading"><div><span class="eyebrow">تأیید عملیات</span><h2>آیا مطمئن هستید؟</h2></div></div>
+          <p class="confirm-message">{{confirmMessage()}}</p>
+          <div class="dialog-actions"><button type="button" class="btn btn-quiet" (click)="cancelConfirmation()">انصراف</button><button type="button" class="btn btn-danger" (click)="acceptConfirmation()">تأیید و ادامه</button></div>
+        </section>
+      </div>
+    }
     @if (dialogOpen()) {
       <div class="modal-backdrop" role="presentation" (click)="closeDialog()">
         <section class="form-dialog" role="dialog" aria-modal="true" [attr.aria-label]="dialogTitle()" (click)="$event.stopPropagation()">
@@ -189,6 +198,7 @@ export class ResourcePageComponent {
   readonly from=signal(''); readonly to=signal('');
   readonly courseId=signal(''); readonly lessonReady=signal(false); readonly invoiceId=signal(''); readonly operationMessage=signal(''); readonly operationError=signal(false); readonly learnerDetail=signal<Record<string,any>|null>(null);
   readonly selectedAssessment=signal<Record<string,any>|null>(null); readonly questions=signal<Record<string,any>[]>([]); readonly questionPage=signal(0); readonly questionPages=signal(1); readonly questionTotal=signal(0);
+  readonly confirmOpen=signal(false); readonly confirmMessage=signal(''); private confirmAction:(()=>void)|null=null;
   readonly dialogOpen=signal(false); readonly dialogTitle=signal(''); readonly dialogFields=signal<DialogField[]>([]); readonly savingDialog=signal(false);
   private dialogAction:((values:Record<string,string>)=>void)|null=null;
   readonly searchInput=new Subject<string>();
@@ -207,6 +217,9 @@ export class ResourcePageComponent {
   voidInvoice():void {const id=this.invoiceId().trim();if(!id){this.setOperation('ابتدا شناسه صورتحساب را وارد کنید.',true);return;}this.http.post('/api/v1/admin/billing/invoices/'+encodeURIComponent(id)+'/void',{}).pipe(catchError(e=>{this.setOperation(e?.error?.message??'ابطال صورتحساب ناموفق بود.',true);return of(null);})).subscribe(result=>{if(result)this.setOperation('صورتحساب با موفقیت باطل شد.',false);});}
   private setOperation(message:string,isError:boolean):void {this.operationMessage.set(message);this.operationError.set(isError);}
   viewUser(row:Record<string,any>):void {this.loading.set(true);this.http.get<Record<string,any>>('/api/v1/admin/users/'+encodeURIComponent(row['id'])).pipe(catchError(e=>{this.error.set(e?.error?.message??'دریافت جزئیات هنرجو ناموفق بود.');return of(null);})).subscribe(result=>{this.loading.set(false);if(result)this.learnerDetail.set(result);});}
+  private requestConfirmation(message:string,action:()=>void):void {this.confirmMessage.set(message);this.confirmAction=action;this.confirmOpen.set(true);}
+  cancelConfirmation():void {this.confirmOpen.set(false);this.confirmAction=null;}
+  acceptConfirmation():void {const action=this.confirmAction;this.cancelConfirmation();action?.();}
   private openDialog(title:string,fields:DialogField[],action:(values:Record<string,string>)=>void):void { this.dialogTitle.set(title);this.dialogFields.set(fields);this.dialogAction=action;this.dialogOpen.set(true); }
   closeDialog():void {this.dialogOpen.set(false);this.dialogAction=null;this.dialogFields.set([]);}
   setDialogValue(key:string,value:string):void {this.dialogFields.update(fields=>fields.map(field=>field.key===key?{...field,value}:field));}
@@ -225,12 +238,12 @@ export class ResourcePageComponent {
     });
   }
   publishAssessment(row:Record<string,any>):void {
-    if(!window.confirm('آزمون منتشر شود؟'))return;
-    this.http.post('/api/v1/admin/assessments/'+row['id']+'/publish',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'انتشار آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
+    this.requestConfirmation('آزمون منتشر شود؟',()=>{
+    this.http.post('/api/v1/admin/assessments/'+row['id']+'/publish',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'انتشار آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});});
   }
   archiveAssessment(row:Record<string,any>):void {
-    if(!window.confirm('آزمون «'+row['title']+'» بایگانی شود؟'))return;
-    this.http.delete('/api/v1/admin/assessments/'+row['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'بایگانی آزمون ناموفق بود.');return of(null);})).subscribe(()=>this.load());
+    this.requestConfirmation('آزمون «'+row['title']+'» بایگانی شود؟',()=>{
+    this.http.delete('/api/v1/admin/assessments/'+row['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'بایگانی آزمون ناموفق بود.');return of(null);})).subscribe(()=>this.load());});
   }
   openQuestions(row:Record<string,any>):void {this.selectedAssessment.set(row);this.questionPage.set(0);this.loadQuestions();}
   closeQuestions():void {this.selectedAssessment.set(null);this.questions.set([]);this.error.set('');this.load();}
@@ -256,8 +269,8 @@ export class ResourcePageComponent {
   createQuestion():void {if(this.selectedAssessment())this.questionPayload();}
   editQuestion(question:Record<string,any>):void {this.questionPayload(question);}
   deleteQuestion(question:Record<string,any>):void {
-    const assessment=this.selectedAssessment();if(!assessment||!window.confirm('این سؤال حذف شود؟'))return;
-    this.http.delete('/api/v1/admin/assessments/'+assessment['id']+'/questions/'+question['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'حذف سؤال ناموفق بود.');return of(null);})).subscribe(()=>this.loadQuestions());
+    const assessment=this.selectedAssessment();if(!assessment)return;this.requestConfirmation('این سؤال حذف شود؟',()=>{
+    this.http.delete('/api/v1/admin/assessments/'+assessment['id']+'/questions/'+question['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'حذف سؤال ناموفق بود.');return of(null);})).subscribe(()=>this.loadQuestions());});
   }
   loadLessons():void {
     const course=this.courseId().trim();if(!course){this.error.set('شناسه دوره را وارد کنید.');return;}
@@ -282,13 +295,13 @@ export class ResourcePageComponent {
     });
   }
   changeLessonStatus(row:Record<string,any>,status:string):void {
-    if(!window.confirm('وضعیت درس تغییر کند؟'))return;
+    this.requestConfirmation('وضعیت درس تغییر کند؟',()=>{
     const params=new HttpParams().set('status',status);
-    this.http.patch('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id']+'/status',null,{params}).pipe(catchError(e=>{this.error.set('تغییر وضعیت درس ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.loadLessons();});
+    this.http.patch('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id']+'/status',null,{params}).pipe(catchError(e=>{this.error.set('تغییر وضعیت درس ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.loadLessons();});});
   }
   archiveLesson(row:Record<string,any>):void {
-    if(!window.confirm('درس «'+row['title']+'» بایگانی شود؟'))return;
-    this.http.delete('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی درس ناموفق بود.');return of(null);})).subscribe(()=>this.loadLessons());
+    this.requestConfirmation('درس «'+row['title']+'» بایگانی شود؟',()=>{
+    this.http.delete('/api/v1/admin/courses/'+encodeURIComponent(this.courseId())+'/lessons/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی درس ناموفق بود.');return of(null);})).subscribe(()=>this.loadLessons());});
   }
   createCourse():void {
     this.openDialog('ایجاد دوره',[{key:'title',label:'عنوان دوره',value:''},{key:'slug',label:'شناسه لاتین',value:''},{key:'summary',label:'توضیحات دوره',value:'',type:'textarea'}],v=>{
@@ -300,9 +313,9 @@ export class ResourcePageComponent {
       this.http.put(this.config().endpoint+'/'+row['id'],{title:v['title'].trim(),slug:v['slug'].trim(),summary:v['summary']}).pipe(catchError(e=>{this.error.set('ویرایش دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
     });
   }
-  changeCourseStatus(row:Record<string,any>,status:string):void { if(!window.confirm('وضعیت دوره تغییر کند؟'))return; this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();}); }
-  archiveCourse(row:Record<string,any>):void { if(!window.confirm('دوره «'+row['title']+'» بایگانی شود؟'))return; this.http.delete(this.config().endpoint+'/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی دوره ناموفق بود.');return of(null);})).subscribe(()=>this.load()); }
-  toggleUser(row:Record<string,any>):void { const status=row['status']==='ACTIVE'?'SUSPENDED':'ACTIVE'; if(!window.confirm(status==='SUSPENDED'?'این حساب تعلیق شود؟':'این حساب دوباره فعال شود؟'))return; this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت کاربر ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();}); }
+  changeCourseStatus(row:Record<string,any>,status:string):void { this.requestConfirmation('وضعیت دوره تغییر کند؟',()=>{ this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت دوره ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});}); }
+  archiveCourse(row:Record<string,any>):void { this.requestConfirmation('دوره «'+row['title']+'» بایگانی شود؟',()=>{ this.http.delete(this.config().endpoint+'/'+row['id']).pipe(catchError(e=>{this.error.set('بایگانی دوره ناموفق بود.');return of(null);})).subscribe(()=>this.load());}); }
+  toggleUser(row:Record<string,any>):void { const status=row['status']==='ACTIVE'?'SUSPENDED':'ACTIVE'; this.requestConfirmation(status==='SUSPENDED'?'این حساب تعلیق شود؟':'این حساب دوباره فعال شود؟',()=>{ this.http.patch(this.config().endpoint+'/'+row['id']+'/status',{status}).pipe(catchError(e=>{this.error.set('تغییر وضعیت کاربر ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});}); }
   load():void {
     const cfg=this.config(); if(!cfg.endpoint)return;
     this.loading.set(true);this.error.set('');
