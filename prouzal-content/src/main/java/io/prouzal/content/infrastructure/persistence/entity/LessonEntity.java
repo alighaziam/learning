@@ -10,7 +10,7 @@ public class LessonEntity {
  @Column(name="TITLE",length=180,nullable=false) private String title;
  @Column(name="SLUG",length=180,nullable=false) private String slug;
  @Column(name="SUMMARY",length=1000) private String summary;
- @Column(name="BODY",length=16000) private String body;
+ @Lob @Column(name="BODY") private String body;
  @Column(name="LESSON_ORDER",nullable=false) private int order;
  @Enumerated(EnumType.STRING) @Column(name="STATUS",length=20,nullable=false) private LessonStatus status;
  @Column(name="CREATED_AT",nullable=false,updatable=false) private Instant createdAt;
