@@ -7,6 +7,7 @@ import io.prouzal.content.infrastructure.persistence.repository.LessonRepository
 import io.prouzal.content.infrastructure.persistence.specification.LessonSpecifications;
 import org.springframework.data.domain.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,13 +27,12 @@ public class LessonCatalogService {
  }
  @Transactional(readOnly=true) public LessonResponse get(String courseId,String id){return response(find(courseId,id));}
  @Transactional public LessonResponse create(String courseId,LessonRequest request){
-  requireCourse(courseId);if(repository.existsByCourseIdAndSlug(courseId,request.slug())||repository.existsByCourseIdAndOrderAndIdNot(courseId,request.order(),""))throw new ResponseStatusException(HttpStatus.CONFLICT,"Lesson slug or order already exists");
-  return response(repository.save(new LessonEntity(courseId,request.title().trim(),request.slug(),normalize(request.summary()),normalize(request.body()),request.order(),clock.instant())));
+  requireCourse(courseId);if(repository.existsByCourseIdAndSlug(courseId,request.slug())||repository.existsByCourseIdAndOrder(courseId,request.order()))throw new ResponseStatusException(HttpStatus.CONFLICT,"Lesson slug or order already exists");
+  try{return response(repository.saveAndFlush(new LessonEntity(courseId,request.title().trim(),request.slug(),normalize(request.summary()),normalize(request.body()),request.order(),clock.instant())));}catch(DataIntegrityViolationException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"Lesson slug or order already exists",ex);}
  }
  @Transactional public LessonResponse update(String courseId,String id,LessonRequest request){
   var lesson=find(courseId,id);if(repository.existsByCourseIdAndSlugAndIdNot(courseId,request.slug(),id)||repository.existsByCourseIdAndOrderAndIdNot(courseId,request.order(),id))throw new ResponseStatusException(HttpStatus.CONFLICT,"Lesson slug or order already exists");
-  try{lesson.update(request.title().trim(),request.slug(),normalize(request.summary()),normalize(request.body()),request.order(),clock.instant());}catch(IllegalStateException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,ex.getMessage());}
-  return response(repository.save(lesson));
+  try{lesson.update(request.title().trim(),request.slug(),normalize(request.summary()),normalize(request.body()),request.order(),clock.instant());return response(repository.saveAndFlush(lesson));}catch(IllegalStateException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,ex.getMessage());}catch(DataIntegrityViolationException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"Lesson slug or order already exists",ex);}
  }
  @Transactional public LessonResponse changeStatus(String courseId,String id,LessonStatus status){var lesson=find(courseId,id);try{lesson.changeStatus(status,clock.instant());}catch(IllegalStateException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,ex.getMessage());}return response(repository.save(lesson));}
  @Transactional public void archive(String courseId,String id){var lesson=find(courseId,id);lesson.changeStatus(LessonStatus.ARCHIVED,clock.instant());repository.save(lesson);}
