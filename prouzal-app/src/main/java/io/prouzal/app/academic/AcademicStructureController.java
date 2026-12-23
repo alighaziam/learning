@@ -42,6 +42,15 @@ public class AcademicStructureController {
                 (r,n) -> new AcademicYear(r.getString(1),r.getString(2),r.getDate(3).toLocalDate(),r.getDate(4).toLocalDate(),r.getString(5)));
     }
 
+    @PatchMapping("/academic-years/{yearId}/status")
+    public AcademicYear changeYearStatus(@PathVariable String yearId, @Valid @RequestBody ChangeYearStatus request) {
+        validateId(yearId);
+        if (jdbc.update("UPDATE SCHOOL_ACADEMIC_YEARS SET STATUS=? WHERE ID=?", request.status(), yearId) == 0)
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return jdbc.queryForObject("SELECT ID,TITLE,STARTS_ON,ENDS_ON,STATUS FROM SCHOOL_ACADEMIC_YEARS WHERE ID=?",
+                (r,n) -> new AcademicYear(r.getString(1),r.getString(2),r.getDate(3).toLocalDate(),r.getDate(4).toLocalDate(),r.getString(5)), yearId);
+    }
+
     @PostMapping("/academic-years/{yearId}/classes")
     @ResponseStatus(HttpStatus.CREATED)
     public Classroom createClass(@PathVariable String yearId, @Valid @RequestBody CreateClass request) {
@@ -93,8 +102,10 @@ public class AcademicStructureController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         if (role != null && !role.equals("TEACHER") && !role.equals("LEARNER"))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role must be TEACHER or LEARNER");
-        return jdbc.query("SELECT ID,CLASSROOM_ID,USER_SUBJECT,MEMBER_ROLE FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND (? IS NULL OR MEMBER_ROLE=?) ORDER BY CREATED_AT FETCH FIRST 500 ROWS ONLY",
-                (r,n) -> new Member(r.getString(1),r.getString(2),r.getString(3),r.getString(4)), classId, role, role);
+        if (role == null) return jdbc.query("SELECT ID,CLASSROOM_ID,USER_SUBJECT,MEMBER_ROLE FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? ORDER BY CREATED_AT FETCH FIRST 500 ROWS ONLY",
+                (r,n) -> new Member(r.getString(1),r.getString(2),r.getString(3),r.getString(4)), classId);
+        return jdbc.query("SELECT ID,CLASSROOM_ID,USER_SUBJECT,MEMBER_ROLE FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE=? ORDER BY CREATED_AT FETCH FIRST 500 ROWS ONLY",
+                (r,n) -> new Member(r.getString(1),r.getString(2),r.getString(3),r.getString(4)), classId, role);
     }
 
     @DeleteMapping("/classes/{classId}/members/{memberId}")
@@ -109,9 +120,9 @@ public class AcademicStructureController {
         try { UUID.fromString(value); } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
     }
 
-    public record CreateYear(@NotBlank @Size(max=120) String title, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn) {}
+    public record ChangeYearStatus(@NotBlank @Pattern(regexp="PLANNED|ACTIVE|CLOSED") String status) {}\n    public record CreateYear(@NotBlank @Size(max=120) String title, @NotNull LocalDate startsOn, @NotNull LocalDate endsOn) {}
     public record CreateClass(@NotBlank @Size(max=120) String title, @NotBlank @Size(max=40) String gradeCode, @Min(1) @Max(1000) int capacity) {}
-    public record AddMember(@NotBlank @Size(max=255) String userSubject, @Pattern(regexp="TEACHER|LEARNER") String role) {}
+    public record AddMember(@NotBlank @Size(max=255) String userSubject, @NotBlank @Pattern(regexp="TEACHER|LEARNER") String role) {}
     public record AcademicYear(String id,String title,LocalDate startsOn,LocalDate endsOn,String status) {}
     public record Classroom(String id,String academicYearId,String title,String gradeCode,int capacity,int teacherCount,int learnerCount) {}
     public record Member(String id,String classroomId,String userSubject,String role) {}
