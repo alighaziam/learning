@@ -55,6 +55,13 @@ class LessonRepositoryIntegrationTest {
   assertThat(repository.existsByCourseIdAndSlug("course-b","first")).isFalse();
   assertThat(repository.existsByCourseIdAndOrder("course-b",1)).isFalse();
  }
+ @Test void countsOnlyPublishedLessonsForTheSelectedCourse(){
+  save("course-a","Draft","draft",1,LessonStatus.DRAFT);
+  save("course-a","Published","published",2,LessonStatus.PUBLISHED);
+  save("course-b","Other published","other",1,LessonStatus.PUBLISHED);
+  assertThat(repository.countByCourseIdAndStatus("course-a",LessonStatus.PUBLISHED)).isEqualTo(1);
+  assertThat(repository.countByCourseIdAndStatus("course-b",LessonStatus.PUBLISHED)).isEqualTo(1);
+ }
  @Test void databaseRejectsDuplicateCourseSlug(){
   save("course-a","First","first",1,LessonStatus.DRAFT);
   assertThatThrownBy(()->repository.saveAndFlush(new LessonEntity("course-a","Duplicate slug","first",null,"body",2,Instant.parse("2026-01-03T00:00:00Z")))).isInstanceOf(DataIntegrityViolationException.class);
