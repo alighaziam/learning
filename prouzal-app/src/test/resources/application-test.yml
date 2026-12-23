@@ -21,3 +21,9 @@ management:
       enabled: false
     rabbit:
       enabled: false
+
+spring:
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
