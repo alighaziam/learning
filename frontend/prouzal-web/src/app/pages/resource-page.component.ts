@@ -56,6 +56,41 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
           }
         </section>
       }
+    } @else if (key === 'assessments') {
+      @if (!selectedAssessment()) {
+        <section class="panel resource-panel">
+          <div class="resource-toolbar">
+            <label class="resource-search"><span>⌕</span><input [value]="query()" (input)="searchInput.next($any($event.target).value)" placeholder="جست‌وجوی آزمون..." /></label>
+            <div class="toolbar-actions">
+              <select [value]="status()" (change)="status.set($any($event.target).value);page.set(0);load()"><option value="">همه وضعیت‌ها</option><option value="DRAFT">پیش‌نویس</option><option value="PUBLISHED">منتشرشده</option><option value="ARCHIVED">بایگانی</option></select>
+              <select [value]="size()" (change)="size.set(+$any($event.target).value);page.set(0);load()"><option [value]="10">۱۰ در صفحه</option><option [value]="20">۲۰ در صفحه</option><option [value]="50">۵۰ در صفحه</option></select>
+              <button class="btn btn-primary" (click)="createAssessment()">＋ ایجاد آزمون</button>
+            </div>
+          </div>
+          @if (loading()) { <div class="state-panel"><span class="spinner"></span> در حال دریافت آزمون‌ها...</div> }
+          @if (error()) { <div class="state-panel error-state"><strong>عملیات ناموفق بود</strong><p>{{error()}}</p><button class="btn btn-quiet" (click)="load()">تلاش دوباره</button></div> }
+          @if (!loading() && !error()) {
+            <div class="table-scroll"><table><thead><tr><th>عنوان آزمون</th><th>شناسه دوره</th><th>نمره قبولی</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody>
+              @for (row of rows(); track row['id']) { <tr><td>{{row['title']}}</td><td>{{row['courseId']}}</td><td>{{row['passingScorePercent']}}٪</td><td><span class="status-pill" [class.success]="row['status']==='PUBLISHED'" [class.warning]="row['status']==='DRAFT'">{{statusLabel(row['status'])}}</span></td><td><div class="row-actions"><button class="table-action" (click)="openQuestions(row)">سؤال‌ها</button><button class="table-action" (click)="editAssessment(row)">ویرایش</button>@if(row['status']==='DRAFT'){<button class="table-action positive" (click)="publishAssessment(row)">انتشار</button>}<button class="table-action danger" (click)="archiveAssessment(row)">بایگانی</button></div></td></tr> }
+              @empty { <tr><td colspan="5" class="empty-state">آزمونی ثبت نشده است.</td></tr> }
+            </tbody></table></div>
+            <div class="table-pagination"><span>صفحه {{page()+1}} از {{pages()}} · مجموع {{total()}} آزمون</span><div><button [disabled]="page()===0" (click)="page.set(page()-1);load()">قبلی</button><button class="current-page">{{page()+1}}</button><button [disabled]="page()+1>=pages()" (click)="page.set(page()+1);load()">بعدی</button></div></div>
+          }
+        </section>
+      } @else {
+        <section class="panel resource-panel">
+          <div class="resource-toolbar"><div><h2>{{selectedAssessment()?.title}}</h2><p>مدیریت سؤال‌های این آزمون</p></div><div class="toolbar-actions"><button class="btn btn-quiet" (click)="closeQuestions()">بازگشت به آزمون‌ها</button><button class="btn btn-primary" (click)="createQuestion()">＋ افزودن سؤال</button></div></div>
+          @if (loading()) { <div class="state-panel"><span class="spinner"></span> در حال دریافت سؤال‌ها...</div> }
+          @if (error()) { <div class="state-panel error-state"><p>{{error()}}</p><button class="btn btn-quiet" (click)="loadQuestions()">تلاش دوباره</button></div> }
+          @if (!loading() && !error()) {
+            <div class="table-scroll"><table><thead><tr><th>متن سؤال</th><th>نوع</th><th>امتیاز</th><th>ترتیب</th><th>گزینه‌ها</th><th>عملیات</th></tr></thead><tbody>
+              @for (question of questions(); track question['id']) { <tr><td>{{question['prompt']}}</td><td>{{question['type']}}</td><td>{{question['points']}}</td><td>{{question['order']}}</td><td>{{question['options']?.length ?? 0}}</td><td><div class="row-actions"><button class="table-action" (click)="editQuestion(question)">ویرایش</button><button class="table-action danger" (click)="deleteQuestion(question)">حذف</button></div></td></tr> }
+              @empty { <tr><td colspan="6" class="empty-state">برای این آزمون سؤالی ثبت نشده است.</td></tr> }
+            </tbody></table></div>
+            <div class="table-pagination"><span>صفحه {{questionPage()+1}} از {{questionPages()}} · مجموع {{questionTotal()}} سؤال</span><div><button [disabled]="questionPage()===0" (click)="questionPage.set(questionPage()-1);loadQuestions()">قبلی</button><button class="current-page">{{questionPage()+1}}</button><button [disabled]="questionPage()+1>=questionPages()" (click)="questionPage.set(questionPage()+1);loadQuestions()">بعدی</button></div></div>
+          }
+        </section>
+      }
     } @else if (key === 'analytics') {
       <section class="panel analytics-filter">
         <label>از تاریخ <input type="datetime-local" [value]="from()" (input)="from.set($any($event.target).value)" /></label>
@@ -112,11 +147,71 @@ export class ResourcePageComponent {
   readonly loading=signal(false); readonly error=signal(''); readonly analytics=signal<any|null>(null);
   readonly from=signal(''); readonly to=signal('');
   readonly courseId=signal(''); readonly lessonReady=signal(false);
+  readonly selectedAssessment=signal<Record<string,any>|null>(null); readonly questions=signal<Record<string,any>[]>([]); readonly questionPage=signal(0); readonly questionPages=signal(1); readonly questionTotal=signal(0);
   readonly searchInput=new Subject<string>();
   constructor(){
     this.searchInput.pipe(debounceTime(350),distinctUntilChanged(),takeUntilDestroyed(this.destroyRef)).subscribe(value=>{this.query.set(value);this.page.set(0);if(this.key==='lessons')this.loadLessons();else this.load();});
     if(this.config().endpoint && this.key!=='analytics') this.load();
     if(this.key==='analytics'){const now=new Date();const before=new Date(now.getTime()-7*86400000);this.to.set(this.toLocal(now));this.from.set(this.toLocal(before));}
+  }
+  createAssessment():void {
+    const courseId=window.prompt('شناسه دوره برای این آزمون را وارد کنید');if(!courseId?.trim())return;
+    const title=window.prompt('عنوان آزمون را وارد کنید');if(!title?.trim())return;
+    const description=window.prompt('توضیحات آزمون (اختیاری)')??'';
+    const passingScorePercent=Number(window.prompt('درصد نمره قبولی','60')??'60');
+    const maxAttempts=Number(window.prompt('حداکثر دفعات مجاز شرکت در آزمون','1')??'1');
+    if(!Number.isInteger(passingScorePercent)||passingScorePercent<0||passingScorePercent>100||!Number.isInteger(maxAttempts)||maxAttempts<0){this.error.set('درصد قبولی باید بین صفر تا صد و تعداد دفعات باید عدد صحیح نامنفی باشد.');return;}
+    this.http.post('/api/v1/admin/assessments/courses/'+encodeURIComponent(courseId.trim()),{title:title.trim(),description,passingScorePercent,maxAttempts}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ایجاد آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
+  }
+  editAssessment(row:Record<string,any>):void {
+    const title=window.prompt('عنوان آزمون',row['title']??'');if(!title?.trim())return;
+    const description=window.prompt('توضیحات آزمون',row['description']??'')??'';
+    const passingScorePercent=Number(window.prompt('درصد نمره قبولی',String(row['passingScorePercent']??60))??'60');
+    const maxAttempts=Number(window.prompt('حداکثر دفعات مجاز',String(row['maxAttempts']??1))??'1');
+    if(!Number.isInteger(passingScorePercent)||passingScorePercent<0||passingScorePercent>100||!Number.isInteger(maxAttempts)||maxAttempts<0){this.error.set('مقادیر واردشده معتبر نیستند.');return;}
+    this.http.put('/api/v1/admin/assessments/'+row['id'],{title:title.trim(),description,passingScorePercent,maxAttempts}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ویرایش آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
+  }
+  publishAssessment(row:Record<string,any>):void {
+    if(!window.confirm('آزمون منتشر شود؟'))return;
+    this.http.post('/api/v1/admin/assessments/'+row['id']+'/publish',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'انتشار آزمون ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.load();});
+  }
+  archiveAssessment(row:Record<string,any>):void {
+    if(!window.confirm('آزمون «'+row['title']+'» بایگانی شود؟'))return;
+    this.http.delete('/api/v1/admin/assessments/'+row['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'بایگانی آزمون ناموفق بود.');return of(null);})).subscribe(()=>this.load());
+  }
+  openQuestions(row:Record<string,any>):void {this.selectedAssessment.set(row);this.questionPage.set(0);this.loadQuestions();}
+  closeQuestions():void {this.selectedAssessment.set(null);this.questions.set([]);this.error.set('');this.load();}
+  loadQuestions():void {
+    const assessment=this.selectedAssessment();if(!assessment)return;
+    this.loading.set(true);this.error.set('');
+    const params=new HttpParams().set('page',this.questionPage()).set('size',this.size());
+    this.http.get<any>('/api/v1/admin/assessments/'+assessment['id']+'/questions',{params}).pipe(catchError(e=>{this.error.set(e?.error?.message??'دریافت سؤال‌ها ناموفق بود.');return of(null);})).subscribe(result=>{
+      this.loading.set(false);if(!result)return;this.questions.set(result.content??[]);this.questionTotal.set(result.totalElements??0);this.questionPages.set(Math.max(1,result.totalPages??1));
+    });
+  }
+  private questionPayload(existing?:Record<string,any>):Record<string,any>|null {
+    const prompt=window.prompt('متن سؤال',existing?.['prompt']??'');if(!prompt?.trim())return null;
+    const type=window.prompt('نوع سؤال (SINGLE_CHOICE / MULTIPLE_CHOICE / TRUE_FALSE)',existing?.['type']??'SINGLE_CHOICE');if(!type?.trim())return null;
+    const points=Number(window.prompt('امتیاز سؤال',String(existing?.['points']??1))??'1');
+    const order=Number(window.prompt('ترتیب سؤال',String(existing?.['order']??(this.questionTotal()+1)))??String(this.questionTotal()+1));
+    if(!Number.isInteger(points)||points<=0||!Number.isInteger(order)||order<=0){this.error.set('امتیاز و ترتیب باید عدد صحیح مثبت باشند.');return null;}
+    const oldOptions=(existing?.['options']??[]).map((o:Record<string,any>)=>o['text']+'|'+(o['correct']?'true':'false')).join('\n');
+    const raw=window.prompt('هر گزینه را در یک خط بنویسید: متن گزینه|true یا متن گزینه|false',oldOptions||'گزینه اول|true\nگزینه دوم|false');if(!raw?.trim())return null;
+    const options=raw.split('\n').map((line,i)=>{const parts=line.split('|');return {text:(parts[0]??'').trim(),correct:(parts[1]??'false').trim().toLowerCase()==='true',order:i+1};}).filter(o=>o.text);
+    if(!options.length){this.error.set('حداقل یک گزینه معتبر وارد کنید.');return null;}
+    return {prompt:prompt.trim(),type:type.trim(),points,order,options};
+  }
+  createQuestion():void {
+    const assessment=this.selectedAssessment();if(!assessment)return;const payload=this.questionPayload();if(!payload)return;
+    this.http.post('/api/v1/admin/assessments/'+assessment['id']+'/questions',payload).pipe(catchError(e=>{this.error.set(e?.error?.message??'ایجاد سؤال ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.loadQuestions();});
+  }
+  editQuestion(question:Record<string,any>):void {
+    const assessment=this.selectedAssessment();if(!assessment)return;const payload=this.questionPayload(question);if(!payload)return;
+    this.http.put('/api/v1/admin/assessments/'+assessment['id']+'/questions/'+question['id'],payload).pipe(catchError(e=>{this.error.set(e?.error?.message??'ویرایش سؤال ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.loadQuestions();});
+  }
+  deleteQuestion(question:Record<string,any>):void {
+    const assessment=this.selectedAssessment();if(!assessment||!window.confirm('این سؤال حذف شود؟'))return;
+    this.http.delete('/api/v1/admin/assessments/'+assessment['id']+'/questions/'+question['id']).pipe(catchError(e=>{this.error.set(e?.error?.message??'حذف سؤال ناموفق بود.');return of(null);})).subscribe(()=>this.loadQuestions());
   }
   loadLessons():void {
     const course=this.courseId().trim();if(!course){this.error.set('شناسه دوره را وارد کنید.');return;}
