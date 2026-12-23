@@ -22,3 +22,12 @@
 .btn-danger{border:1px solid #f0d1d5;background:#fff5f5;color:#b42332;border-radius:10px;padding:10px 15px;cursor:pointer}
 .muted-note{margin:16px 0 0;color:#777087;font-size:13px;line-height:1.8}
 @media(max-width:680px){.billing-id-row{align-items:stretch;flex-direction:column}.billing-id-row label{max-width:none}.billing-id-row .toolbar-actions{flex-wrap:wrap}}
+
+
+.learner-details{display:grid;grid-template-columns:minmax(110px,.7fr) minmax(0,1.5fr);gap:12px 18px;margin:22px 0;direction:rtl}
+.learner-details dt{color:var(--text-muted,#777);font-size:.88rem}
+.learner-details dd{margin:0;overflow-wrap:anywhere;font-weight:600}
+.operation-feedback{margin:14px 0;padding:12px 14px;border-radius:12px;font-size:.9rem}
+.operation-feedback[hidden]{display:none}
+.operation-feedback.success-state{background:#eaf8f0;color:#176b3a}
+.operation-feedback.error-state{background:#fff0ef;color:#a52d26}
