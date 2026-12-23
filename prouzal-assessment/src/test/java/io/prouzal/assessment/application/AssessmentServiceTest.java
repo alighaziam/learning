@@ -80,4 +80,50 @@ class AssessmentServiceTest {
   verify(attempts,never()).save(any(AssessmentAttemptEntity.class));
   verifyNoInteractions(assessments,questions,options,answers);
  }
+ @Test void refusesToStartAnAttemptWhenLearnerReachedTheConfiguredLimit(){
+  String assessmentId="assessment-limit",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Java Basics",null,70,2,NOW);assessment.publish(NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(assessments.findByIdForUpdate(assessmentId)).thenReturn(Optional.of(assessment));
+  when(courses.isPublished("course-1")).thenReturn(true);
+  when(attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId)).thenReturn(2L);
+
+  org.assertj.core.api.Assertions.assertThatThrownBy(()->service.startAttempt(assessmentId))
+    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+    .hasMessageContaining("Maximum attempts reached");
+  verify(attempts,never()).save(any(AssessmentAttemptEntity.class));
+  verify(questions,never()).countByAssessmentId(anyString());
+ }
+
+ @Test void rejectsAnswersContainingAnOptionFromAnotherQuestion(){
+  String attemptId="attempt-answer",assessmentId="assessment-1",questionId="question-1",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,NOW);
+  var question=new AssessmentQuestionEntity(assessmentId,"Choose Java",QuestionType.SINGLE_CHOICE,5,1,NOW);
+  var validOption=new AssessmentOptionEntity(questionId,"Java",true,1);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findByIdAndAssessmentId(questionId,assessmentId)).thenReturn(Optional.of(question));
+  when(options.findAllByQuestionIdOrderByOrderAsc(questionId)).thenReturn(List.of(validOption));
+
+  org.assertj.core.api.Assertions.assertThatThrownBy(()->service.answer(attemptId,questionId,
+      new io.prouzal.assessment.api.dto.AnswerRequest(Set.of("option-from-another-question"))))
+    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+    .hasMessageContaining("Selected option does not belong");
+  verify(answers,never()).save(any());
+ }
+
+ @Test void rejectsAnsweringAQuestionOutsideTheAttemptAssessment(){
+  String attemptId="attempt-answer",assessmentId="assessment-1",questionId="foreign-question",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findByIdAndAssessmentId(questionId,assessmentId)).thenReturn(Optional.empty());
+
+  org.assertj.core.api.Assertions.assertThatThrownBy(()->service.answer(attemptId,questionId,
+      new io.prouzal.assessment.api.dto.AnswerRequest(Set.of("option-1"))))
+    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+    .hasMessageContaining("Question not found in this assessment");
+  verify(answers,never()).save(any());
+ }
+
 }
