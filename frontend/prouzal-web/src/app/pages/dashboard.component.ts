@@ -10,7 +10,7 @@ interface AnalyticsSummary { totalEvents?: number; eventsByType?: {eventType:str
   selector: 'pz-dashboard',
   standalone: true,
   imports: [RouterLink],
-  template: \`
+  template: `
     <div class="page-heading">
       <div><div class="eyebrow">فضای مدیریت / نمای کلی</div><h1>سلام، خوش آمدید <span class="wave">✦</span></h1><p>نمای کلی اطلاعات ثبت‌شده در سامانه پروزال.</p></div>
       <div class="heading-actions"><button class="btn btn-quiet" (click)="refresh()">↻ بروزرسانی</button><a class="btn btn-primary" routerLink="/courses">＋ ایجاد دوره جدید</a></div>
@@ -42,7 +42,7 @@ interface AnalyticsSummary { totalEvents?: number; eventsByType?: {eventType:str
       </article>
     </section>
     <div class="demo-note"><span>ⓘ</span> اعداد این داشبورد از پاسخ سرویس‌های واقعی دریافت می‌شوند. در صورت نبود دسترسی یا عدم اتصال، مقدار به‌صورت خط تیره نمایش داده می‌شود.</div>
-  \`
+  `
 })
 export class DashboardComponent {
   private readonly http=inject(HttpClient);
