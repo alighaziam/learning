@@ -121,6 +121,33 @@ public class AcademicStructureController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
+
+    @GetMapping("/teacher/classes")
+    @PreAuthorize("hasRole('TEACHER')")
+    public List<Classroom> teacherClasses(org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken authentication) {
+        String subject = currentSubject(authentication);
+        return jdbc.query("SELECT c.ID,c.ACADEMIC_YEAR_ID,c.TITLE,c.GRADE_CODE,c.CAPACITY,(SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=c.ID AND m.MEMBER_ROLE='TEACHER'),(SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=c.ID AND m.MEMBER_ROLE='LEARNER') FROM SCHOOL_CLASSROOMS c JOIN SCHOOL_CLASSROOM_MEMBERS mine ON mine.CLASSROOM_ID=c.ID WHERE mine.USER_SUBJECT=? AND mine.MEMBER_ROLE='TEACHER' ORDER BY c.GRADE_CODE,c.TITLE FETCH FIRST 100 ROWS ONLY",
+                (r,n) -> new Classroom(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getInt(5),r.getInt(6),r.getInt(7)), subject);
+    }
+
+    @GetMapping("/teacher/classes/{classId}/learners")
+    @PreAuthorize("hasRole('TEACHER')")
+    public List<Member> teacherLearners(@PathVariable String classId,
+            org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken authentication) {
+        validateId(classId);
+        String subject = currentSubject(authentication);
+        Integer assigned = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER'", Integer.class, classId, subject);
+        if (assigned == null || assigned == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return jdbc.query("SELECT ID,CLASSROOM_ID,USER_SUBJECT,MEMBER_ROLE FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER' ORDER BY CREATED_AT FETCH FIRST 500 ROWS ONLY",
+                (r,n) -> new Member(r.getString(1),r.getString(2),r.getString(3),r.getString(4)), classId);
+    }
+
+    private String currentSubject(org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken authentication) {
+        String subject = authentication == null ? null : authentication.getToken().getSubject();
+        if (subject == null || subject.isBlank()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        return subject;
+    }
+
     private void validateId(String value) {
         try { UUID.fromString(value); } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
     }
