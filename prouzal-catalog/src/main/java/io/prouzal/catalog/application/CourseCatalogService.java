@@ -56,6 +56,11 @@ public class CourseCatalogService {
     }
 
     @Transactional(readOnly = true)
+    public boolean isPublished(String id) {
+        return repository.findById(id).map(course -> course.getStatus() == CourseStatus.PUBLISHED).orElse(false);
+    }
+
+    @Transactional(readOnly = true)
     public CourseResponse get(String id) {
         return toResponse(findCourse(id));
     }
