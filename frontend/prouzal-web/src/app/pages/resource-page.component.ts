@@ -31,6 +31,22 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
       <div class="heading-actions">@if (total() !== null) { <span class="record-count">{{ total() }} رکورد</span> } @if(key==='courses'){<button class="btn btn-primary" (click)="createCourse()">＋ ایجاد دوره جدید</button>}</div>
     </div>
 
+    @if (learnerDetail()) {
+      <div class="modal-backdrop" role="presentation" (click)="learnerDetail.set(null)">
+        <section class="form-dialog" role="dialog" aria-modal="true" aria-label="جزئیات هنرجو" (click)="$event.stopPropagation()">
+          <div class="dialog-heading"><div><span class="eyebrow">پرونده کاربر</span><h2>جزئیات هنرجو</h2></div><button type="button" class="icon-button" aria-label="بستن" (click)="learnerDetail.set(null)">×</button></div>
+          <dl class="learner-details">
+            <dt>نام</dt><dd>{{learnerDetail()?.['displayName'] || '—'}}</dd>
+            <dt>ایمیل</dt><dd>{{learnerDetail()?.['email'] || '—'}}</dd>
+            <dt>شناسه</dt><dd>{{learnerDetail()?.['id'] || '—'}}</dd>
+            <dt>وضعیت</dt><dd>{{statusLabel(learnerDetail()?.['status'])}}</dd>
+            <dt>تاریخ عضویت</dt><dd>{{formatValue(learnerDetail()?.['createdAt'])}}</dd>
+            <dt>آخرین بروزرسانی</dt><dd>{{formatValue(learnerDetail()?.['updatedAt'])}}</dd>
+          </dl>
+          <div class="dialog-actions"><button type="button" class="btn btn-primary" (click)="learnerDetail.set(null)">بستن</button></div>
+        </section>
+      </div>
+    }
     @if (dialogOpen()) {
       <div class="modal-backdrop" role="presentation" (click)="closeDialog()">
         <section class="form-dialog" role="dialog" aria-modal="true" [attr.aria-label]="dialogTitle()" (click)="$event.stopPropagation()">
@@ -113,6 +129,7 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
       <section class="panel resource-panel billing-actions">
         <div class="resource-toolbar"><div><h2>عملیات صورتحساب</h2><p>ایجاد، صدور یا ابطال صورتحساب از طریق API مدیریتی</p></div><button class="btn btn-primary" (click)="createInvoice()">＋ ایجاد صورتحساب</button></div>
         <div class="billing-id-row"><label>شناسه صورتحساب <input [value]="invoiceId()" (input)="invoiceId.set($any($event.target).value)" placeholder="شناسه صورتحساب موجود"/></label><div class="toolbar-actions"><button class="btn btn-primary" (click)="issueInvoice()">صدور صورتحساب</button><button class="btn btn-danger" (click)="voidInvoice()">ابطال صورتحساب</button></div></div>
+        <p class="operation-feedback" [class.error-state]="operationError()" [class.success-state]="!operationError()" [hidden]="!operationMessage()">{{operationMessage()}}</p>
         <p class="muted-note">در نسخه فعلی بک‌اند، API فهرست سراسری صورتحساب‌ها وجود ندارد؛ بنابراین این بخش فقط عملیات مدیریتی پشتیبانی‌شده را اجرا می‌کند و فهرست ساختگی نمایش نمی‌دهد.</p>
       </section>
     } @else if (key === 'analytics') {
@@ -148,7 +165,7 @@ const RESOURCES: Record<ResourceKey, ResourceConfig> = {
         @if (error()) { <div class="state-panel error-state"><strong>دریافت اطلاعات ناموفق بود</strong><p>{{ error() }}</p><button class="btn btn-quiet" (click)="load()">تلاش دوباره</button></div> }
         @if (!loading() && !error()) {
           <div class="table-scroll"><table><thead><tr>@for (column of config().columns; track column.key) { <th>{{ column.label }}</th> } @if(key==='courses'||key==='learners'){<th>عملیات</th>}</tr></thead>
-            <tbody>@for (row of rows(); track row['id']) { <tr>@for (column of config().columns; track column.key) { <td>@if(column.key === 'status'){<span class="status-pill" [class.success]="row[column.key] === 'PUBLISHED' || row[column.key] === 'ACTIVE'" [class.warning]="row[column.key] === 'DRAFT' || row[column.key] === 'SUSPENDED'">{{ statusLabel(row[column.key]) }}</span>} @else { {{ formatValue(row[column.key]) }} }</td> } @if(key==='courses'){<td><div class="row-actions"><button class="table-action" (click)="editCourse(row)">ویرایش</button>@if(row['status']==='DRAFT'){<button class="table-action positive" (click)="changeCourseStatus(row,'PUBLISHED')">انتشار</button>}@if(row['status']==='PUBLISHED'){<button class="table-action" (click)="changeCourseStatus(row,'DRAFT')">پیش‌نویس</button>}<button class="table-action danger" (click)="archiveCourse(row)">بایگانی</button></div></td>} @if(key==='learners'){<td><button class="table-action" (click)="toggleUser(row)">{{row['status']==='ACTIVE'?'تعلیق':'فعال‌سازی'}}</button></td>}</tr> }
+            <tbody>@for (row of rows(); track row['id']) { <tr>@for (column of config().columns; track column.key) { <td>@if(column.key === 'status'){<span class="status-pill" [class.success]="row[column.key] === 'PUBLISHED' || row[column.key] === 'ACTIVE'" [class.warning]="row[column.key] === 'DRAFT' || row[column.key] === 'SUSPENDED'">{{ statusLabel(row[column.key]) }}</span>} @else { {{ formatValue(row[column.key]) }} }</td> } @if(key==='courses'){<td><div class="row-actions"><button class="table-action" (click)="editCourse(row)">ویرایش</button>@if(row['status']==='DRAFT'){<button class="table-action positive" (click)="changeCourseStatus(row,'PUBLISHED')">انتشار</button>}@if(row['status']==='PUBLISHED'){<button class="table-action" (click)="changeCourseStatus(row,'DRAFT')">پیش‌نویس</button>}<button class="table-action danger" (click)="archiveCourse(row)">بایگانی</button></div></td>} @if(key==='learners'){<td><div class="row-actions"><button class="table-action" (click)="viewUser(row)">جزئیات</button><button class="table-action" (click)="toggleUser(row)">{{row['status']==='ACTIVE'?'تعلیق':'فعال‌سازی'}}</button></td>}</tr> }
             @empty { <tr><td class="empty-state" [attr.colspan]="config().columns.length">داده‌ای برای نمایش وجود ندارد.</td></tr> }</tbody>
           </table></div>
           <div class="table-pagination"><span>صفحه {{ page()+1 }} از {{ pages() }} · مجموع {{ total() }} رکورد</span><div><button [disabled]="page()===0" (click)="page.set(page()-1);load()">قبلی</button><button class="current-page">{{ page()+1 }}</button><button [disabled]="page()+1>=pages()" (click)="page.set(page()+1);load()">بعدی</button></div></div>
@@ -170,7 +187,7 @@ export class ResourcePageComponent {
   readonly rows=signal<Record<string,any>[]>([]); readonly total=signal<number|null>(null); readonly pages=signal(1);
   readonly loading=signal(false); readonly error=signal(''); readonly analytics=signal<any|null>(null);
   readonly from=signal(''); readonly to=signal('');
-  readonly courseId=signal(''); readonly lessonReady=signal(false); readonly invoiceId=signal('');
+  readonly courseId=signal(''); readonly lessonReady=signal(false); readonly invoiceId=signal(''); readonly operationMessage=signal(''); readonly operationError=signal(false); readonly learnerDetail=signal<Record<string,any>|null>(null);
   readonly selectedAssessment=signal<Record<string,any>|null>(null); readonly questions=signal<Record<string,any>[]>([]); readonly questionPage=signal(0); readonly questionPages=signal(1); readonly questionTotal=signal(0);
   readonly dialogOpen=signal(false); readonly dialogTitle=signal(''); readonly dialogFields=signal<DialogField[]>([]); readonly savingDialog=signal(false);
   private dialogAction:((values:Record<string,string>)=>void)|null=null;
@@ -183,11 +200,13 @@ export class ResourcePageComponent {
   createInvoice():void {
     this.openDialog('ایجاد صورتحساب',[{key:'learnerSubject',label:'شناسه کاربر (Subject)',value:''},{key:'courseId',label:'شناسه دوره',value:''},{key:'description',label:'شرح صورتحساب',value:''},{key:'amount',label:'مبلغ',value:'',type:'number'},{key:'currency',label:'واحد پول (سه حرف بزرگ)',value:'USD'}],v=>{
       const amount=Number(v['amount']);if(!v['learnerSubject'].trim()||!v['courseId'].trim()||!v['description'].trim()||!Number.isFinite(amount)||amount<=0||! /^[A-Z]{3}$/.test(v['currency'])){this.error.set('اطلاعات صورتحساب معتبر نیست؛ مبلغ مثبت و واحد پول سه حرف بزرگ باشد.');return;}
-      this.http.post('/api/v1/admin/billing/invoices',{learnerSubject:v['learnerSubject'].trim(),courseId:v['courseId'].trim(),description:v['description'].trim(),amount,currency:v['currency']}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ایجاد صورتحساب ناموفق بود.');return of(null);})).subscribe(result=>{if(result){this.invoiceId.set((result as any)['id']??'');this.error.set('صورتحساب با موفقیت ایجاد شد. شناسه آن در کادر عملیات قرار گرفت.');}});
+      this.http.post('/api/v1/admin/billing/invoices',{learnerSubject:v['learnerSubject'].trim(),courseId:v['courseId'].trim(),description:v['description'].trim(),amount,currency:v['currency']}).pipe(catchError(e=>{this.setOperation(e?.error?.message??'ایجاد صورتحساب ناموفق بود.',true);return of(null);})).subscribe(result=>{if(result){this.invoiceId.set((result as any)['id']??'');this.setOperation('صورتحساب با موفقیت ایجاد شد. شناسه آن در کادر عملیات قرار گرفت.',false);}});
     });
   }
-  issueInvoice():void {const id=this.invoiceId().trim();if(!id){this.error.set('ابتدا شناسه صورتحساب را وارد کنید.');return;}this.http.post('/api/v1/admin/billing/invoices/'+encodeURIComponent(id)+'/issue',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'صدور صورتحساب ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.error.set('صورتحساب صادر شد.');});}
-  voidInvoice():void {const id=this.invoiceId().trim();if(!id){this.error.set('ابتدا شناسه صورتحساب را وارد کنید.');return;}this.http.post('/api/v1/admin/billing/invoices/'+encodeURIComponent(id)+'/void',{}).pipe(catchError(e=>{this.error.set(e?.error?.message??'ابطال صورتحساب ناموفق بود.');return of(null);})).subscribe(result=>{if(result)this.error.set('صورتحساب با موفقیت باطل شد.');});}
+  issueInvoice():void {const id=this.invoiceId().trim();if(!id){this.setOperation('ابتدا شناسه صورتحساب را وارد کنید.',true);return;}this.http.post('/api/v1/admin/billing/invoices/'+encodeURIComponent(id)+'/issue',{}).pipe(catchError(e=>{this.setOperation(e?.error?.message??'صدور صورتحساب ناموفق بود.',true);return of(null);})).subscribe(result=>{if(result)this.setOperation('صورتحساب صادر شد.',false);});}
+  voidInvoice():void {const id=this.invoiceId().trim();if(!id){this.error.set('ابتدا شناسه صورتحساب را وارد کنید.');return;}this.http.post('/api/v1/admin/billing/invoices/'+encodeURIComponent(id)+'/void',{}).pipe(catchError(e=>{this.setOperation(e?.error?.message??'ابطال صورتحساب ناموفق بود.',true);return of(null);})).subscribe(result=>{if(result)this.setOperation('صورتحساب با موفقیت باطل شد.',false);});}
+  private setOperation(message:string,isError:boolean):void {this.operationMessage.set(message);this.operationError.set(isError);}
+  viewUser(row:Record<string,any>):void {this.loading.set(true);this.http.get<Record<string,any>>('/api/v1/admin/users/'+encodeURIComponent(row['id'])).pipe(catchError(e=>{this.error.set(e?.error?.message??'دریافت جزئیات هنرجو ناموفق بود.');return of(null);})).subscribe(result=>{this.loading.set(false);if(result)this.learnerDetail.set(result);});}
   private openDialog(title:string,fields:DialogField[],action:(values:Record<string,string>)=>void):void { this.dialogTitle.set(title);this.dialogFields.set(fields);this.dialogAction=action;this.dialogOpen.set(true); }
   closeDialog():void {this.dialogOpen.set(false);this.dialogAction=null;this.dialogFields.set([]);}
   setDialogValue(key:string,value:string):void {this.dialogFields.update(fields=>fields.map(field=>field.key===key?{...field,value}:field));}
