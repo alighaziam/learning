@@ -15,10 +15,10 @@ public class OutboxPublisher{
  @Scheduled(fixedDelayString="${prouzal.messaging.outbox-poll-ms:1000}")
  @Transactional
  public void publishBatch(){
-  var events=repository.lockPending(PageRequest.of(0,50));
+  var events=repository.lockPending(Instant.now(),PageRequest.of(0,50));
   for(var event:events){try{
    rabbit.convertAndSend(exchange,event.getEventType(),event.getPayload(),m->{m.getMessageProperties().setMessageId(event.getId());m.getMessageProperties().setHeader("eventType",event.getEventType());m.getMessageProperties().setHeader("aggregateType",event.getAggregateType());m.getMessageProperties().setHeader("aggregateId",event.getAggregateId());return m;});
    event.markPublished(Instant.now());
-  }catch(Exception ex){event.recordFailure(ex.getMessage());}}
+  }catch(Exception ex){long delaySeconds=Math.min(3600L,1L << Math.min(event.getAttempts(),11));event.recordFailure(ex.getMessage(),Instant.now().plusSeconds(delaySeconds));}}
  }
 }
