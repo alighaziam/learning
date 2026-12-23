@@ -31,3 +31,11 @@
 .operation-feedback[hidden]{display:none}
 .operation-feedback.success-state{background:#eaf8f0;color:#176b3a}
 .operation-feedback.error-state{background:#fff0ef;color:#a52d26}
+
+
+/* Accessibility and compact-screen finishing */
+:focus-visible{outline:3px solid #9a8ff0;outline-offset:3px}
+.sidebar{overflow-y:auto;overscroll-behavior:contain}
+.nav-list{min-height:0}
+@media(max-width:760px){.sidebar{max-height:100dvh;padding-bottom:max(16px,env(safe-area-inset-bottom))}.sidebar-bottom{padding-top:18px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
