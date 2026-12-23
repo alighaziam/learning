@@ -16,6 +16,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "io.prouzal.assessment.infrastructure.persistence.entity",
         "io.prouzal.billing.infrastructure.persistence.entity",
         "io.prouzal.notification.infrastructure.persistence.entity",
+        "io.prouzal.analytics.infrastructure.persistence.entity",
         "io.prouzal.kernel.outbox",
         "io.prouzal.app.messaging.inbox"
 })
@@ -27,6 +28,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         "io.prouzal.assessment.infrastructure.persistence.repository",
         "io.prouzal.billing.infrastructure.persistence.repository",
         "io.prouzal.notification.infrastructure.persistence.repository",
+        "io.prouzal.analytics.infrastructure.persistence.repository",
         "io.prouzal.kernel.outbox",
         "io.prouzal.app.messaging.inbox"
 })

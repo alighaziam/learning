@@ -43,4 +43,18 @@ public class RabbitMessagingConfiguration {
                 .to(prouzalDeadLetterExchange)
                 .with("notification.requested.dead");
     }
+    @Bean
+    Queue analyticsEventsQueue() {
+        return QueueBuilder.durable("prouzal.analytics.events").deadLetterExchange("prouzal.events.dlx").deadLetterRoutingKey("analytics.event.dead").build();
+    }
+    @Bean
+    Binding analyticsEventsBinding(Queue analyticsEventsQueue, TopicExchange prouzalEventsExchange) {
+        return BindingBuilder.bind(analyticsEventsQueue).to(prouzalEventsExchange).with("#");
+    }
+    @Bean
+    Queue analyticsDeadLetterQueue() { return QueueBuilder.durable("prouzal.analytics.events.dead").build(); }
+    @Bean
+    Binding analyticsDeadLetterBinding(Queue analyticsDeadLetterQueue, DirectExchange prouzalDeadLetterExchange) {
+        return BindingBuilder.bind(analyticsDeadLetterQueue).to(prouzalDeadLetterExchange).with("analytics.event.dead");
+    }
 }

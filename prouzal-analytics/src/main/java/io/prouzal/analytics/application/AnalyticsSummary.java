@@ -1,0 +1,2 @@
+package io.prouzal.analytics.application;import java.time.Instant;import java.util.List;
+public record AnalyticsSummary(Instant from,Instant to,long totalEvents,List<EventTypeMetric> eventsByType){public record EventTypeMetric(String eventType,long count){}}
