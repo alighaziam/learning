@@ -69,7 +69,7 @@ export class MyLessonsComponent implements OnDestroy {
   readonly courseId = signal(''); readonly enrollmentId = signal(''); readonly selected = signal<Lesson | null>(null);
   readonly loading = signal(false); readonly error = signal('');
   readonly page = signal(0); readonly totalPages = signal(0); readonly lessonPage = signal(0); readonly lessonTotalPages = signal(0);
-  readonly lessonQuery = signal(''); readonly progress = signal<Record<string, LessonProgress>>({});
+  readonly lessonQuery = signal(''); readonly progress = signal<Partial<Record<string, LessonProgress>>>({});
   readonly mediaUrl = signal(''); readonly mediaType = signal('');
   readonly samples = SAMPLE_LESSONS; readonly sampleSelected = signal(false);
   private requestId = 0; private lastSavedPosition = 0;

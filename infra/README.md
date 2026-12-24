@@ -82,6 +82,10 @@ is not deleted. The sample users are database profiles, not Keycloak login
 accounts. Some records are not yet visible in the administration UI because
 their global list APIs have not been implemented.
 
+For local reporting examples, after the school assessment and class sample
+scripts, run `infra/demo-attendance-analytics.sql` as the application database
+user. It skips existing records and does not create login identities.
+
 ## Identity administration
 
 The access-management page calls backend endpoints guarded by the ADMIN realm
