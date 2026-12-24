@@ -55,6 +55,16 @@ public class HomeworkAttachmentController {
         return metadata(homeworkId, learner);
     }
 
+    @GetMapping("/me/courses/{courseId}/homework/attachments")
+    public java.util.List<AttachmentMetadata> learnerAttachments(@PathVariable String courseId, JwtAuthenticationToken authentication) {
+        String learner = requireLearnerAccess(courseId, authentication);
+        return jdbc.query("SELECT ID,HOMEWORK_ID,LEARNER_SUBJECT,FILE_NAME,CONTENT_TYPE,FILE_SIZE,UPLOADED_AT " +
+                        "FROM SCHOOL_HOMEWORK_ATTACHMENTS a JOIN SCHOOL_HOMEWORK h ON h.ID=a.HOMEWORK_ID " +
+                        "WHERE h.COURSE_ID=? AND a.LEARNER_SUBJECT=? ORDER BY a.UPLOADED_AT DESC",
+                (row, n) -> new AttachmentMetadata(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
+                        row.getString(5), row.getLong(6), row.getTimestamp(7).toInstant()), courseId, learner);
+    }
+
     @GetMapping("/me/courses/{courseId}/homework/{homeworkId}/attachment/metadata")
     public AttachmentMetadata metadataForLearner(@PathVariable String courseId, @PathVariable String homeworkId,
                                                    JwtAuthenticationToken authentication) {
