@@ -5,6 +5,7 @@ Analytics is an event-driven read model consuming metadata from the shared `prou
 Admin APIs (all times are ISO-8601 instants and use the half-open interval [from,to)):
 - `GET /api/v1/admin/analytics/events?from={from}&to={to}`: total and per-type event counts.
 - `GET /api/v1/admin/analytics/education?from={from}&to={to}`: aggregate educational activity indicators.
+- `GET /api/v1/admin/analytics/assessment-performance?from={from}&to={to}`: course-level assessment outcomes; maximum interval is 366 days.
 
 Queue: `prouzal.analytics.events`; dead-letter queue: `prouzal.analytics.events.dead`. Both endpoints require the ADMIN role.
 
@@ -17,7 +18,7 @@ The education summary is deliberately computed from the metadata read model only
 - `lessonProgressEvents`: count of progress-recording events, including updates to existing lesson progress.
 - `assessmentAttemptsStarted` and `assessmentAttemptsSubmitted`: distinct attempt aggregate IDs with the corresponding lifecycle event in the interval. The ratio of these values is not a cohort submission rate because a start and its submission may fall in different intervals.
 
-No learner subjects, names, email addresses, course content, grades or answer data are exposed by these reports.
+No learner subjects, names, email addresses, course content, individual grades or answer data are exposed by these reports. Course-level assessment outcome aggregates are described below.
 
 ## Current event coverage
 
@@ -32,8 +33,21 @@ Transactional outbox producers currently emit metadata events for:
 
 The outbox row is written in the same database transaction as its business change. The publisher forwards event metadata through RabbitMQ; the Analytics consumer records only metadata and receive time. Duplicate broker deliveries are idempotent by event ID.
 
+## Course assessment performance
+
+`GET /api/v1/admin/analytics/assessment-performance` composes two bounded-context APIs: Assessment computes the score aggregate using only its own attempt and assessment tables; Catalog supplies course titles for the returned course IDs. The Analytics module does not read Assessment or Catalog tables directly.
+
+For each course, the response includes:
+- `assessmentCount`: distinct assessments with at least one submitted attempt in the interval.
+- `bestAttemptCount`: number of learner/assessment pairs represented after selecting one attempt per pair.
+- `passedAttemptCount`: selected attempts whose score meets that assessment's passing threshold.
+- `averageScorePercent`: arithmetic mean of the selected attempts' integer score percentages.
+- `passRatePercent`: passed selected attempts divided by selected attempts.
+
+Attempt selection is limited to attempts submitted within `[from,to)` and chooses the highest score per learner and assessment, then latest submission timestamp, then stable attempt ID. This is a best-attempt performance view, not all-attempt performance. Learners who did not submit an assessment during the interval are not included. It is not a cohort completion rate, and course comparisons should be interpreted with the assessment count and selected-attempt volume. The endpoint accepts intervals up to 366 days.
+
 ## Scope and limitations
 
-These indicators are operational event aggregates, not complete learning-outcome analytics. The current model cannot truthfully calculate current enrollment stock, unique learner counts, course-level completion rates, cohort conversion, assessment average scores/pass rates, course rankings, attendance outcomes, or revenue. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are not included in analytics events.
+These indicators are operational event aggregates and course-level best-attempt assessment summaries, not complete learning-outcome analytics. The current model cannot truthfully calculate current enrollment stock, unique learner counts, course completion rates, cohort conversion, learner-level rankings, attendance outcomes, or revenue. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are not included in analytics events.
 
 Retention, partitioning, rollups and operational monitoring are required before high-volume production use. Avoid adding payloads containing learner personal data to the analytics read model.

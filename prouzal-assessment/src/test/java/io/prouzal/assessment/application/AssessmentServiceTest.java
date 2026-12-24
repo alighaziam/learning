@@ -37,6 +37,28 @@ class AssessmentServiceTest {
  private AssessmentService service;
  @BeforeEach void setUp(){service=new AssessmentService(assessments,questions,options,attempts,answers,learner,courses,enrollments,Clock.fixed(NOW,ZoneOffset.UTC));}
 
+ @Test void mapsCoursePerformanceProjectionToPrivacySafeSummary(){
+  var row=mock(AssessmentAttemptRepository.CoursePerformanceProjection.class);
+  when(row.getCourseId()).thenReturn("course-analytics");
+  when(row.getAssessmentCount()).thenReturn(3L);
+  when(row.getBestAttemptCount()).thenReturn(20L);
+  when(row.getPassedAttemptCount()).thenReturn(15L);
+  when(row.getAverageScorePercent()).thenReturn(new java.math.BigDecimal("81.456"));
+  Instant from=NOW.minusSeconds(3600),to=NOW;
+  when(attempts.summarizeCoursePerformance(from,to)).thenReturn(List.of(row));
+
+  var result=service.coursePerformanceSummaries(from,to);
+
+  assertThat(result).singleElement().satisfies(summary->{
+   assertThat(summary.courseId()).isEqualTo("course-analytics");
+   assertThat(summary.assessmentCount()).isEqualTo(3);
+   assertThat(summary.bestAttemptCount()).isEqualTo(20);
+   assertThat(summary.passedAttemptCount()).isEqualTo(15);
+   assertThat(summary.averageScorePercent()).isEqualByComparingTo("81.46");
+   assertThat(summary.passRatePercent()).isEqualByComparingTo("75.00");
+  });
+ }
+
  @Test void exposesBestSubmittedAttemptPerAssessmentGroupedByCourse(){
   String subject="learner-summary";
   var firstAssessment=new AssessmentEntity("course-1","Assessment A",null,60,3,NOW);
