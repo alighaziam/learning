@@ -7,7 +7,8 @@ interface Classroom { id:string; title:string; gradeCode:string; learnerCount:nu
 interface ClassCourse { courseId:string; title:string; slug:string; status:string; }
 interface Homework { id:string; courseId:string; title:string; description:string; dueAt:string|null; createdAt:string; }
 interface Submission { id:string; learnerSubject:string; answer:string; submittedAt:string; score:number|null; maxScore:number|null; feedback:string|null; reviewedAt:string|null; reviewedBy:string|null; }
-interface PageResult<T> { items:T[]; page:number; size:number; totalElements:number; }\ninterface AttachmentMetadata { id:string; homeworkId:string; learnerSubject:string; fileName:string; contentType:string; fileSize:number; uploadedAt:string; }
+interface PageResult<T> { items:T[]; page:number; size:number; totalElements:number; }
+interface AttachmentMetadata { id:string; homeworkId:string; learnerSubject:string; fileName:string; contentType:string; fileSize:number; uploadedAt:string; }
 
 @Component({
   selector:'pz-teacher-homework',standalone:true,imports:[DatePipe],
@@ -91,7 +92,8 @@ export class TeacherHomeworkComponent {
   readonly classrooms=signal<Classroom[]>([]);
   readonly courses=signal<ClassCourse[]>([]);
   readonly homework=signal<Homework[]>([]);
-  readonly submissions=signal<Submission[]>([]);\n  readonly attachments=signal<Record<string,AttachmentMetadata>>({});
+  readonly submissions=signal<Submission[]>([]);
+  readonly attachments=signal<Record<string,AttachmentMetadata>>({});
   readonly pageSizes=[5,10,15,20,100];
   readonly homeworkPage=signal(0); readonly homeworkSize=signal(20); readonly homeworkTotal=signal(0);
   readonly submissionPage=signal(0); readonly submissionSize=signal(20); readonly submissionTotal=signal(0);
