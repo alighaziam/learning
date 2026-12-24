@@ -6,6 +6,7 @@ import io.prouzal.content.domain.model.LessonStatus;
 import io.prouzal.content.infrastructure.persistence.entity.LessonEntity;
 import io.prouzal.content.infrastructure.persistence.repository.LessonRepository;
 import io.prouzal.content.infrastructure.persistence.specification.LessonSpecifications;
+import io.prouzal.kernel.outbox.OutboxService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
@@ -29,16 +30,26 @@ public class LessonCatalogService {
     private final LessonRepository repository;
     private final CourseLookup courses;
     private final Clock clock;
+    private final OutboxService outbox;
 
     @Autowired
-    public LessonCatalogService(LessonRepository repository, CourseLookup courses) {
-        this(repository, courses, Clock.systemUTC());
+    public LessonCatalogService(LessonRepository repository, CourseLookup courses, OutboxService outbox) {
+        this(repository, courses, Clock.systemUTC(), outbox);
+    }
+
+    LessonCatalogService(LessonRepository repository, CourseLookup courses) {
+        this(repository, courses, Clock.systemUTC(), null);
     }
 
     LessonCatalogService(LessonRepository repository, CourseLookup courses, Clock clock) {
+        this(repository, courses, clock, null);
+    }
+
+    LessonCatalogService(LessonRepository repository, CourseLookup courses, Clock clock, OutboxService outbox) {
         this.repository = repository;
         this.courses = courses;
         this.clock = clock;
+        this.outbox = outbox;
     }
 
     @Transactional(readOnly = true)
@@ -71,9 +82,11 @@ public class LessonCatalogService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lesson slug or order already exists");
         }
         try {
-            return response(repository.saveAndFlush(new LessonEntity(courseId, request.title().trim(),
+            LessonEntity saved = repository.saveAndFlush(new LessonEntity(courseId, request.title().trim(),
                     request.slug(), normalize(request.summary()), normalize(request.body()),
-                    request.order(), clock.instant())));
+                    request.order(), clock.instant()));
+            recordEvent(saved, "lesson.created");
+            return response(saved);
         } catch (DataIntegrityViolationException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lesson slug or order already exists", ex);
         }
@@ -89,7 +102,9 @@ public class LessonCatalogService {
         try {
             lesson.update(request.title().trim(), request.slug(), normalize(request.summary()),
                     normalize(request.body()), request.order(), clock.instant());
-            return response(repository.saveAndFlush(lesson));
+            LessonEntity saved = repository.saveAndFlush(lesson);
+            recordEvent(saved, "lesson.updated");
+            return response(saved);
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
         } catch (DataIntegrityViolationException ex) {
@@ -105,14 +120,17 @@ public class LessonCatalogService {
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
         }
-        return response(repository.save(lesson));
+        LessonEntity saved = repository.save(lesson);
+        recordEvent(saved, eventForStatus(status));
+        return response(saved);
     }
 
     @Transactional
     public void archive(String courseId, String id) {
         var lesson = find(courseId, id);
         lesson.changeStatus(LessonStatus.ARCHIVED, clock.instant());
-        repository.save(lesson);
+        LessonEntity saved = repository.save(lesson);
+        recordEvent(saved, "lesson.archived");
     }
 
     @Transactional(readOnly = true)
@@ -142,6 +160,23 @@ public class LessonCatalogService {
         Map<String, Set<String>> immutable = new LinkedHashMap<>();
         result.forEach((courseId, ids) -> immutable.put(courseId, Set.copyOf(ids)));
         return Map.copyOf(immutable);
+    }
+
+    private String eventForStatus(LessonStatus status) {
+        return switch (status) {
+            case PUBLISHED -> "lesson.published";
+            case ARCHIVED -> "lesson.archived";
+            case DRAFT -> "lesson.status.changed";
+        };
+    }
+
+    private void recordEvent(LessonEntity lesson, String eventType) {
+        if (outbox == null) {
+            return;
+        }
+        String payload = "{\\"courseId\\":\\""+lesson.getCourseId()+"\\",\\"lessonId\\":\\""
+                + lesson.getId() + "\\"}";
+        outbox.append("LESSON", lesson.getId(), eventType, payload);
     }
 
     private void requireCourse(String id) {
