@@ -16,4 +16,9 @@ public class LearningEnrollmentAccess implements EnrollmentAccess {
     public boolean canAccess(String learnerSubject, String courseId) {
         return enrollments.canAccess(learnerSubject, courseId);
     }
+
+    @Override
+    public java.util.Optional<String> offeringId(String learnerSubject, String courseId) {
+        return enrollments.offeringId(learnerSubject, courseId);
+    }
 }
