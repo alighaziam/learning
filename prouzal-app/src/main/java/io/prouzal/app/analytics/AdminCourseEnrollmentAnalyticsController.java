@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -56,16 +58,26 @@ public class AdminCourseEnrollmentAnalyticsController {
                         titles.getOrDefault(summary.courseId(), "دوره نامشخص"),
                         summary.totalEnrollments(), summary.activeEnrollments(),
                         summary.completedEnrollments(), summary.cancelledEnrollments(),
-                        summary.newEnrollmentsInPeriod(), summary.enrollmentsWithProgressInPeriod()))
+                        summary.newEnrollmentsInPeriod(), summary.enrollmentsWithProgressInPeriod(),
+                        rate(summary.completedEnrollments(), summary.activeEnrollments() + summary.completedEnrollments()),
+                        rate(summary.enrollmentsWithProgressInPeriod(), summary.activeEnrollments() + summary.completedEnrollments())))
                 .sorted(java.util.Comparator.comparing(CourseEnrollmentPerformance::courseTitle)
                         .thenComparing(CourseEnrollmentPerformance::courseId))
                 .toList();
+    }
+
+    private static BigDecimal rate(long numerator, long denominator) {
+        if (denominator <= 0) return null;
+        return BigDecimal.valueOf(numerator).multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(denominator), 2, RoundingMode.HALF_UP);
     }
 
     public record CourseEnrollmentPerformance(String courseId, String courseTitle,
                                               long totalEnrollments, long activeEnrollments,
                                               long completedEnrollments, long cancelledEnrollments,
                                               long newEnrollmentsInPeriod,
-                                              long enrollmentsWithProgressInPeriod) {
+                                              long enrollmentsWithProgressInPeriod,
+                                              BigDecimal completionRatePercent,
+                                              BigDecimal progressActivityRatePercent) {
     }
 }
