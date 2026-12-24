@@ -1,5 +1,8 @@
 package io.prouzal.app.learning;
 
+import io.prouzal.catalog.api.dto.CourseResponse;
+import io.prouzal.catalog.application.CourseCatalogService;
+import io.prouzal.learning.application.port.PublishedLessonLookup;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -10,18 +13,26 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/me/learning/progress")
 @PreAuthorize("isAuthenticated()")
 public class LearnerProgressOverviewController {
     private final JdbcTemplate jdbc;
+    private final CourseCatalogService catalog;
+    private final PublishedLessonLookup publishedLessons;
 
-    public LearnerProgressOverviewController(JdbcTemplate jdbc) {
+    public LearnerProgressOverviewController(JdbcTemplate jdbc, CourseCatalogService catalog,
+                                             PublishedLessonLookup publishedLessons) {
         this.jdbc = jdbc;
+        this.catalog = catalog;
+        this.publishedLessons = publishedLessons;
     }
 
     @GetMapping
@@ -40,41 +51,51 @@ public class LearnerProgressOverviewController {
         if (term.length() > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search term must not exceed 100 characters");
         }
-        String filter = term.isEmpty() ? "" : " AND LOWER(c.TITLE) LIKE LOWER(?)";
-        String countSql = "SELECT COUNT(*) FROM LEARNING_ENROLLMENTS e LEFT JOIN CATALOG_COURSES c ON c.ID=e.COURSE_ID "
-                + "WHERE e.LEARNER_SUBJECT=? AND e.STATUS<>'CANCELLED'" + filter;
-        Long total = term.isEmpty()
-                ? jdbc.queryForObject(countSql, Long.class, subject)
-                : jdbc.queryForObject(countSql, Long.class, subject, "%" + term + "%");
 
-        String sql = "SELECT e.COURSE_ID,c.TITLE,e.STATUS,"
-                + "COUNT(DISTINCT CASE WHEN l.STATUS='PUBLISHED' THEN l.ID END) TOTAL_LESSONS,"
-                + "COUNT(DISTINCT CASE WHEN l.STATUS='PUBLISHED' AND p.COMPLETED=1 THEN l.ID END) COMPLETED_LESSONS,"
-                + "e.UPDATED_AT LAST_ACTIVITY "
-                + "FROM LEARNING_ENROLLMENTS e "
-                + "LEFT JOIN CATALOG_COURSES c ON c.ID=e.COURSE_ID "
-                + "LEFT JOIN CONTENT_LESSONS l ON l.COURSE_ID=e.COURSE_ID AND l.STATUS='PUBLISHED' "
-                + "LEFT JOIN LEARNING_LESSON_PROGRESS p ON p.ENROLLMENT_ID=e.ID AND p.LESSON_ID=l.ID "
-                + "WHERE e.LEARNER_SUBJECT=? AND e.STATUS<>'CANCELLED'" + filter + " "
-                + "GROUP BY e.COURSE_ID,c.TITLE,e.STATUS,e.UPDATED_AT "
-                + "ORDER BY e.UPDATED_AT DESC,e.COURSE_ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
-        List<Object> parameters = new ArrayList<>();
-        parameters.add(subject);
-        if (!term.isEmpty()) parameters.add("%" + term + "%");
-        parameters.add((long) page * size);
-        parameters.add(size);
-        List<CourseProgress> items = jdbc.query(sql, (rs, row) -> {
-            long totalLessons = rs.getLong("TOTAL_LESSONS");
-            long completedLessons = rs.getLong("COMPLETED_LESSONS");
-            Integer percentage = totalLessons == 0 ? null : (int) Math.round(completedLessons * 100.0 / totalLessons);
-            return new CourseProgress(rs.getString("COURSE_ID"), rs.getString("TITLE"),
-                    rs.getString("STATUS"), totalLessons, completedLessons, percentage,
-                    rs.getTimestamp("LAST_ACTIVITY").toInstant());
-        }, parameters.toArray());
-        long totalElements = total == null ? 0 : total;
+        // Learning reads only its own persistence tables. Catalog and Content data are
+        // obtained through their public application services/ports.
+        List<EnrollmentRow> enrollments = jdbc.query(
+                "SELECT ID, COURSE_ID, STATUS, UPDATED_AT FROM LEARNING_ENROLLMENTS "
+                        + "WHERE LEARNER_SUBJECT=? AND STATUS<>'CANCELLED' "
+                        + "ORDER BY UPDATED_AT DESC, COURSE_ID",
+                (rs, row) -> new EnrollmentRow(rs.getString("ID"), rs.getString("COURSE_ID"),
+                        rs.getString("STATUS"), rs.getTimestamp("UPDATED_AT").toInstant()),
+                subject);
+
+        List<CourseProgress> matching = new ArrayList<>();
+        for (EnrollmentRow enrollment : enrollments) {
+            CourseResponse course = catalog.get(enrollment.courseId());
+            if (!term.isEmpty() && (course.title() == null
+                    || !course.title().toLowerCase(java.util.Locale.ROOT)
+                    .contains(term.toLowerCase(java.util.Locale.ROOT)))) {
+                continue;
+            }
+
+            Set<String> publishedIds = publishedLessons.publishedLessonIds(enrollment.courseId());
+            List<String> completedIds = jdbc.queryForList(
+                    "SELECT LESSON_ID FROM LEARNING_LESSON_PROGRESS "
+                            + "WHERE ENROLLMENT_ID=? AND COMPLETED=1",
+                    String.class, enrollment.id());
+            long completed = completedIds.stream().filter(publishedIds::contains).distinct().count();
+            long total = publishedIds.size();
+            Integer percentage = total == 0 ? null : (int) Math.round(completed * 100.0 / total);
+
+            matching.add(new CourseProgress(enrollment.courseId(), course.title(), enrollment.status(),
+                    total, completed, percentage, enrollment.lastActivity()));
+        }
+
+        matching.sort(Comparator.comparing(CourseProgress::lastActivity,
+                Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(CourseProgress::courseId));
+        long totalElements = matching.size();
+        int fromIndex = (int) Math.min((long) page * size, totalElements);
+        int toIndex = (int) Math.min((long) fromIndex + size, totalElements);
+        List<CourseProgress> items = matching.subList(fromIndex, toIndex);
         return new ProgressPage(items, page, size, totalElements,
                 (int) Math.ceil((double) totalElements / size));
     }
+
+    private record EnrollmentRow(String id, String courseId, String status, Instant lastActivity) {}
 
     public record CourseProgress(String courseId, String courseTitle, String enrollmentStatus,
                                  long totalLessons, long completedLessons, Integer completionPercentage,
