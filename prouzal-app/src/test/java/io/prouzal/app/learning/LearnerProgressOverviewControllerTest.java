@@ -56,6 +56,21 @@ class LearnerProgressOverviewControllerTest {
     }
 
     @Test
+    void delegatesCourseTitleSearchToCatalogAndDoesNotQueryOtherContexts() {
+        when(jdbc.queryForList(contains("SELECT COURSE_ID"), eq(String.class), eq("learner-123")))
+                .thenReturn(List.of("course-1", "course-2"));
+        when(catalog.findSummariesByIds(anyCollection(), eq("java"))).thenReturn(List.of());
+
+        var result = controller.getProgress(" java ", 0, 10, authentication("learner-123"));
+
+        assertTrue(result.items().isEmpty());
+        assertEquals(0, result.totalElements());
+        verify(catalog).findSummariesByIds(List.of("course-1", "course-2"), "java");
+        verify(jdbc, never()).queryForObject(anyString(), eq(Long.class), any(Object[].class));
+        verifyNoInteractions(publishedLessons);
+    }
+
+    @Test
     void rejectsMissingIdentityWithoutDatabaseAccess() {
         assertEquals(401, assertThrows(ResponseStatusException.class,
                 () -> controller.getProgress(null, 0, 10, null)).getStatusCode().value());
