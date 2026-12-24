@@ -103,7 +103,7 @@ public class LearnerGradebookController {
                 + " SUM(CASE WHEN s.SCORE IS NOT NULL AND s.MAX_SCORE IS NOT NULL THEN s.MAX_SCORE ELSE 0 END),2) END PERCENTAGE"
                 + " FROM SCHOOL_HOMEWORK h LEFT JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=h.ID AND s.LEARNER_SUBJECT=?"
                 + " GROUP BY h.COURSE_ID"
-                + ") SELECT mc.COURSE_IDSELECT mc.COURSE_ID,mc.ENROLLMENT_STATUS,mc.UPDATED_AT,"
+                + ") SELECT mc.COURSE_ID,mc.ENROLLMENT_STATUS,mc.UPDATED_AT,"
                 + " NVL(hs.SUBMISSION_COUNT,0) SUBMISSION_COUNT,NVL(hs.GRADED_COUNT,0) GRADED_COUNT,"
                 + " NVL(hs.EARNED_SCORE,0) EARNED_SCORE,NVL(hs.MAX_SCORE,0) MAX_SCORE,hs.PERCENTAGE,"
                 + " 0 ASSESSMENT_COUNT,0 AS ASSESSMENT_EARNED_POINTS,"
@@ -114,7 +114,6 @@ public class LearnerGradebookController {
         List<Object> parameters = new ArrayList<>();
         parameters.add(subject);
         if (matchingCourseIds != null) parameters.addAll(matchingCourseIds);
-        parameters.add(subject);
         parameters.add(subject);
         parameters.add((long) page * size);
         parameters.add(size);
