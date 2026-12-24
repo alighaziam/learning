@@ -138,6 +138,7 @@ public class AcademicStructureController {
             Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE ID=? AND CLASSROOM_ID=?",
                     Integer.class, memberId, classId);
             if (exists == null || exists == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Membership history is missing; removal was not applied");
         }
         // Ending a teacher's classroom membership also ends their active offering assignments.
         jdbc.update("""
