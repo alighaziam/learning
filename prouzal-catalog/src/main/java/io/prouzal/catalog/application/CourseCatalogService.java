@@ -17,11 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 
 @Service
 public class CourseCatalogService {
 
+    private static final int ORACLE_IN_LIMIT = 900;
     private static final Set<String> ALLOWED_SORT_FIELDS =
             Set.of("title", "slug", "status", "createdAt", "updatedAt");
 
@@ -60,6 +65,27 @@ public class CourseCatalogService {
         return new CoursePageResponse(
                 result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+    }
+
+    /**
+     * Returns summaries for a bounded set of known course references.
+     * Filtering stays inside Catalog so callers never query Catalog tables directly.
+     */
+    @Transactional(readOnly = true)
+    public List<CourseResponse> findSummariesByIds(Collection<String> ids, String titleQuery) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<String> distinctIds = ids.stream().distinct().toList();
+        List<CourseResponse> summaries = new ArrayList<>();
+        for (int start = 0; start < distinctIds.size(); start += ORACLE_IN_LIMIT) {
+            List<String> batch = distinctIds.subList(start,
+                    Math.min(start + ORACLE_IN_LIMIT, distinctIds.size()));
+            summaries.addAll(repository.findAll(CourseSpecifications.withIdsAndTitle(batch, titleQuery),
+                    Sort.by("id")).stream().map(this::toResponse).toList());
+        }
+        summaries.sort(Comparator.comparing(CourseResponse::id));
+        return List.copyOf(summaries);
     }
 
     @Transactional(readOnly = true)

@@ -23,19 +23,51 @@ class LearnerProgressOverviewControllerTest {
             new LearnerProgressOverviewController(jdbc, catalog, publishedLessons);
 
     @Test
-    void scopesEnrollmentQueryToAuthenticatedLearnerAndReturnsEmptyPage() {
-        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
+    void scopesCountQueryToAuthenticatedLearnerAndReturnsEmptyPage() {
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
 
         var result = controller.getProgress(null, 0, 10, authentication("learner-123"));
 
         assertEquals(0, result.totalElements());
         assertEquals(0, result.totalPages());
         assertTrue(result.items().isEmpty());
-        verify(jdbc).query(argThat(sql -> sql.contains("FROM LEARNING_ENROLLMENTS")
+        verify(jdbc).queryForObject(argThat(sql -> sql.contains("FROM LEARNING_ENROLLMENTS")
                 && sql.contains("LEARNER_SUBJECT=?")
+                && sql.contains("STATUS<>'CANCELLED'")
                 && !sql.contains("CONTENT_LESSONS")
-                && !sql.contains("CATALOG_COURSES")), any(RowMapper.class), eq("learner-123"));
+                && !sql.contains("CATALOG_COURSES")), eq(Long.class), eq("learner-123"));
         verifyNoInteractions(catalog, publishedLessons);
+    }
+
+    @Test
+    void appliesDatabaseOffsetPaginationAndStableOrdering() {
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(27L);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
+
+        var result = controller.getProgress(null, 2, 10, authentication("learner-123"));
+
+        assertEquals(27, result.totalElements());
+        assertEquals(3, result.totalPages());
+        assertEquals(2, result.page());
+        verify(jdbc).query(argThat(sql -> sql.contains("ORDER BY UPDATED_AT DESC, COURSE_ID ASC, ID ASC")
+                        && sql.contains("OFFSET ? ROWS FETCH NEXT ? ROWS ONLY")
+                        && sql.contains("LEARNER_SUBJECT=?")),
+                any(RowMapper.class), eq("learner-123"), eq(20L), eq(10));
+    }
+
+    @Test
+    void delegatesCourseTitleSearchToCatalogAndDoesNotQueryOtherContexts() {
+        when(jdbc.queryForList(contains("SELECT COURSE_ID"), eq(String.class), eq("learner-123")))
+                .thenReturn(List.of("course-1", "course-2"));
+        when(catalog.findSummariesByIds(anyCollection(), eq("java"))).thenReturn(List.of());
+
+        var result = controller.getProgress(" java ", 0, 10, authentication("learner-123"));
+
+        assertTrue(result.items().isEmpty());
+        assertEquals(0, result.totalElements());
+        verify(catalog).findSummariesByIds(List.of("course-1", "course-2"), "java");
+        verify(jdbc, never()).queryForObject(anyString(), eq(Long.class), any(Object[].class));
+        verifyNoInteractions(publishedLessons);
     }
 
     @Test
