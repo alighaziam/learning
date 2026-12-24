@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -8,7 +7,7 @@ interface ScheduleEntry {
   dayOfWeek:number; startsAt:string; endsAt:string; roomLabel:string|null;
 }
 @Component({
-  selector:'pz-teacher-schedule',standalone:true,imports:[DatePipe],
+  selector:'pz-teacher-schedule',standalone:true,
   template:`
     <div class="page-heading"><div><h1>برنامه هفتگی من</h1><p>برنامه کلاس‌ها و ساعت تدریس شما</p></div><button class="btn btn-quiet" [disabled]="loading()" (click)="load()">بروزرسانی</button></div>
     @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
