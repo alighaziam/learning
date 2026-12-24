@@ -70,3 +70,8 @@ prouzal:
     realm: ${KEYCLOAK_REALM:prouzal}
     client-id: ${KEYCLOAK_SERVICE_CLIENT_ID:prouzal-admin-service}
     client-secret: ${KEYCLOAK_SERVICE_CLIENT_SECRET:}
+
+  livekit:
+    url: ${LIVEKIT_URL:}
+    api-key: ${LIVEKIT_API_KEY:}
+    api-secret: ${LIVEKIT_API_SECRET:}

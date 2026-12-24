@@ -18,7 +18,7 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d
 | Redis | `localhost:6379` |
 | RabbitMQ AMQP | `localhost:5672` |
 | RabbitMQ Management | `http://localhost:15672` |
-| Keycloak | `http://localhost:8081` |
+| Keycloak | `http://localhost:8081` |\n| LiveKit signaling | `ws://localhost:7880` |\n| LiveKit RTC/TCP fallback | `localhost:7881` |\n| LiveKit media | `localhost:7882/udp` |
 
 Oracle application credentials are created from `ORACLE_APP_USER` and
 `ORACLE_APP_PASSWORD`. The database service is for local development only;
@@ -104,6 +104,23 @@ When provisioned locally, credentials can be kept in the ignored
 `.env.identity` file. Load those variables into the backend process on future
 starts; Docker Compose does not automatically inject this file into a
 separately launched backend.
+
+## Online classroom (LiveKit)
+
+The local Compose stack includes a LiveKit development server. Add the
+`LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` values from
+`.env.example` to the backend process environment. The local development
+server uses the LiveKit dev-mode credentials `devkey` / `secret`; these
+values are intentionally insecure and must never be reused outside local
+development. The browser connects to `ws://localhost:7880`; use a secure
+`wss://` endpoint and real API credentials in deployed environments.
+
+Start the stack with the normal Compose command. Open the teacher or learner
+"کلاس آنلاین" page, schedule a session as a teacher, start it, and join from
+an enrolled learner account. Browser camera/microphone permissions are required.
+Live media uses the LiveKit server directly; the Spring API issues room-scoped,
+10-minute tokens and stores participant join/leave events. Session recordings,
+whiteboard, and chat are not included in this initial slice.
 
 ## Stop services
 
