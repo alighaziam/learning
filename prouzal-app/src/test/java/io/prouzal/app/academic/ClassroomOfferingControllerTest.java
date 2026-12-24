@@ -25,8 +25,8 @@ class ClassroomOfferingControllerTest {
     void assignsTeacherOnlyWhenTeacherIsCurrentClassMember() {
         when(jdbc.queryForObject(contains("STATUS='ACTIVE'"), eq(String.class), eq(offeringId)))
                 .thenReturn(classroomId);
-        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class),
-                eq(classroomId), eq("teacher-1"))).thenReturn(1);
+        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(String.class),
+                eq(classroomId), eq("teacher-1"))).thenReturn(UUID.randomUUID().toString());
         when(jdbc.update(contains("INSERT INTO SCHOOL_CLASSROOM_OFFERING_TEACHERS"), any(Object[].class)))
                 .thenReturn(1);
 
@@ -44,8 +44,9 @@ class ClassroomOfferingControllerTest {
     void rejectsTeacherNotAssignedToClassroom() {
         when(jdbc.queryForObject(contains("STATUS='ACTIVE'"), eq(String.class), eq(offeringId)))
                 .thenReturn(classroomId);
-        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class),
-                eq(classroomId), eq("teacher-1"))).thenReturn(0);
+        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(String.class),
+                eq(classroomId), eq("teacher-1")))
+                .thenThrow(new org.springframework.dao.EmptyResultDataAccessException(1));
 
         assertThatThrownBy(() -> controller.assignTeacher(offeringId,
                 new ClassroomOfferingController.AssignTeacher("teacher-1"), authentication("admin-1")))
