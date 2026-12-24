@@ -265,7 +265,7 @@ export class OnlineClassComponent implements OnDestroy {
   async endSession():Promise<void>{const item=this.activeSession();if(!item)return;this.busyRoom.set(true);try{await firstValueFrom(this.http.post('/api/v1/teacher/online-sessions/'+item.id+'/end',{}));await this.disconnectRoom(true);this.message.set('جلسه برای همه پایان یافت.');await this.load();}catch{this.error.set('پایان جلسه ناموفق بود.');}finally{this.busyRoom.set(false);}}
   private startHeartbeat(sessionId:string):void{
     this.stopHeartbeat();
-    this.heartbeatTimer=setInterval(()=>{void firstValueFrom(this.http.post('/api/v1/online-sessions/'+sessionId+'/heartbeat',{})).catch(()=>this.connectionStatus.set('ثبت پیوستگی حضور ناموفق بود؛ اتصال را بررسی کنید.'));},20000);
+    this.heartbeatTimer=setInterval(()=>{void firstValueFrom(this.http.post('/api/v1/online-sessions/'+sessionId+'/heartbeat',{})).catch((failure:{status?:number})=>{if(failure.status===409){this.stopHeartbeat();this.connectionStatus.set('جلسه پایان یافته است.');void this.room?.disconnect();}else this.connectionStatus.set('ثبت پیوستگی حضور ناموفق بود؛ اتصال را بررسی کنید.');});},20000);
   }
   private stopHeartbeat():void{if(this.heartbeatTimer!==null){clearInterval(this.heartbeatTimer);this.heartbeatTimer=null;}}
   private async disconnectRoom(notify:boolean):Promise<void>{
