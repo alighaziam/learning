@@ -1,8 +1,10 @@
 package io.prouzal.notification.infrastructure.persistence.entity;
+
 import io.prouzal.notification.domain.model.NotificationStatus;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
+
 @Entity
 @Table(name="NOTIFICATIONS",uniqueConstraints=@UniqueConstraint(name="UK_NOTIFICATION_IDEMPOTENCY",columnNames="IDEMPOTENCY_KEY"),
  indexes={@Index(name="IX_NOTIFICATION_RECIPIENT",columnList="RECIPIENT_SUBJECT,CREATED_AT"),
@@ -17,6 +19,7 @@ public class NotificationEntity {
  @Enumerated(EnumType.STRING) @Column(name="STATUS",length=16,nullable=false) private NotificationStatus status;
  @Column(name="ATTEMPTS",nullable=false) private int attempts;
  @Column(name="NEXT_ATTEMPT_AT") private Instant nextAttemptAt;
+ @Column(name="CLAIMED_AT") private Instant claimedAt;
  @Column(name="LAST_ERROR",length=1000) private String lastError;
  @Column(name="CREATED_AT",nullable=false) private Instant createdAt;
  @Column(name="SENT_AT") private Instant sentAt;
@@ -30,11 +33,23 @@ public class NotificationEntity {
   NotificationEntity n=new NotificationEntity();n.id=UUID.randomUUID().toString();n.recipientSubject=recipient;n.channel=channel;
   n.templateKey=template;n.payload=payload;n.idempotencyKey=key;n.status=NotificationStatus.PENDING;n.attempts=0;n.createdAt=now;return n;
  }
- public void markSent(Instant now){if(status!=NotificationStatus.PENDING&&status!=NotificationStatus.FAILED)throw new IllegalStateException("Notification is not sendable");status=NotificationStatus.SENT;sentAt=now;nextAttemptAt=null;lastError=null;}
- public void markFailed(String error,Instant retryAt){if(status!=NotificationStatus.PENDING&&status!=NotificationStatus.FAILED)throw new IllegalStateException("Notification is not retryable");attempts++;lastError=error==null?"Delivery failed":error.substring(0,Math.min(error.length(),1000));nextAttemptAt=retryAt;status=NotificationStatus.FAILED;}
+ public void markSending(Instant now){
+  if(status!=NotificationStatus.PENDING&&status!=NotificationStatus.FAILED)throw new IllegalStateException("Notification is not claimable");
+  status=NotificationStatus.SENDING;claimedAt=now;nextAttemptAt=null;
+ }
+ public void markSent(Instant now){
+  if(status!=NotificationStatus.SENDING&&status!=NotificationStatus.PENDING&&status!=NotificationStatus.FAILED)throw new IllegalStateException("Notification is not sendable");
+  status=NotificationStatus.SENT;sentAt=now;nextAttemptAt=null;claimedAt=null;lastError=null;
+ }
+ public void markFailed(String error,Instant retryAt,Instant now){
+  if(status!=NotificationStatus.SENDING&&status!=NotificationStatus.PENDING&&status!=NotificationStatus.FAILED)throw new IllegalStateException("Notification is not retryable");
+  attempts++;lastError=error==null?"Delivery failed":error.substring(0,Math.min(error.length(),1000));
+  nextAttemptAt=retryAt;claimedAt=null;status=NotificationStatus.FAILED;
+ }
  public void markRead(Instant now){if(status!=NotificationStatus.SENT&&status!=NotificationStatus.READ)throw new IllegalStateException("Only sent notifications can be read");status=NotificationStatus.READ;if(readAt==null)readAt=now;}
  public String getId(){return id;} public String getRecipientSubject(){return recipientSubject;} public String getChannel(){return channel;}
  public String getTemplateKey(){return templateKey;} public String getPayload(){return payload;} public String getIdempotencyKey(){return idempotencyKey;}
  public NotificationStatus getStatus(){return status;} public int getAttempts(){return attempts;} public Instant getNextAttemptAt(){return nextAttemptAt;}
- public String getLastError(){return lastError;} public Instant getCreatedAt(){return createdAt;} public Instant getSentAt(){return sentAt;} public Instant getReadAt(){return readAt;}
+ public Instant getClaimedAt(){return claimedAt;} public String getLastError(){return lastError;} public Instant getCreatedAt(){return createdAt;}
+ public Instant getSentAt(){return sentAt;} public Instant getReadAt(){return readAt;}
 }
