@@ -1,6 +1,22 @@
 package io.prouzal.learning.infrastructure.persistence.repository;
 import io.prouzal.learning.infrastructure.persistence.entity.EnrollmentEntity;
+import io.prouzal.learning.domain.model.EnrollmentStatus;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.Optional;
-public interface EnrollmentRepository extends JpaRepository<EnrollmentEntity,String>,JpaSpecificationExecutor<EnrollmentEntity>{Optional<EnrollmentEntity> findByLearnerSubjectAndCourseId(String learnerSubject,String courseId);Optional<EnrollmentEntity> findByIdAndLearnerSubject(String id,String learnerSubject);org.springframework.data.domain.Page<EnrollmentEntity> findByLearnerSubject(String learnerSubject,org.springframework.data.domain.Pageable pageable);}
+public interface EnrollmentRepository extends JpaRepository<EnrollmentEntity,String>,JpaSpecificationExecutor<EnrollmentEntity>{
+ interface CourseStatusCount {
+  String getCourseId();
+  EnrollmentStatus getStatus();
+  long getEnrollmentCount();
+  long getNewEnrollmentCount();
+ }
+ @Query("select e.courseId as courseId, e.status as status, count(e) as enrollmentCount, "
+   + "sum(case when e.enrolledAt >= :from and e.enrolledAt < :to then 1 else 0 end) as newEnrollmentCount "
+   + "from EnrollmentEntity e group by e.courseId, e.status order by e.courseId, e.status")
+ List<CourseStatusCount> summarizeCourseEnrollmentStatus(@Param("from") Instant from,@Param("to") Instant to);
+Optional<EnrollmentEntity> findByLearnerSubjectAndCourseId(String learnerSubject,String courseId);Optional<EnrollmentEntity> findByIdAndLearnerSubject(String id,String learnerSubject);org.springframework.data.domain.Page<EnrollmentEntity> findByLearnerSubject(String learnerSubject,org.springframework.data.domain.Pageable pageable);}
