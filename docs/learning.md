@@ -4,7 +4,8 @@
 The Learning module owns learner enrollments and lesson progress. It does not own course or lesson content. Enrollment accepts a course only when the Catalog bounded context reports it as published. Learner identity comes from the authenticated OIDC JWT subject; the module never accepts a learner ID from request input.
 
 ## API
-- `POST /api/v1/me/learning/enrollments?courseId={id}`: enroll in a published course. Repeating an enrollment request returns the existing enrollment; a cancelled enrollment is reactivated with its previous progress intact.
+- `GET /api/v1/me/learning/offerings?courseId={id}`: list active offerings for the course in classrooms where the authenticated learner is a current roster member.
+- `POST /api/v1/me/learning/enrollments?courseId={id}&offeringId={optional-id}`: enroll in a published course, optionally under a selected classroom offering. Repeating a request for the same course/offering returns the existing enrollment; a cancelled enrollment is reactivated with its previous progress intact.
 - `GET /api/v1/me/learning/enrollments`: current learner's enrollments, with server-side pagination, status filter, course-id search, allow-listed sorting and stable ID tie-breaker.
 - `GET /api/v1/me/learning/enrollments/{id}`: enrollment details, scoped to the current learner.
 - `POST /api/v1/me/learning/enrollments/{id}/cancel`: cancel the current learner's active enrollment; repeating cancellation is safe.
@@ -12,7 +13,9 @@ The Learning module owns learner enrollments and lesson progress. It does not ow
 - `GET /api/v1/me/learning/enrollments/{id}/progress`: progress rows ordered by latest update.
 
 ## Data ownership and rules
-- `LEARNING_ENROLLMENTS` is unique by OIDC subject and course ID; each enrollment has an optimistic-lock version.
+- `LEARNING_ENROLLMENTS` is unique by OIDC subject, course ID and offering ID. A function-based unique index treats NULL as a distinct legacy context, so an older unattributed enrollment can coexist with a new class-specific enrollment. Each enrollment has an optimistic-lock version.
+- When `offeringId` is supplied, the app-layer academic adapter verifies the offering is active, matches the requested course, and the learner is a current classroom member. The offering and roster rows are locked during this check to serialize against course removal and roster changes.
+- `OFFERING_ID` is immutable after enrollment creation. Legacy rows remain NULL; they are not retroactively assigned to a classroom. New class-specific enrollments use separate rows rather than rewriting the old record.
 - `LEARNING_LESSON_PROGRESS` is unique by enrollment and lesson ID and stores completion plus resume position in seconds.
 - Course and lesson identifiers are references only. No Catalog or Content entity/repository is imported into this module.
 - All learner reads and writes are scoped by JWT subject. IDs supplied by clients cannot select another learner's enrollment.
