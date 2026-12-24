@@ -148,6 +148,7 @@ public class HomeworkAttachmentController {
                         "FROM SCHOOL_HOMEWORK_ATTACHMENTS a JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=a.HOMEWORK_ID AND s.LEARNER_SUBJECT=a.LEARNER_SUBJECT " +
                         "JOIN SCHOOL_HOMEWORK h ON h.ID=s.HOMEWORK_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=h.COURSE_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
+                        "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' " +
                         "WHERE a.HOMEWORK_ID=? AND s.ID=? AND cc.CLASSROOM_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER'",
                 (row, n) -> new AttachmentMetadata(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
                         row.getString(5), row.getLong(6), row.getTimestamp(7).toInstant()), homeworkId, submissionId, classId, teacher)
