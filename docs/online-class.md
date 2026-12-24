@@ -15,7 +15,7 @@ These map to `prouzal.livekit.url`, `prouzal.livekit.api-key`, and `prouzal.live
 - A teacher starts and ends only sessions belonging to their classroom.
 - Only a teacher or learner who is a member of the session's classroom can request a join token.
 - Tokens are signed HS256 JWTs with a 10-minute lifetime, restricted to one room and one identity. Teachers can publish; learners can subscribe but cannot publish.
-- Joining and leaving are recorded in `SCHOOL_ONLINE_PARTICIPANTS`. Teacher participant reports are scoped to their classroom.
+- Joining, leaving, reconnect duration, and teacher participant reports are recorded in `SCHOOL_ONLINE_PARTICIPANTS`.\n- A dedicated attendance register is created for the online session when no manual register already exists for that classroom/course/date. Learners start as ABSENT and are marked PRESENT when accumulated connected time reaches at least 50% of the scheduled session duration. A pre-existing manual register is never overwritten.
 - Session and participant history is retained; leaving updates the participant's active presence row instead of deleting it.
 
 ## APIs
@@ -29,4 +29,4 @@ These map to `prouzal.livekit.url`, `prouzal.livekit.api-key`, and `prouzal.live
 - `GET /api/v1/teacher/online-sessions/{sessionId}/participants`
 
 ## Current boundaries and follow-up
-This slice provides scheduling, role-scoped room access, browser audio/video, microphone/camera controls, participant presence, and teacher end-session control. It does not yet provide recording/recording playback, a collaborative whiteboard, chat moderation, breakout rooms, parent observer access, or automated reconnect/network-quality recovery. Recording should be added only after storage retention, consent, and access policy are decided. Classroom attendance integration should use participant join/leave intervals and a documented threshold policy rather than treating a short connection as full attendance.
+This slice provides scheduling, role-scoped room access, browser audio/video, microphone/camera controls, real-time room chat, a shared freehand whiteboard, participant presence, and automatic attendance based on accumulated connection duration. The current whiteboard is a basic shared drawing surface (no shapes, undo/history, or file export). It does not yet provide recording/recording playback, chat moderation, breakout rooms, parent observer access, or automated reconnect/network-quality recovery. Recording should be added only after storage retention, consent, and access policy are decided.
