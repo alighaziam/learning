@@ -6,7 +6,8 @@ import { AuthService } from '../core/auth.service';
 interface Course { id: string; title: string; }
 interface Homework { id: string; courseId: string; title: string; description: string; dueAt: string | null; answer: string | null; score: number | null; maxScore: number | null; feedback: string | null; reviewedAt: string | null; }
 interface Submission { id: string; learnerSubject: string; answer: string; submittedAt: string; score: number | null; maxScore: number | null; feedback: string | null; reviewedAt: string | null; reviewedBy: string | null; }
-interface ReviewDraft { score: string; maxScore: string; feedback: string; }\ninterface AttachmentMetadata { id:string; homeworkId:string; fileName:string; contentType:string; fileSize:number; uploadedAt:string; }
+interface ReviewDraft { score: string; maxScore: string; feedback: string; }
+interface AttachmentMetadata { id:string; homeworkId:string; fileName:string; contentType:string; fileSize:number; uploadedAt:string; }
 
 @Component({
   selector:'pz-homework', standalone:true,
@@ -24,7 +25,9 @@ export class HomeworkComponent {
   readonly auth=inject(AuthService); private readonly http=inject(HttpClient);
   readonly courses=signal<Course[]>([]); readonly courseId=signal(''); readonly homework=signal<Homework[]>([]); readonly answers=signal<Record<string,string|undefined>>({});
   readonly selectedHomework=signal(''); readonly submissions=signal<Submission[]>([]); readonly title=signal(''); readonly description=signal(''); readonly dueAt=signal('');
-  readonly drafts=signal<Record<string,ReviewDraft>>({});\n  readonly attachments=signal<Record<string,AttachmentMetadata>>({});\n  readonly selectedFiles=signal<Record<string,File|undefined>>({});
+  readonly drafts=signal<Record<string,ReviewDraft>>({});
+  readonly attachments=signal<Record<string,AttachmentMetadata>>({});
+  readonly selectedFiles=signal<Record<string,File|undefined>>({});
   readonly loading=signal(false); readonly error=signal(''); readonly message=signal('');
   constructor(){void this.loadCourses();}
   async loadCourses():Promise<void>{this.loading.set(true);try{if(this.auth.isAdmin){const result=await firstValueFrom(this.http.get<{content:{id:string;title:string;status:string}[]}>('/api/v1/admin/catalog/courses',{params:{size:100,status:'PUBLISHED'}}));this.courses.set(result.content.filter(item=>item.status==='PUBLISHED').map(item=>({id:item.id,title:item.title})));}else{const result=await firstValueFrom(this.http.get<{items:{id:string;courseId:string;status:string}[]}>('/api/v1/me/learning/enrollments',{params:{size:100}}));this.courses.set(result.items.filter(item=>item.status!=='CANCELLED').map(item=>({id:item.courseId,title:'دوره '+item.courseId})));}}catch{this.error.set('دریافت دوره‌ها ناموفق بود.');}finally{this.loading.set(false);}}
