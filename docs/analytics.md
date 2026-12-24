@@ -7,6 +7,7 @@ Admin APIs (all times are ISO-8601 instants and use the half-open interval [from
 - `GET /api/v1/admin/analytics/education?from={from}&to={to}`: aggregate educational activity indicators.
 - `GET /api/v1/admin/analytics/assessment-performance?from={from}&to={to}`: course-level assessment outcomes; maximum interval is 366 days.
 - `GET /api/v1/admin/analytics/course-enrollments?from={from}&to={to}`: course-level enrollment snapshot and period activity; maximum interval is 366 days.
+- `GET /api/v1/admin/analytics/online-attendance?from={from}&to={to}`: course-level online session presence duration and linked attendance outcomes; maximum interval is 366 days.
 
 Queue: `prouzal.analytics.events`; dead-letter queue: `prouzal.analytics.events.dead`. Both endpoints require the ADMIN role.
 
@@ -59,8 +60,23 @@ For each course, the response includes:
 
 Attempt selection is limited to attempts submitted within `[from,to)` and chooses the highest score per learner and assessment, then latest submission timestamp, then stable attempt ID. This is a best-attempt performance view, not all-attempt performance. Learners who did not submit an assessment during the interval are not included. It is not a cohort completion rate, and course comparisons should be interpreted with the assessment count and selected-attempt volume. The endpoint accepts intervals up to 366 days.
 
+## Online class attendance
+
+`GET /api/v1/admin/analytics/online-attendance` is an ADMIN-only aggregate over online sessions and their linked attendance registers. It groups by course and obtains course titles through Catalog. The endpoint returns no learner subjects, names or individual attendance rows.
+
+The interval filters online sessions by their scheduled `STARTS_AT` instant using `[from,to)`. Each course row contains:
+- `sessionCount` and `endedSessionCount`: online sessions scheduled in the interval and the subset currently marked ENDED.
+- `learnerParticipants`: learner participant records for those sessions; a learner has one participant row per session, including reconnects.
+- `qualifiedAttendance`: learner participant records whose accumulated, heartbeat-capped duration is at least half the scheduled session duration. This matches the current automatic attendance threshold.
+- `averageDurationSeconds`: average accumulated connection duration across learner participant records.
+- `markedRecords`, `presentRecords`, `absentRecords`, `lateRecords`, and `excusedRecords`: attendance register rows linked to those online sessions, grouped by their final recorded status.
+
+Presence duration and attendance-register status are separate signals. The status counts include manual marks and automatic PRESENT marks; do not add them to qualified attendance as if they were disjoint populations. Sessions without a linked attendance register can still contribute participant duration, but not status counts.
+
+The participant row's `JOINED_AT` is updated on reconnect, so it is not a reliable first-entry timestamp. This report therefore does not claim exact late-arrival or early-departure counts. It also does not infer a class attendance percentage from all classroom members: only users who joined the online session are represented in participant-duration metrics. The selected interval is limited to 366 days.
+
 ## Scope and limitations
 
-These indicators are operational event aggregates and course-level best-attempt assessment summaries, not complete learning-outcome analytics. The current model cannot truthfully calculate historical enrollment status snapshots, unique learner counts, cohort completion rates, learner-level rankings, attendance outcomes, or revenue. The course enrollment endpoint provides current status distribution and interval activity, but not a cohort conversion rate or course completion percentage. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are not included in analytics events.
+These indicators are operational event aggregates and course-level best-attempt assessment summaries, not complete learning-outcome analytics. The current model cannot truthfully calculate historical enrollment status snapshots, unique learner counts, cohort completion rates, learner-level rankings, exact late-arrival or early-departure times, or revenue. The course enrollment endpoint provides current status distribution and interval activity, but not a cohort conversion rate or course completion percentage. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are queried from their operational attendance tables for the online attendance report; they are not copied into the event analytics read model.
 
 Retention, partitioning, rollups and operational monitoring are required before high-volume production use. Avoid adding payloads containing learner personal data to the analytics read model.
