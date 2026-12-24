@@ -87,12 +87,16 @@ interface JoinResponse { serverUrl:string; token:string; roomName:string; tokenE
 export class OnlineClassComponent implements OnDestroy {
   readonly auth=inject(AuthService); private readonly http=inject(HttpClient);
   @ViewChild('localVideo') localVideo?:ElementRef<HTMLVideoElement>;
-  @ViewChild('remoteVideos') remoteVideos?:ElementRef<HTMLDivElement>;\n  @ViewChild('whiteboardCanvas') whiteboardCanvas?:ElementRef<HTMLCanvasElement>;
+  @ViewChild('remoteVideos') remoteVideos?:ElementRef<HTMLDivElement>;
+  @ViewChild('whiteboardCanvas') whiteboardCanvas?:ElementRef<HTMLCanvasElement>;
   readonly sessions=signal<OnlineSession[]>([]);readonly page=signal(0);readonly total=signal(0);
   readonly classId=signal('');readonly courseId=signal('');readonly title=signal('');readonly startsAt=signal('');readonly endsAt=signal('');
   readonly loading=signal(false);readonly error=signal('');readonly message=signal('');readonly inRoom=signal(false);
   readonly activeSession=signal<OnlineSession|null>(null);readonly participants=signal<{userSubject:string;role:string;joinedAt:string;leftAt:string|null}[]>([]);
-  readonly micOn=signal(true);readonly cameraOn=signal(true);readonly busyRoom=signal(false);\n  readonly activeTool=signal<'chat'|'whiteboard'>('chat');readonly chatDraft=signal('');\n  readonly chatMessages=signal<{id:string;sender:string;text:string;sentAt:string}[]>([]);\n  private drawing=false;private strokePoints:{x:number;y:number}[]=[];
+  readonly micOn=signal(true);readonly cameraOn=signal(true);readonly busyRoom=signal(false);
+  readonly activeTool=signal<'chat'|'whiteboard'>('chat');readonly chatDraft=signal('');
+  readonly chatMessages=signal<{id:string;sender:string;text:string;sentAt:string}[]>([]);
+  private drawing=false;private strokePoints:{x:number;y:number}[]=[];
   private room:import('livekit-client').Room|null=null;
   constructor(){void this.load();}
   ngOnDestroy():void{void this.disconnectRoom(false);}
@@ -121,7 +125,8 @@ export class OnlineClassComponent implements OnDestroy {
       room.on(livekit.RoomEvent.TrackSubscribed,(track,publication,participant)=>this.attachRemoteTrack(track,participant.identity));
       room.on(livekit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(element=>element.remove()));
       room.on(livekit.RoomEvent.ParticipantDisconnected,participant=>this.removeParticipant(participant.identity));
-      room.on(livekit.RoomEvent.Disconnected,()=>{this.inRoom.set(false);});\n      room.on(livekit.RoomEvent.DataReceived,(payload,participant)=>this.handleData(payload,participant?.identity??'هم‌کلاسی'));
+      room.on(livekit.RoomEvent.Disconnected,()=>{this.inRoom.set(false);});
+      room.on(livekit.RoomEvent.DataReceived,(payload,participant)=>this.handleData(payload,participant?.identity??'هم‌کلاسی'));
       await room.connect(access.serverUrl,access.token);
       await room.localParticipant.setMicrophoneEnabled(true);
       await room.localParticipant.setCameraEnabled(true);
@@ -187,7 +192,8 @@ export class OnlineClassComponent implements OnDestroy {
   private drawRemoteStroke(points:{x:number;y:number}[]):void{for(let i=1;i<points.length;i++)this.drawLine(points[i-1],points[i]);}
   private clearCanvasLocal():void{const canvas=this.whiteboardCanvas?.nativeElement,ctx=this.canvasContext();if(canvas&&ctx)ctx.clearRect(0,0,canvas.width,canvas.height);}
   async clearWhiteboard():Promise<void>{this.clearCanvasLocal();try{await this.publishRoomData({type:'clear'});}catch{this.error.set('پاک‌کردن تخته برای دیگران ارسال نشد.');}}
-\n  async toggleMic():Promise<void>{if(!this.room)return;const next=!this.micOn();await this.room.localParticipant.setMicrophoneEnabled(next);this.micOn.set(next);}
+
+  async toggleMic():Promise<void>{if(!this.room)return;const next=!this.micOn();await this.room.localParticipant.setMicrophoneEnabled(next);this.micOn.set(next);}
   async toggleCamera():Promise<void>{if(!this.room)return;const next=!this.cameraOn();await this.room.localParticipant.setCameraEnabled(next);this.cameraOn.set(next);}
   async leave():Promise<void>{await this.disconnectRoom(true);this.message.set('از کلاس خارج شدید.');}
   async endSession():Promise<void>{const item=this.activeSession();if(!item)return;this.busyRoom.set(true);try{await firstValueFrom(this.http.post('/api/v1/teacher/online-sessions/'+item.id+'/end',{}));await this.disconnectRoom(true);this.message.set('جلسه برای همه پایان یافت.');await this.load();}catch{this.error.set('پایان جلسه ناموفق بود.');}finally{this.busyRoom.set(false);}}
