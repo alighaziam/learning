@@ -14,7 +14,7 @@ Assessment owns quiz definitions, question options, learner attempts, submitted 
 ## Learner API
 - `GET /api/v1/me/assessments/courses/{courseId}`: published assessments for a course.
 - `GET /api/v1/me/assessments/{id}/questions`: paginated learner-safe questions/options. Correct-answer flags are never exposed.
-- `POST /api/v1/me/assessments/{id}/attempts`: start an attempt.
+- `POST /api/v1/me/assessments/{id}/attempts?offeringId={offeringId}`: start an attempt; `offeringId` is optional when exactly one active classroom enrollment exists, but required when the learner has multiple active offerings for the course.
 - `PUT /api/v1/me/assessments/attempts/{attemptId}/questions/{questionId}/answer`: save or replace an answer.
 - `POST /api/v1/me/assessments/attempts/{attemptId}/submit`: submit and score.
 - `GET /api/v1/me/assessments/attempts` and `GET /api/v1/me/assessments/attempts/{attemptId}`: current learner's attempts only.
