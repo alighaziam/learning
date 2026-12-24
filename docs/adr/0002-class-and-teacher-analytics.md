@@ -84,7 +84,7 @@ Migration V24 adds nullable `OFFERING_ID` to Learning enrollments and Assessment
 
 - A learner can discover eligible active offerings for a selected course through `GET /api/v1/me/learning/offerings?courseId={courseId}`. Results are limited to classrooms where the authenticated subject is a current `LEARNER` member.
 - Enrollment accepts optional `offeringId` on `POST /api/v1/me/learning/enrollments?courseId={courseId}&offeringId={offeringId}`. The app-layer academic adapter locks and validates the active offering and learner roster row in the same transaction before Learning stores the immutable offering ID.
-- Existing enrollment identity remains unique per learner and course. A re-enrollment may reactivate its original offering association, but cannot move an existing enrollment to a different offering. This avoids rewriting historical attribution.
+- Enrollment identity is unique per learner, course and offering; a function-based Oracle unique index preserves one legacy NULL-offering enrollment while allowing a separate class-specific enrollment. Legacy rows are never rewritten to a new offering. Re-enrollment in the same offering reactivates that offering's existing row.
 - Assessment captures the active enrollment's offering ID when a new attempt starts. It does not derive classroom attribution later from current membership.
 - Existing enrollments and attempts remain `OFFERING_ID IS NULL`; no backfill is performed because historical class membership at the time of those writes is unknown.
 - The enrollment/assessment modules own their respective data. The app module supplies the academic-roster lookup port; no cross-module database foreign key is introduced.
