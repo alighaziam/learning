@@ -104,13 +104,11 @@ public class LearningService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Active classroom offering for this learner and course was not found");
         }
-        var existing = enrollments.findByLearnerSubjectAndCourseId(subject, courseId);
+        var existing = offeringId == null
+                ? enrollments.findByLearnerSubjectAndCourseIdAndOfferingIdIsNull(subject, courseId)
+                : enrollments.findByLearnerSubjectAndCourseIdAndOfferingId(subject, courseId, offeringId);
         if (existing.isPresent()) {
             var enrollment = existing.get();
-            if (offeringId != null && !offeringId.equals(enrollment.getOfferingId())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "An existing enrollment cannot be reassigned to a different classroom offering");
-            }
             if (enrollment.getStatus() == EnrollmentStatus.CANCELLED) {
                 enrollment.reactivate(clock.instant());
                 enrollments.save(enrollment);
