@@ -244,6 +244,36 @@ public class LearningService {
                 .toList();
     }
 
+
+    /**
+     * Offering-scoped enrollment snapshot and progress activity. Legacy NULL-offering
+     * enrollments are deliberately excluded because their classroom cannot be inferred.
+     */
+    @Transactional(readOnly = true)
+    public java.util.List<OfferingEnrollmentAnalytics> offeringEnrollmentAnalytics(java.time.Instant from,
+                                                                                     java.time.Instant to) {
+        if (from == null || to == null || !from.isBefore(to)) {
+            throw new IllegalArgumentException("The from instant must be before the to instant");
+        }
+        java.util.Map<String, long[]> totals = new java.util.HashMap<>();
+        for (var row : enrollments.summarizeOfferingEnrollmentStatus()) {
+            long[] values = totals.computeIfAbsent(row.getOfferingId(), ignored -> new long[4]);
+            switch (row.getStatus()) {
+                case ACTIVE -> values[0] += row.getEnrollmentCount();
+                case COMPLETED -> values[1] += row.getEnrollmentCount();
+                case CANCELLED -> values[2] += row.getEnrollmentCount();
+            }
+        }
+        for (var row : progress.summarizeOfferingProgressActivity(from, to, EnrollmentStatus.CANCELLED)) {
+            totals.computeIfAbsent(row.getOfferingId(), ignored -> new long[4])[3] = row.getEnrollmentCount();
+        }
+        return totals.entrySet().stream()
+                .map(entry -> new OfferingEnrollmentAnalytics(entry.getKey(), entry.getValue()[0],
+                        entry.getValue()[1], entry.getValue()[2], entry.getValue()[3]))
+                .sorted(java.util.Comparator.comparing(OfferingEnrollmentAnalytics::offeringId))
+                .toList();
+    }
+
     private String normalizeOfferingId(String value) {
         if (value == null || value.isBlank()) return null;
         String normalized = value.trim();
