@@ -110,6 +110,9 @@ export class MyAttendanceComponent {
     } catch {
       this.error.set('دریافت سوابق حضور و غیاب ناموفق بود. لطفاً دوباره تلاش کن.');
       this.items.set([]);
+      this.summary.set({ total: 0, present: 0, absent: 0, late: 0, excused: 0 });
+      this.totalPages.set(0);
+      this.page.set(0);
     } finally {
       this.loading.set(false);
     }
