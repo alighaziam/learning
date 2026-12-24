@@ -1,6 +1,8 @@
 package io.prouzal.app.academic;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.prouzal.kernel.outbox.OutboxService;
+import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -33,16 +35,36 @@ public class OnlineClassController {
     private final String livekitUrl;
     private final String livekitApiKey;
     private final String livekitApiSecret;
+    private final OutboxService outbox;
 
+    @Autowired
     public OnlineClassController(JdbcTemplate jdbc, ObjectMapper json,
             @Value("${prouzal.livekit.url:}") String livekitUrl,
             @Value("${prouzal.livekit.api-key:}") String livekitApiKey,
-            @Value("${prouzal.livekit.api-secret:}") String livekitApiSecret) {
+            @Value("${prouzal.livekit.api-secret:}") String livekitApiSecret,
+            OutboxService outbox) {
+        this(jdbc, json, livekitUrl, livekitApiKey, livekitApiSecret, outbox);
+    }
+
+    OnlineClassController(JdbcTemplate jdbc, ObjectMapper json, String livekitUrl,
+            String livekitApiKey, String livekitApiSecret) {
+        this(jdbc, json, livekitUrl, livekitApiKey, livekitApiSecret, null);
+    }
+
+    OnlineClassController(JdbcTemplate jdbc, ObjectMapper json, String livekitUrl,
+            String livekitApiKey, String livekitApiSecret, OutboxService outbox) {
         this.jdbc = jdbc;
         this.json = json;
         this.livekitUrl = livekitUrl == null ? "" : livekitUrl.trim();
         this.livekitApiKey = livekitApiKey == null ? "" : livekitApiKey.trim();
         this.livekitApiSecret = livekitApiSecret == null ? "" : livekitApiSecret.trim();
+        this.outbox = outbox;
+    }
+
+    private void recordAnalyticsEvent(String aggregateId, String eventType) {
+        if (outbox != null) {
+            outbox.append("ONLINE_SESSION", aggregateId, eventType, "{}");
+        }
     }
 
     @PostMapping("/teacher/classes/{classId}/online-sessions")
@@ -68,6 +90,7 @@ public class OnlineClassController {
         String room = "pz-" + id.replace("-", "");
         jdbc.update("INSERT INTO SCHOOL_ONLINE_SESSIONS (ID,CLASSROOM_ID,COURSE_ID,TITLE,ROOM_NAME,STATUS,STARTS_AT,ENDS_AT,CREATED_BY,CREATED_AT,UPDATED_AT) VALUES (?,?,?,?,?,'SCHEDULED',?,?,?,?,?)",
                 id, classId, request.courseId(), request.title().trim(), room, Timestamp.from(starts), Timestamp.from(ends), teacher, Timestamp.from(Instant.now()), Timestamp.from(Instant.now()));
+        recordAnalyticsEvent(id, "online.session.scheduled");
         return new SessionView(id, classId, request.courseId(), request.title().trim(), room, "SCHEDULED", starts, ends, teacher, 0);
     }
 
@@ -126,6 +149,7 @@ public class OnlineClassController {
         if (changed == 0) throw new ResponseStatusException(CONFLICT, "Session cannot be started or is not assigned to this teacher");
         SessionView session = findSession(sessionId);
         prepareAutomaticAttendance(session, teacher);
+        recordAnalyticsEvent(sessionId, "online.session.started");
         return session;
     }
 
@@ -141,6 +165,7 @@ public class OnlineClassController {
         jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET DURATION_SECONDS=NVL(DURATION_SECONDS,0)+GREATEST(0,ROUND((CAST(LEAST(SYSTIMESTAMP,NVL(LAST_SEEN_AT,JOINED_AT)+INTERVAL '30' SECOND) AS DATE)-CAST(JOINED_AT AS DATE))*86400)),LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND LEFT_AT IS NULL", sessionId);
         SessionView session = findSession(sessionId);
         finalizeAutomaticAttendance(session);
+        recordAnalyticsEvent(sessionId, "online.session.ended");
         return session;
     }
 
