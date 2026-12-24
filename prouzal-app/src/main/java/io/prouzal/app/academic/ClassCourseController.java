@@ -49,6 +49,11 @@ public class ClassCourseController {
         try {
             jdbc.update("INSERT INTO SCHOOL_CLASSROOM_COURSES (CLASSROOM_ID,COURSE_ID,ASSIGNED_BY,CREATED_AT) VALUES (?,?,?,SYSTIMESTAMP)",
                     classId, course.id(), assignedBy);
+            jdbc.update("""
+                    INSERT INTO SCHOOL_CLASSROOM_OFFERINGS
+                        (ID,CLASSROOM_ID,COURSE_ID,STATUS,STARTED_AT,CREATED_BY,CREATED_AT)
+                    VALUES (?,?,?,'ACTIVE',SYSTIMESTAMP,?,SYSTIMESTAMP)
+                    """, UUID.randomUUID().toString(), classId, course.id(), assignedBy);
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Course is already assigned to this classroom");
         }
@@ -58,12 +63,26 @@ public class ClassCourseController {
     @DeleteMapping("/admin/classes/{classId}/courses/{courseId}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeCourse(@PathVariable String classId, @PathVariable String courseId) {
+    @Transactional
+    public void removeCourse(@PathVariable String classId, @PathVariable String courseId,
+                             JwtAuthenticationToken authentication) {
         validateId(classId);
         validateId(courseId);
-        if (jdbc.update("DELETE FROM SCHOOL_CLASSROOM_COURSES WHERE CLASSROOM_ID=? AND COURSE_ID=?", classId, courseId) == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        }
+        String closedBy = subject(authentication);
+        int removed = jdbc.update("DELETE FROM SCHOOL_CLASSROOM_COURSES WHERE CLASSROOM_ID=? AND COURSE_ID=?", classId, courseId);
+        if (removed == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        jdbc.update("""
+                UPDATE SCHOOL_CLASSROOM_OFFERING_TEACHERS
+                   SET ENDED_AT=SYSTIMESTAMP
+                 WHERE ENDED_AT IS NULL
+                   AND OFFERING_ID IN (SELECT ID FROM SCHOOL_CLASSROOM_OFFERINGS
+                                        WHERE CLASSROOM_ID=? AND COURSE_ID=? AND STATUS='ACTIVE')
+                """, classId, courseId);
+        jdbc.update("""
+                UPDATE SCHOOL_CLASSROOM_OFFERINGS
+                   SET STATUS='CLOSED', ENDED_AT=SYSTIMESTAMP, CLOSED_BY=?
+                 WHERE CLASSROOM_ID=? AND COURSE_ID=? AND STATUS='ACTIVE'
+                """, closedBy, classId, courseId);
     }
 
     @GetMapping("/teacher/classes/{classId}/courses")
