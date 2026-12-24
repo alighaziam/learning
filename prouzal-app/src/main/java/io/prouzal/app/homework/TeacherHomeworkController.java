@@ -5,6 +5,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,6 +32,27 @@ public class TeacherHomeworkController {
         this.courses = courses;
     }
 
+    @PostMapping("/courses/{courseId}/homework")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public HomeworkSummary createHomework(@PathVariable String courseId,
+                                          @Valid @RequestBody CreateHomework request,
+                                          JwtAuthenticationToken authentication) {
+        validateId(courseId);
+        String teacher = subject(authentication);
+        if (!courses.isPublished(courseId) || !teachesCourse(teacher, courseId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (request.dueAt() != null && !request.dueAt().isAfter(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Due date must be in the future");
+        }
+        String id = UUID.randomUUID().toString();
+        String title = request.title().trim();
+        String description = request.description().trim();
+        jdbc.update("INSERT INTO SCHOOL_HOMEWORK (ID,COURSE_ID,TITLE,DESCRIPTION,CREATED_AT,DUE_AT) VALUES (?,?,?,?,SYSTIMESTAMP,?)",
+                id, courseId, title, description, request.dueAt() == null ? null : java.sql.Timestamp.from(request.dueAt()));
+        return new HomeworkSummary(id, courseId, title, description, request.dueAt(), Instant.now());
+    }
     @GetMapping("/courses/{courseId}/homework")
     public PageResult<HomeworkSummary> homework(@PathVariable String courseId, @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size, JwtAuthenticationToken authentication) {
         validateId(courseId);
@@ -114,6 +136,9 @@ public class TeacherHomeworkController {
                 row.getTimestamp(8) == null ? null : row.getTimestamp(8).toInstant(), row.getString(9));
     }
 
+    public record CreateHomework(@NotBlank @Size(max=180) String title,
+                                 @NotBlank @Size(max=2000) String description,
+                                 Instant dueAt) {}
     public record ReviewSubmission(@NotNull @DecimalMin("0.00") @Digits(integer=6, fraction=2) BigDecimal score,
                                    @NotNull @DecimalMin("0.01") @Digits(integer=6, fraction=2) BigDecimal maxScore,
                                    @Size(max=2000) String feedback) {}
