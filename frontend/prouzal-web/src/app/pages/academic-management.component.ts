@@ -5,7 +5,7 @@ import { firstValueFrom } from 'rxjs';
 interface AcademicYear { id:string; title:string; startsOn:string; endsOn:string; status:'PLANNED'|'ACTIVE'|'CLOSED'; }
 interface Classroom { id:string; academicYearId:string; title:string; gradeCode:string; capacity:number; teacherCount:number; learnerCount:number; }
 interface Member { id:string; classroomId:string; userSubject:string; role:'TEACHER'|'LEARNER'; }
-interface DirectoryUser { id:string; externalSubject:string; email:string; displayName:string; status:string; }
+interface DirectoryUser { id:string; externalSubject:string; email:string; displayName:string; status:string; }\ninterface CourseOption { id:string; title:string; slug:string; status:string; }\ninterface ClassCourse { courseId:string; title:string; slug:string; status:string; }
 
 @Component({
   selector:'pz-academic-management', standalone:true,
@@ -53,6 +53,18 @@ interface DirectoryUser { id:string; externalSubject:string; email:string; displ
             </div>
             @if(selectedClass()?.id===room.id){
               <div class="roster">
+                <h4>درس‌های اختصاص‌یافته به کلاس</h4>
+                <form class="form-grid" (submit)="searchCourses(courseQuery.value); $event.preventDefault()">
+                  <label>جست‌وجوی درس منتشرشده<input #courseQuery maxlength="180" placeholder="نام درس"></label>
+                  <button class="btn btn-quiet" [disabled]="loading()">جست‌وجوی درس</button>
+                </form>
+                @for(course of courseResults();track course.id){
+                  <div class="member-row"><span>{{course.title}} · {{course.slug}}</span><button class="btn btn-quiet" [disabled]="loading()" (click)="assignCourse(room,course)">اختصاص به کلاس</button></div>
+                }
+                <h4>درس‌های این کلاس</h4>
+                @for(course of assignedCourses();track course.courseId){
+                  <div class="member-row"><span>{{course.title}} · {{course.slug}}</span><button class="btn btn-quiet" [disabled]="loading()" (click)="removeCourse(room,course)">حذف درس از کلاس</button></div>
+                } @empty {<p>هنوز درسی به این کلاس اختصاص داده نشده است.</p>}
                 <h4>افزودن عضو</h4>
                 <form class="form-grid" (submit)="searchUsers(userQuery.value); $event.preventDefault()">
                   <label>جست‌وجوی کاربر (نام یا ایمیل)<input #userQuery maxlength="160" placeholder="نام یا ایمیل کاربر"></label>
@@ -93,7 +105,7 @@ export class AcademicManagementComponent {
   readonly years=signal<AcademicYear[]>([]);
   readonly classrooms=signal<Classroom[]>([]);
   readonly members=signal<Member[]>([]);
-  readonly userResults=signal<DirectoryUser[]>([]);
+  readonly userResults=signal<DirectoryUser[]>([]);\n  readonly courseResults=signal<CourseOption[]>([]);\n  readonly assignedCourses=signal<ClassCourse[]>([]);
   readonly selectedSubject=signal('');
   readonly selectedYear=signal<AcademicYear|null>(null);
   readonly selectedClass=signal<Classroom|null>(null);
@@ -106,7 +118,10 @@ export class AcademicManagementComponent {
   async changeStatus(year:AcademicYear,status:AcademicYear['status']):Promise<void>{this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.patch('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/status',{status}));await this.loadYears();if(this.selectedYear()?.id===year.id)this.selectedYear.set({...year,status});this.message.set('وضعیت سال تحصیلی تغییر کرد.');}catch{this.error.set('تغییر وضعیت سال تحصیلی ناموفق بود.');}finally{this.loading.set(false);}}
   async selectYear(year:AcademicYear):Promise<void>{this.selectedYear.set(year);this.selectedClass.set(null);this.members.set([]);this.loading.set(true);this.error.set('');try{this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes')));}catch{this.error.set('دریافت کلاس‌ها ناموفق بود.');}finally{this.loading.set(false);}}
   async createClass(title:string,gradeCode:string,capacity:number):Promise<void>{const year=this.selectedYear();if(!year||!title.trim()||!gradeCode.trim()||!Number.isInteger(capacity)||capacity<1||capacity>1000){this.error.set('اطلاعات کلاس و ظرفیت بین ۱ تا ۱۰۰۰ را بررسی کنید.');return;}this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes',{title:title.trim(),gradeCode:gradeCode.trim(),capacity}));this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes')));this.message.set('کلاس ایجاد شد.');}catch{this.error.set('ایجاد کلاس ناموفق بود؛ نام کلاس در این سال نباید تکراری باشد.');}finally{this.loading.set(false);}}
-  async selectClass(room:Classroom):Promise<void>{this.selectedClass.set(room);this.loading.set(true);this.error.set('');try{this.members.set(await firstValueFrom(this.http.get<Member[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members')));}catch{this.error.set('دریافت اعضای کلاس ناموفق بود.');}finally{this.loading.set(false);}}
+  async selectClass(room:Classroom):Promise<void>{this.selectedClass.set(room);this.loading.set(true);this.error.set('');try{const [members,courses]=await Promise.all([firstValueFrom(this.http.get<Member[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members')),firstValueFrom(this.http.get<ClassCourse[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/courses'))]);this.members.set(members);this.assignedCourses.set(courses);}catch{this.error.set('دریافت اعضای کلاس ناموفق بود.');}finally{this.loading.set(false);}}
+  async searchCourses(query:string):Promise<void>{this.loading.set(true);this.error.set('');try{const result=await firstValueFrom(this.http.get<{content:CourseOption[]}>('/api/v1/admin/catalog/courses',{params:{q:query.trim(),status:'PUBLISHED',page:0,size:20,sort:'title',direction:'ASC'}}));this.courseResults.set(result.content);}catch{this.error.set('جست‌وجوی درس‌ها ناموفق بود.');}finally{this.loading.set(false);}}
+  async assignCourse(room:Classroom,course:CourseOption):Promise<void>{this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/courses',{courseId:course.id}));await this.selectClass(room);this.message.set('درس به کلاس اختصاص یافت.');}catch{this.error.set('اختصاص درس ناموفق بود؛ ممکن است درس قبلاً به کلاس اضافه شده باشد.');}finally{this.loading.set(false);}}
+  async removeCourse(room:Classroom,course:ClassCourse):Promise<void>{if(!window.confirm('این درس از کلاس حذف شود؟'))return;this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.delete('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/courses/'+encodeURIComponent(course.courseId)));await this.selectClass(room);this.message.set('درس از کلاس حذف شد.');}catch{this.error.set('حذف درس از کلاس ناموفق بود.');}finally{this.loading.set(false);}}
   async searchUsers(query:string):Promise<void>{this.loading.set(true);this.error.set('');try{const result=await firstValueFrom(this.http.get<{items:DirectoryUser[]}>('/api/v1/admin/users',{params:{q:query.trim(),page:0,size:20}}));this.userResults.set(result.items);}catch{this.error.set('جست‌وجوی کاربران ناموفق بود.');}finally{this.loading.set(false);}}
   chooseUser(user:DirectoryUser):void{if(user.status!=='ACTIVE')return;this.selectedSubject.set(user.externalSubject);this.message.set('کاربر انتخاب شد؛ نقش را مشخص و افزودن را ثبت کنید.');}
   async addMember(room:Classroom,userSubject:string,role:string):Promise<void>{if(!userSubject.trim()||!['TEACHER','LEARNER'].includes(role)){this.error.set('شناسه کاربر و نقش معتبر را وارد کنید.');return;}this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members',{userSubject:userSubject.trim(),role}));await this.selectClass(room);this.message.set('عضو به کلاس اضافه شد.');await this.refreshCounts();}catch{this.error.set('افزودن عضو ناموفق بود؛ ظرفیت کلاس و تکراری نبودن عضویت را بررسی کنید.');}finally{this.loading.set(false);}}
