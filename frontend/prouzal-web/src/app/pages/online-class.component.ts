@@ -1,7 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, ElementRef, OnDestroy, ViewChild, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Room, RoomEvent, Track } from 'livekit-client';
 import { AuthService } from '../core/auth.service';
 
 interface OnlineSession {
@@ -85,7 +84,7 @@ export class OnlineClassComponent implements OnDestroy {
   readonly loading=signal(false);readonly error=signal('');readonly message=signal('');readonly inRoom=signal(false);
   readonly activeSession=signal<OnlineSession|null>(null);readonly participants=signal<{userSubject:string;role:string;joinedAt:string;leftAt:string|null}[]>([]);
   readonly micOn=signal(true);readonly cameraOn=signal(true);readonly busyRoom=signal(false);
-  private room:Room|null=null;
+  private room:import('livekit-client').Room|null=null;
   constructor(){void this.load();}
   ngOnDestroy():void{void this.disconnectRoom(false);}
   async load():Promise<void>{
@@ -108,11 +107,12 @@ export class OnlineClassComponent implements OnDestroy {
     this.loading.set(true);this.error.set('');this.message.set('');
     try{
       const access=await firstValueFrom(this.http.post<JoinResponse>('/api/v1/online-sessions/'+item.id+'/join',{}));
-      const room=new Room({adaptiveStream:true,dynacast:true});this.room=room;this.activeSession.set(item);
-      room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>this.attachRemoteTrack(track,participant.identity));
-      room.on(RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(element=>element.remove()));
-      room.on(RoomEvent.ParticipantDisconnected,participant=>this.removeParticipant(participant.identity));
-      room.on(RoomEvent.Disconnected,()=>{this.inRoom.set(false);});
+      const livekit=await import('livekit-client');
+      const room=new livekit.Room({adaptiveStream:true,dynacast:true});this.room=room;this.activeSession.set(item);
+      room.on(livekit.RoomEvent.TrackSubscribed,(track,publication,participant)=>this.attachRemoteTrack(track,participant.identity));
+      room.on(livekit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(element=>element.remove()));
+      room.on(livekit.RoomEvent.ParticipantDisconnected,participant=>this.removeParticipant(participant.identity));
+      room.on(livekit.RoomEvent.Disconnected,()=>{this.inRoom.set(false);});
       await room.connect(access.serverUrl,access.token);
       await room.localParticipant.setMicrophoneEnabled(true);
       await room.localParticipant.setCameraEnabled(true);
@@ -126,7 +126,7 @@ export class OnlineClassComponent implements OnDestroy {
   private attachRemoteTrack(track:import('livekit-client').Track,identity:string):void{
     if(!this.remoteVideos)return;
     const element=track.attach();element.dataset['participant']=identity;
-    if(track.kind===Track.Kind.Video){(element as HTMLVideoElement).playsInline=true;(element as HTMLVideoElement).autoplay=true;}
+    if(track.kind==='video'){(element as HTMLVideoElement).playsInline=true;(element as HTMLVideoElement).autoplay=true;}
     else (element as HTMLAudioElement).autoplay=true;
     this.remoteVideos.nativeElement.appendChild(element);
     const empty=this.remoteVideos.nativeElement.querySelector('.remote-empty');empty?.remove();
