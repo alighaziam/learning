@@ -79,7 +79,7 @@ public class ClassScheduleController {
     @PreAuthorize("hasRole('TEACHER')")
     public List<ScheduleEntry> teacherSchedule(JwtAuthenticationToken authentication) {
         String teacher = subject(authentication);
-        return jdbc.query("SELECT ID,CLASSROOM_ID,COURSE_ID,TEACHER_SUBJECT,DAY_OF_WEEK,START_MINUTE,END_MINUTE,ROOM_LABEL FROM SCHOOL_CLASS_SCHEDULES WHERE TEACHER_SUBJECT=? ORDER BY DAY_OF_WEEK,START_MINUTE",
+        return jdbc.query("SELECT s.ID,s.CLASSROOM_ID,s.COURSE_ID,s.TEACHER_SUBJECT,s.DAY_OF_WEEK,s.START_MINUTE,s.END_MINUTE,s.ROOM_LABEL FROM SCHOOL_CLASS_SCHEDULES s JOIN SCHOOL_CLASSROOM_MEMBERS m ON m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=s.TEACHER_SUBJECT AND m.MEMBER_ROLE='TEACHER' WHERE s.TEACHER_SUBJECT=? ORDER BY s.DAY_OF_WEEK,s.START_MINUTE",
                 (r,n) -> map(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getInt(5),r.getInt(6),r.getInt(7),r.getString(8)), teacher);
     }
 
