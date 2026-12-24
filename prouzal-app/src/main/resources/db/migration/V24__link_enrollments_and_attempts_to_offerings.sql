@@ -1,6 +1,11 @@
 -- Capture classroom context only for new enrollment and assessment-attempt writes.
 -- Existing rows remain NULL: their historical classroom attribution cannot be proven.
 ALTER TABLE LEARNING_ENROLLMENTS ADD OFFERING_ID VARCHAR2(36 CHAR);
+-- Permit a learner to retain an unattributed legacy enrollment and start a separate
+-- enrollment for a class offering, without rewriting the legacy record.
+ALTER TABLE LEARNING_ENROLLMENTS DROP CONSTRAINT UK_LEARNING_ENROLLMENT_USER_COURSE;
+CREATE UNIQUE INDEX UK_LEARNING_ENROLLMENT_CONTEXT
+    ON LEARNING_ENROLLMENTS(LEARNER_SUBJECT, COURSE_ID, NVL(OFFERING_ID, '~LEGACY~'));
 CREATE INDEX IX_LEARNING_ENROLLMENT_OFFERING
     ON LEARNING_ENROLLMENTS(OFFERING_ID, STATUS, ENROLLED_AT);
 
