@@ -5,7 +5,9 @@ import { firstValueFrom } from 'rxjs';
 interface AcademicYear { id:string; title:string; startsOn:string; endsOn:string; status:'PLANNED'|'ACTIVE'|'CLOSED'; }
 interface Classroom { id:string; academicYearId:string; title:string; gradeCode:string; capacity:number; teacherCount:number; learnerCount:number; }
 interface Member { id:string; classroomId:string; userSubject:string; role:'TEACHER'|'LEARNER'; }
-interface DirectoryUser { id:string; externalSubject:string; email:string; displayName:string; status:string; }\ninterface CourseOption { id:string; title:string; slug:string; status:string; }\ninterface ClassCourse { courseId:string; title:string; slug:string; status:string; }
+interface DirectoryUser { id:string; externalSubject:string; email:string; displayName:string; status:string; }
+interface CourseOption { id:string; title:string; slug:string; status:string; }
+interface ClassCourse { courseId:string; title:string; slug:string; status:string; }
 
 @Component({
   selector:'pz-academic-management', standalone:true,
@@ -105,7 +107,9 @@ export class AcademicManagementComponent {
   readonly years=signal<AcademicYear[]>([]);
   readonly classrooms=signal<Classroom[]>([]);
   readonly members=signal<Member[]>([]);
-  readonly userResults=signal<DirectoryUser[]>([]);\n  readonly courseResults=signal<CourseOption[]>([]);\n  readonly assignedCourses=signal<ClassCourse[]>([]);
+  readonly userResults=signal<DirectoryUser[]>([]);
+  readonly courseResults=signal<CourseOption[]>([]);
+  readonly assignedCourses=signal<ClassCourse[]>([]);
   readonly selectedSubject=signal('');
   readonly selectedYear=signal<AcademicYear|null>(null);
   readonly selectedClass=signal<Classroom|null>(null);
