@@ -20,10 +20,10 @@ public interface EnrollmentStatusHistoryRepository extends JpaRepository<Enrollm
      * Oracle-native day grouping. ACTIVE includes first activation and later reactivation.
      */
     @Query(value = """
-            SELECT TO_CHAR(SYS_EXTRACT_UTC(EFFECTIVE_AT), 'YYYY-MM-DD') AS eventDate,
-                   SUM(CASE WHEN STATUS = 'ACTIVE' THEN 1 ELSE 0 END) AS activatedCount,
-                   SUM(CASE WHEN STATUS = 'COMPLETED' THEN 1 ELSE 0 END) AS completedCount,
-                   SUM(CASE WHEN STATUS = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelledCount
+            SELECT TO_CHAR(SYS_EXTRACT_UTC(EFFECTIVE_AT), 'YYYY-MM-DD') AS "eventDate",
+                   SUM(CASE WHEN STATUS = 'ACTIVE' THEN 1 ELSE 0 END) AS "activatedCount",
+                   SUM(CASE WHEN STATUS = 'COMPLETED' THEN 1 ELSE 0 END) AS "completedCount",
+                   SUM(CASE WHEN STATUS = 'CANCELLED' THEN 1 ELSE 0 END) AS "cancelledCount"
               FROM LEARNING_ENROLLMENT_STATUS_HISTORY
              WHERE EFFECTIVE_AT >= :fromInstant
                AND EFFECTIVE_AT < :toInstant
