@@ -10,7 +10,7 @@ public class LearnerAssessmentController {
  private final AssessmentService service; public LearnerAssessmentController(AssessmentService service){this.service=service;}
  @GetMapping("/courses/{courseId}") public AssessmentPageResponse published(@PathVariable String courseId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){return service.publishedForCourse(courseId,page,size);}
  @GetMapping("/{id}/questions") public LearnerQuestionPageResponse questions(@PathVariable String id,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){return service.learnerQuestions(id,page,size);}
- @PostMapping("/{id}/attempts") @ResponseStatus(HttpStatus.CREATED) public AttemptResponse start(@PathVariable String id){return service.startAttempt(id);}
+ @PostMapping("/{id}/attempts") @ResponseStatus(HttpStatus.CREATED) public AttemptResponse start(@PathVariable String id,@RequestParam(required=false) String offeringId){return service.startAttempt(id,offeringId);}
  @PutMapping("/attempts/{attemptId}/questions/{questionId}/answer") public AttemptResponse answer(@PathVariable String attemptId,@PathVariable String questionId,@Valid @RequestBody AnswerRequest request){return service.answer(attemptId,questionId,request);}
  @PostMapping("/attempts/{attemptId}/submit") public AttemptResponse submit(@PathVariable String attemptId){return service.submit(attemptId);}
  @GetMapping("/attempts/{attemptId}") public AttemptResponse getAttempt(@PathVariable String attemptId){return service.getAttempt(attemptId);}
