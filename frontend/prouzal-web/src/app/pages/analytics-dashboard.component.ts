@@ -5,6 +5,11 @@ import { firstValueFrom } from 'rxjs';
 
 interface EventMetric { eventType: string; count: number; }
 interface AnalyticsSummary { from: string; to: string; totalEvents: number; eventsByType: EventMetric[]; }
+interface EducationalAnalyticsSummary {
+  from: string; to: string; enrollmentCreatedEvents: number; enrollmentCompletedEvents: number;
+  activeEnrollmentsWithProgress: number; lessonProgressEvents: number;
+  assessmentAttemptsStarted: number; assessmentAttemptsSubmitted: number;
+}
 
 @Component({
   selector: 'pz-analytics-dashboard',
@@ -39,6 +44,20 @@ interface AnalyticsSummary { from: string; to: string; totalEvents: number; even
           <article class="panel summary-card"><span>میانگین روزانه</span><strong>{{number(dailyAverage())}}</strong><small>رویداد در هر روز تقویمی</small></article>
         </section>
 
+        @if(education();as learning){
+          <section class="education-section" dir="rtl" aria-label="شاخص‌های آموزشی">
+            <div class="section-heading"><h2>شاخص‌های آموزشی</h2><p>تجمیع رویدادهای آموزشی در همین بازه زمانی؛ بدون نمایش اطلاعات هویتی</p></div>
+            <div class="summary-grid education-grid">
+              <article class="panel summary-card"><span>رویدادهای ثبت‌نام</span><strong>{{number(learning.enrollmentCreatedEvents)}}</strong><small>شامل ثبت‌نام مجدد پس از لغو</small></article>
+              <article class="panel summary-card"><span>رویدادهای تکمیل دوره</span><strong>{{number(learning.enrollmentCompletedEvents)}}</strong><small>تکمیل‌های ثبت‌شده در بازه</small></article>
+              <article class="panel summary-card"><span>ثبت‌نام‌های دارای فعالیت</span><strong>{{number(learning.activeEnrollmentsWithProgress)}}</strong><small>ثبت‌نام یکتا با حداقل یک رویداد پیشرفت</small></article>
+              <article class="panel summary-card"><span>به‌روزرسانی‌های پیشرفت</span><strong>{{number(learning.lessonProgressEvents)}}</strong><small>تعداد رویدادهای ثبت پیشرفت</small></article>
+              <article class="panel summary-card"><span>شروع تلاش آزمون</span><strong>{{number(learning.assessmentAttemptsStarted)}}</strong><small>تلاش‌های یکتا آغازشده</small></article>
+              <article class="panel summary-card"><span>ارسال تلاش آزمون</span><strong>{{number(learning.assessmentAttemptsSubmitted)}}</strong><small>تلاش‌های یکتا ارسال‌شده</small></article>
+            </div>
+          </section>
+        }
+
         <section class="panel chart-panel" dir="rtl">
           <div class="panel-heading"><div><h2>توزیع رویدادها بر اساس نوع</h2><p>تعداد رویدادهای دریافت‌شده در بازه انتخابی</p></div><span class="period">{{fromDate()}} تا {{toDate()}}</span></div>
           @if(report.eventsByType.length){
@@ -66,7 +85,7 @@ interface AnalyticsSummary { from: string; to: string; totalEvents: number; even
             </tbody></table></div>
           } @else {<p class="empty-inline">داده‌ای برای نمایش وجود ندارد.</p>}
         </section>
-        <p class="footnote" dir="rtl">این گزارش بر اساس زمان دریافت رویداد در سرویس تحلیل محاسبه می‌شود؛ رویدادها اطلاعات هویتی دانش‌آموزان را در این گزارش ذخیره نمی‌کنند. این نسخه آمار تعداد رویدادها را نشان می‌دهد و معادل گزارش درآمد، نرخ تکمیل دوره یا عملکرد آموزشی نیست.</p>
+        <p class="footnote" dir="rtl">این گزارش بر اساس زمان دریافت رویداد محاسبه می‌شود و داده هویتی دانش‌آموزان را نمایش نمی‌دهد. «ثبت‌نام‌های دارای فعالیت» تعداد شناسه‌های ثبت‌نام دارای حداقل یک رویداد پیشرفت است، نه تعداد افراد یکتا. رویدادهای تکمیل در بازه ممکن است مربوط به ثبت‌نام‌های قدیمی‌تر باشند؛ بنابراین نسبت تکمیل به ثبت‌نام، نرخ تبدیل هم‌گروهی محسوب نمی‌شود. میانگین نمره، رتبه‌بندی دوره‌ها، حضور واقعی کلاس و درآمد در این نسخه محاسبه نمی‌شوند.</p>
       }
     }
   `,
@@ -74,10 +93,10 @@ interface AnalyticsSummary { from: string; to: string; totalEvents: number; even
     :host{display:block;color:var(--ink,#20243a)}.eyebrow{display:block;color:var(--muted,#8990a5);font-size:10px;margin-bottom:6px}.updated,.period,.record-count{color:var(--muted,#8990a5);font-size:10px}
     .filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:16px}.filters label{display:grid;gap:6px;color:#72798e;font-size:10px;min-width:145px}.filters input{height:37px;border:1px solid var(--line,#edf0f5);border-radius:8px;padding:0 10px;background:var(--surface,#fff);color:inherit;min-width:145px}
     .presets{display:flex;gap:5px}.presets .btn{background:var(--surface,#fff);color:#72798e}.presets .btn.selected{background:#eeeaff;border-color:#d8d1ff;color:#594dc4}
-    .summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}.summary-card{padding:17px 19px;display:grid;gap:7px}.summary-card span{font-size:10px;color:#858b9e}.summary-card strong{font-size:27px;color:#292d42}.summary-card small{font-size:9px;color:#a0a5b3}.summary-card.total{background:linear-gradient(130deg,#f3f0ff,#fff);border-color:#e9e4ff}
+    .summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}.education-section{margin:18px 0}.section-heading{margin:0 0 12px}.section-heading h2{font-size:14px;margin:0}.section-heading p{font-size:10px;color:#9298a9;margin:5px 0}.education-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.summary-card{padding:17px 19px;display:grid;gap:7px}.summary-card span{font-size:10px;color:#858b9e}.summary-card strong{font-size:27px;color:#292d42}.summary-card small{font-size:9px;color:#a0a5b3}.summary-card.total{background:linear-gradient(130deg,#f3f0ff,#fff);border-color:#e9e4ff}
     .chart-panel,.table-panel{margin-bottom:16px;padding:19px}.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.panel-heading h2{font-size:13px;margin:0}.panel-heading p{font-size:9px;color:#a0a5b3;margin:5px 0 0}.bars{display:grid;gap:17px}.bar-row{display:grid;gap:6px}.bar-label{display:flex;justify-content:space-between;gap:12px;font-size:10px}.bar-label span{font-weight:700;color:#4f46b8;font-variant-numeric:tabular-nums}.bar-track{height:10px;background:#f0eff8;border-radius:20px;overflow:hidden}.bar-fill{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#8c80f0,#6256d6);min-width:2px}.bar-code{font-size:9px;color:#9aa0b0;direction:ltr;text-align:right}
     .table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;padding:12px 13px;border-bottom:1px solid var(--line,#edf0f5);font-size:10px}th{background:#fafafe;color:#9298a9;font-weight:600}td{color:#4b5165}code{font-size:9px;color:#6b63b9;direction:ltr;unicode-bidi:plaintext}.empty{padding:38px 12px;text-align:center;display:grid;justify-items:center;gap:8px;color:#9298a9}.empty>span{font-size:30px;color:#aaa2ef}.empty strong{color:#4a5065;font-size:12px}.empty p,.empty-inline{font-size:10px;margin:0}.footnote{font-size:10px;line-height:1.9;color:#9298a9;padding:0 3px}.notice{padding:12px;border-radius:10px;margin-bottom:14px}.error{background:#fff0f0;color:#a12b35}.access-denied{padding:24px}.access-denied h2{font-size:15px}.loading{padding:20px;text-align:center;color:#9298a9}.spinner{display:inline-block;width:14px;height:14px;border:2px solid #e4e0ff;border-top-color:#6558dc;border-radius:50%;vertical-align:middle;animation:spin .8s linear infinite}.btn{border:1px solid #e9ebf2;border-radius:9px;height:37px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;cursor:pointer;background:#fff;color:#626a80}.btn-primary{background:var(--primary,#6558dc);color:white;border-color:var(--primary,#6558dc)}.btn-quiet{margin-inline-start:8px}.btn:disabled{opacity:.55;cursor:not-allowed}.empty-inline{padding:20px;text-align:center;color:#9298a9}.table-panel .panel-heading{margin-bottom:8px}
-    @keyframes spin{to{transform:rotate(360deg)}}@media(max-width:720px){.summary-grid{grid-template-columns:1fr}.filters{align-items:stretch}.filters label{flex:1}.presets{width:100%}.presets .btn{flex:1}.page-heading{align-items:flex-start;flex-direction:column}.panel-heading{align-items:flex-start;flex-direction:column}}
+    @keyframes spin{to{transform:rotate(360deg)}}@media(max-width:720px){.summary-grid,.education-grid{grid-template-columns:1fr}.filters{align-items:stretch}.filters label{flex:1}.presets{width:100%}.presets .btn{flex:1}.page-heading{align-items:flex-start;flex-direction:column}.panel-heading{align-items:flex-start;flex-direction:column}}
   `]
 })
 export class AnalyticsDashboardComponent {
@@ -87,6 +106,7 @@ export class AnalyticsDashboardComponent {
   readonly toDate = signal(this.today());
   readonly preset = signal('30');
   readonly summary = signal<AnalyticsSummary | null>(null);
+  readonly education = signal<EducationalAnalyticsSummary | null>(null);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly loadedAt = signal('');
@@ -114,8 +134,11 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const result=await firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params}));
-      this.summary.set(result);this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
+      const [result,learning]=await Promise.all([
+        firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})),
+        firstValueFrom(this.http.get<EducationalAnalyticsSummary>('/api/v1/admin/analytics/education',{params}))
+      ]);
+      this.summary.set(result);this.education.set(learning);this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
     }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
     finally{this.loading.set(false);}
   }
