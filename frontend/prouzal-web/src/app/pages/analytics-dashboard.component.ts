@@ -28,6 +28,13 @@ interface ClassroomOperationalSummary {
   participantsMeetingHalfDuration: number; halfDurationRatePercent: number | null;
   averageOnlineParticipationPercent: number | null;
 }
+interface ClassroomOutcomeSummary {
+  offeringId: string; classroomId: string; classroomTitle: string; gradeCode: string; academicYearTitle: string;
+  courseId: string; courseTitle: string; offeringStatus: string; activeEnrollments: number; completedEnrollments: number;
+  cancelledEnrollments: number; enrollmentsWithProgressInPeriod: number; completionRatePercent: number | null;
+  progressActivityRatePercent: number | null; assessmentCount: number; assessmentParticipants: number;
+  bestAttemptCount: number; passedAttemptCount: number; averageScorePercent: number | null; passRatePercent: number | null;
+}
 interface TeacherOperationalSummary {
   teacherSubject: string; weeklyScheduledSlots: number; weeklyScheduledMinutes: number;
   onlineSessionsAttended: number; onlineConnectedMinutes: number;
@@ -167,6 +174,29 @@ interface CourseAttendancePerformance {
           <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>کلاسی برای گزارش وجود ندارد</strong><p>پس از تعریف کلاس و سال تحصیلی، گزارش این بخش نمایش داده می‌شود.</p></div></section>
         }
 
+
+        @if(classroomOutcomes().length){
+          <section class="panel table-panel performance-panel" dir="rtl">
+            <div class="panel-heading"><div><h2>نتایج آموزشی به تفکیک کلاس و درس</h2><p>شاخص‌ها بر اساس ارتباط ثبت‌نام و آزمون با نوبت ارائه درس در کلاس</p></div><span class="record-count">{{number(classroomOutcomes().length)}} ارائه کلاسی</span></div>
+            <div class="table-scroll"><table><thead><tr>
+              <th>کلاس</th><th>پایه</th><th>سال تحصیلی</th><th>درس</th><th>وضعیت ارائه</th>
+              <th>ثبت‌نام فعال</th><th>تکمیل‌شده</th><th>لغوشده</th><th>نرخ تکمیل فعلی</th><th>دارای فعالیت در بازه</th><th>نرخ فعالیت</th>
+              <th>دانش‌آموزان آزمون‌دهنده</th><th>تلاش‌های منتخب</th><th>آزمون‌های دارای ارسال</th><th>میانگین نمره</th><th>نرخ قبولی</th>
+            </tr></thead><tbody>
+              @for(row of classroomOutcomes();track row.offeringId){
+                <tr><td>{{row.classroomTitle}}</td><td>{{row.gradeCode}}</td><td>{{row.academicYearTitle}}</td><td>{{row.courseTitle}}</td><td>{{row.offeringStatus==='ACTIVE'?'فعال':'بسته‌شده'}}</td>
+                  <td>{{number(row.activeEnrollments)}}</td><td>{{number(row.completedEnrollments)}}</td><td>{{number(row.cancelledEnrollments)}}</td>
+                  <td><strong>{{percent(row.completionRatePercent)}}</strong></td><td>{{number(row.enrollmentsWithProgressInPeriod)}}</td><td>{{percent(row.progressActivityRatePercent)}}</td>
+                  <td>{{number(row.assessmentParticipants)}}</td><td>{{number(row.bestAttemptCount)}}</td><td>{{number(row.assessmentCount)}}</td>
+                  <td>{{percent(row.averageScorePercent)}}</td><td><span class="pass-rate">{{percent(row.passRatePercent)}}</span></td></tr>
+              }
+            </tbody></table></div>
+            <p class="metric-note">ثبت‌نام‌ها و نرخ تکمیل، snapshot فعلی هر ارائه کلاسی هستند؛ لغوشده‌ها از مخرج نرخ تکمیل حذف شده‌اند. فعالیت یادگیری بر اساس ثبت‌نام‌های دارای حداقل یک به‌روزرسانی پیشرفت در بازه انتخابی و نسبت به ثبت‌نام‌های فعال و تکمیل‌شده فعلی محاسبه می‌شود. در نتایج آزمون، فقط بهترین تلاش ارسال‌شده هر دانش‌آموز برای هر آزمون در همان ارائه و در بازه انتخابی لحاظ می‌شود. داده‌های قدیمی فاقد شناسه ارائه کلاس (OFFERING_ID) عمداً از گزارش حذف شده‌اند؛ بنابراین این گزارش ادعای انتساب تاریخی برای آن‌ها ندارد. این شاخص‌ها رتبه‌بندی کلاس یا معلم نیستند و شناسه یا نمره فردی دانش‌آموز نمایش داده نمی‌شود.</p>
+          </section>
+        } @else if(classroomOutcomesLoaded()){
+          <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>ارائه کلاسی دارای داده‌ای برای نمایش نیست</strong><p>پس از ثبت‌نام دانش‌آموزان و ارسال آزمون در ارائه‌های کلاسی، نتایج در این بخش نمایش داده می‌شود.</p></div></section>
+        }
+
         @if(teacherOperations().length){
           <section class="panel table-panel performance-panel" dir="rtl">
             <div class="panel-heading"><div><h2>گزارش عملیاتی معلمان</h2><p>بار برنامه هفتگی فعلی و حضور ثبت‌شده در کلاس‌های آنلاین پایان‌یافته</p></div><span class="record-count">{{number(teacherOperations().length)}} معلم</span></div>
@@ -243,6 +273,8 @@ export class AnalyticsDashboardComponent {
   readonly attendancePerformanceLoaded = signal(false);
   readonly classroomOperations = signal<ClassroomOperationalSummary[]>([]);
   readonly classroomOperationsLoaded = signal(false);
+  readonly classroomOutcomes = signal<ClassroomOutcomeSummary[]>([]);
+  readonly classroomOutcomesLoaded = signal(false);
   readonly teacherOperations = signal<TeacherOperationalSummary[]>([]);
   readonly teacherOperationsLoaded = signal(false);
   readonly loading = signal(false);
@@ -272,20 +304,22 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const [result,learning,performance,enrollments,attendance,classrooms,teachers]=await Promise.all([
+      const [result,learning,performance,enrollments,attendance,classrooms,teachers,outcomes]=await Promise.all([
         firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})),
         firstValueFrom(this.http.get<EducationalAnalyticsSummary>('/api/v1/admin/analytics/education',{params})),
         firstValueFrom(this.http.get<CoursePerformance[]>('/api/v1/admin/analytics/assessment-performance',{params})),
         firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params})),
         firstValueFrom(this.http.get<CourseAttendancePerformance[]>('/api/v1/admin/analytics/attendance-performance',{params})),
         firstValueFrom(this.http.get<ClassroomOperationalSummary[]>('/api/v1/admin/analytics/classroom-operations',{params})),
-        firstValueFrom(this.http.get<TeacherOperationalSummary[]>('/api/v1/admin/analytics/teacher-operations',{params}))
+        firstValueFrom(this.http.get<TeacherOperationalSummary[]>('/api/v1/admin/analytics/teacher-operations',{params})),
+        firstValueFrom(this.http.get<ClassroomOutcomeSummary[]>('/api/v1/admin/analytics/classroom-outcomes',{params}))
       ]);
       this.summary.set(result);this.education.set(learning);this.coursePerformance.set(performance);this.coursePerformanceLoaded.set(true);
       this.enrollmentPerformance.set(enrollments);this.enrollmentPerformanceLoaded.set(true);
       this.attendancePerformance.set(attendance);this.attendancePerformanceLoaded.set(true);
       this.classroomOperations.set(classrooms);this.classroomOperationsLoaded.set(true);
       this.teacherOperations.set(teachers);this.teacherOperationsLoaded.set(true);
+      this.classroomOutcomes.set(outcomes);this.classroomOutcomesLoaded.set(true);
       this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
     }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
     finally{this.loading.set(false);}

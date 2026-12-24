@@ -131,6 +131,45 @@ class LearningServiceTest {
     }
 
     @Test
+    void aggregatesEnrollmentAndProgressByOfferingAndKeepsLegacyRowsOut() {
+        var active = mock(EnrollmentRepository.OfferingStatusCount.class);
+        when(active.getOfferingId()).thenReturn("offering-1");
+        when(active.getStatus()).thenReturn(EnrollmentStatus.ACTIVE);
+        when(active.getEnrollmentCount()).thenReturn(7L);
+        var completed = mock(EnrollmentRepository.OfferingStatusCount.class);
+        when(completed.getOfferingId()).thenReturn("offering-1");
+        when(completed.getStatus()).thenReturn(EnrollmentStatus.COMPLETED);
+        when(completed.getEnrollmentCount()).thenReturn(3L);
+        var cancelled = mock(EnrollmentRepository.OfferingStatusCount.class);
+        when(cancelled.getOfferingId()).thenReturn("offering-1");
+        when(cancelled.getStatus()).thenReturn(EnrollmentStatus.CANCELLED);
+        when(cancelled.getEnrollmentCount()).thenReturn(2L);
+        when(enrollments.summarizeOfferingEnrollmentStatus()).thenReturn(java.util.List.of(active, completed, cancelled));
+        var activity = mock(LessonProgressRepository.OfferingProgressActivity.class);
+        when(activity.getOfferingId()).thenReturn("offering-1");
+        when(activity.getEnrollmentCount()).thenReturn(6L);
+        when(progress.summarizeOfferingProgressActivity(NOW.minusSeconds(100), NOW, EnrollmentStatus.CANCELLED))
+                .thenReturn(java.util.List.of(activity));
+
+        var result = service.offeringEnrollmentAnalytics(NOW.minusSeconds(100), NOW);
+
+        assertThat(result).singleElement().satisfies(summary -> {
+            assertThat(summary.offeringId()).isEqualTo("offering-1");
+            assertThat(summary.activeEnrollments()).isEqualTo(7);
+            assertThat(summary.completedEnrollments()).isEqualTo(3);
+            assertThat(summary.cancelledEnrollments()).isEqualTo(2);
+            assertThat(summary.enrollmentsWithProgressInPeriod()).isEqualTo(6);
+        });
+    }
+
+    @Test
+    void rejectsInvalidOfferingAnalyticsRange() {
+        assertThatThrownBy(() -> service.offeringEnrollmentAnalytics(NOW, NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(enrollments, progress);
+    }
+
+    @Test
     void rejectsInvalidCourseEnrollmentAnalyticsRange() {
         assertThatThrownBy(() -> service.courseEnrollmentAnalytics(NOW, NOW))
                 .isInstanceOf(IllegalArgumentException.class);

@@ -51,6 +51,27 @@ public class AssessmentService {
   }).toList();
  }
 
+
+ /**
+  * Offering-level assessment outcome aggregates. Best attempt selection is partitioned
+  * by offering, learner and assessment inside the Assessment-owned repository query.
+  */
+ @Transactional(readOnly=true)
+ public List<OfferingAssessmentPerformanceSummary> offeringPerformanceSummaries(java.time.Instant from, java.time.Instant to) {
+  if (from == null || to == null || !from.isBefore(to)) {
+   throw new IllegalArgumentException("The from instant must be before the to instant");
+  }
+  return attempts.summarizeOfferingPerformance(from,to).stream().map(row -> {
+   long count=row.getBestAttemptCount();
+   long passed=row.getPassedAttemptCount();
+   java.math.BigDecimal passRate=count==0?null:java.math.BigDecimal.valueOf(passed)
+     .multiply(java.math.BigDecimal.valueOf(100)).divide(java.math.BigDecimal.valueOf(count),2,java.math.RoundingMode.HALF_UP);
+   return new OfferingAssessmentPerformanceSummary(row.getOfferingId(),row.getAssessmentCount(),
+     row.getParticipantCount(),count,passed,
+     row.getAverageScorePercent()==null?null:row.getAverageScorePercent().setScale(2,java.math.RoundingMode.HALF_UP),passRate);
+  }).toList();
+ }
+
  /**
   * Returns best submitted assessment results grouped by course for a learner.
   * Best attempt selection is owned by Assessment: highest percentage, then latest

@@ -13,6 +13,46 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAttemptEntity,String> {
+    interface OfferingPerformanceProjection {
+        String getOfferingId();
+        long getAssessmentCount();
+        long getParticipantCount();
+        long getBestAttemptCount();
+        long getPassedAttemptCount();
+        java.math.BigDecimal getAverageScorePercent();
+    }
+
+    @Query(value = """
+            SELECT ranked.OFFERING_ID AS "offeringId",
+                   COUNT(DISTINCT ranked.ASSESSMENT_ID) AS "assessmentCount",
+                   COUNT(DISTINCT ranked.LEARNER_SUBJECT) AS "participantCount",
+                   COUNT(*) AS "bestAttemptCount",
+                   SUM(CASE WHEN ranked.SCORE_PERCENT >= ranked.PASSING_SCORE_PERCENT THEN 1 ELSE 0 END) AS "passedAttemptCount",
+                   AVG(ranked.SCORE_PERCENT) AS "averageScorePercent"
+              FROM (
+                    SELECT a.OFFERING_ID,
+                           a.ASSESSMENT_ID,
+                           a.LEARNER_SUBJECT,
+                           a.SCORE_PERCENT,
+                           ass.PASSING_SCORE_PERCENT,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY a.OFFERING_ID, a.LEARNER_SUBJECT, a.ASSESSMENT_ID
+                               ORDER BY a.SCORE_PERCENT DESC, a.SUBMITTED_AT DESC, a.ID DESC
+                           ) AS ATTEMPT_RANK
+                      FROM ASSESSMENT_ATTEMPTS a
+                      JOIN ASSESSMENTS ass ON ass.ID = a.ASSESSMENT_ID
+                     WHERE a.STATUS = 'SUBMITTED'
+                       AND a.OFFERING_ID IS NOT NULL
+                       AND a.SUBMITTED_AT >= :from
+                       AND a.SUBMITTED_AT < :to
+                   ) ranked
+             WHERE ranked.ATTEMPT_RANK = 1
+             GROUP BY ranked.OFFERING_ID
+             ORDER BY ranked.OFFERING_ID
+            """, nativeQuery = true)
+    List<OfferingPerformanceProjection> summarizeOfferingPerformance(@Param("from") Instant from,
+                                                                       @Param("to") Instant to);
+
     interface CoursePerformanceProjection {
         String getCourseId();
         long getAssessmentCount();
