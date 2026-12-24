@@ -28,7 +28,7 @@ public interface EnrollmentStatusHistoryRepository extends JpaRepository<Enrollm
              WHERE EFFECTIVE_AT >= :fromInstant
                AND EFFECTIVE_AT < :toInstant
              GROUP BY TO_CHAR(SYS_EXTRACT_UTC(EFFECTIVE_AT), 'YYYY-MM-DD')
-             ORDER BY eventDate
+             ORDER BY "eventDate"
             """, nativeQuery = true)
     List<DailyStatusTransition> summarizeDailyTransitions(@Param("fromInstant") Instant from,
                                                            @Param("toInstant") Instant to);
