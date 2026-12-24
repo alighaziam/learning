@@ -18,7 +18,7 @@ public class NotificationClaimService {
     @Transactional
     public java.util.List<NotificationDeliveryTask> claimBatch(Instant now, int limit) {
         notifications.recoverStaleClaims(now.minusSeconds(300), now);
-        var due = notifications.lockDue(now, PageRequest.of(0, Math.min(Math.max(limit, 1), 50)));
+        var due = notifications.lockDue(now, java.util.List.of(io.prouzal.notification.domain.model.NotificationStatus.PENDING, io.prouzal.notification.domain.model.NotificationStatus.FAILED), PageRequest.of(0, Math.min(Math.max(limit, 1), 50)));
         return due.stream().map(notification -> {
             notification.markSending(now);
             return new NotificationDeliveryTask(notification.getId(), notification.getRecipientSubject(),
