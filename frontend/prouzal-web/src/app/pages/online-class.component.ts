@@ -100,7 +100,7 @@ export class OnlineClassComponent implements OnDestroy {
   private drawing=false;private strokePoints:{x:number;y:number}[]=[];
   private room:import('livekit-client').Room|null=null;
   constructor(){void this.load();}
-  ngOnDestroy():void{void this.disconnectRoom(false);}
+  ngOnDestroy():void{void this.disconnectRoom(true);}
   async load():Promise<void>{
     this.loading.set(true);this.error.set('');
     try{const endpoint=this.auth.hasRole('TEACHER')?'/api/v1/teacher/online-sessions':'/api/v1/me/online-sessions';
@@ -135,7 +135,7 @@ export class OnlineClassComponent implements OnDestroy {
       this.micOn.set(true);this.cameraOn.set(true);
       for(const publication of room.localParticipant.videoTrackPublications.values()){if(publication.track&&this.localVideo?.nativeElement)publication.track.attach(this.localVideo.nativeElement);}
       this.message.set('به کلاس آنلاین متصل شدید.');
-    }catch{await this.disconnectRoom(false);this.error.set('اتصال به کلاس برقرار نشد. مجوز دوربین و میکروفن و تنظیمات LiveKit را بررسی کنید.');}
+    }catch{await this.disconnectRoom(true);this.error.set('اتصال به کلاس برقرار نشد. مجوز دوربین و میکروفن و تنظیمات LiveKit را بررسی کنید.');}
     finally{this.loading.set(false);}
   }
   private attachRemoteTrack(track:import('livekit-client').Track,identity:string):void{
