@@ -43,10 +43,12 @@ public class ClassGradebookController {
         }
 
         String term = q == null ? "" : q.trim();
-        String searchClause = term.isEmpty() ? "" : " AND LOWER(lm.USER_SUBJECT) LIKE LOWER(?)";
+        String searchClause = term.isEmpty() ? "" : " AND (LOWER(NVL(u.DISPLAY_NAME,lm.USER_SUBJECT)) LIKE LOWER(?) OR LOWER(NVL(u.EMAIL,' ')) LIKE LOWER(?) OR LOWER(lm.USER_SUBJECT) LIKE LOWER(?))";
+        String rosterCountSql = "SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS lm LEFT JOIN APP_USERS u ON u.EXTERNAL_SUBJECT=lm.USER_SUBJECT WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'";
         Long total = term.isEmpty()
-                ? jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS lm WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'", Long.class, classId)
-                : jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS lm WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'" + searchClause, Long.class, classId, "%" + term + "%");
+                ? jdbc.queryForObject(rosterCountSql, Long.class, classId)
+                : jdbc.queryForObject(rosterCountSql + searchClause, Long.class, classId,
+                    "%" + term + "%", "%" + term + "%", "%" + term + "%");
 
         String sql = "WITH homework_stats AS (" +
                 " SELECT s.LEARNER_SUBJECT,COUNT(DISTINCT s.ID) SUBMISSION_COUNT," +
@@ -72,21 +74,27 @@ public class ClassGradebookController {
                 " NVL(hs.SUBMISSION_COUNT,0) SUBMISSION_COUNT,NVL(hs.GRADED_COUNT,0) GRADED_COUNT," +
                 " NVL(hs.EARNED_SCORE,0) EARNED_SCORE,NVL(hs.MAX_SCORE,0) MAX_SCORE,hs.PERCENTAGE," +
                 " NVL(ast.ASSESSMENT_COUNT,0) ASSESSMENT_COUNT,NVL(ast.ASSESSMENT_EARNED_POINTS,0) ASSESSMENT_EARNED_POINTS," +
-                " NVL(ast.ASSESSMENT_TOTAL_POINTS,0) ASSESSMENT_TOTAL_POINTS,ast.ASSESSMENT_PERCENTAGE" +
+                " NVL(ast.ASSESSMENT_TOTAL_POINTS,0) ASSESSMENT_TOTAL_POINTS,ast.ASSESSMENT_PERCENTAGE," +
+                " NVL(u.DISPLAY_NAME,lm.USER_SUBJECT) DISPLAY_NAME,u.EMAIL EMAIL" +
                 " FROM SCHOOL_CLASSROOM_MEMBERS lm" +
+                " LEFT JOIN APP_USERS u ON u.EXTERNAL_SUBJECT=lm.USER_SUBJECT" +
                 " LEFT JOIN homework_stats hs ON hs.LEARNER_SUBJECT=lm.USER_SUBJECT" +
                 " LEFT JOIN assessment_stats ast ON ast.LEARNER_SUBJECT=lm.USER_SUBJECT" +
                 " WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'" + searchClause +
-                " ORDER BY lm.USER_SUBJECT OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                " ORDER BY NVL(u.DISPLAY_NAME,lm.USER_SUBJECT),lm.USER_SUBJECT OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
         List<Object> parameters = new java.util.ArrayList<>();
         parameters.add(classId);
         parameters.add(classId);
         parameters.add(classId);
-        if (!term.isEmpty()) parameters.add("%" + term + "%");
+        if (!term.isEmpty()) {
+            parameters.add("%" + term + "%");
+            parameters.add("%" + term + "%");
+            parameters.add("%" + term + "%");
+        }
         parameters.add((long) page * size);
         parameters.add(size);
         List<GradebookRow> rows = jdbc.query(sql, (rs, row) -> new GradebookRow(
-                rs.getString("USER_SUBJECT"), rs.getLong("SUBMISSION_COUNT"),
+                rs.getString("USER_SUBJECT"), rs.getString("DISPLAY_NAME"), rs.getString("EMAIL"), rs.getLong("SUBMISSION_COUNT"),
                 rs.getLong("GRADED_COUNT"), rs.getBigDecimal("EARNED_SCORE"),
                 rs.getBigDecimal("MAX_SCORE"), rs.getBigDecimal("PERCENTAGE"),
                 rs.getLong("ASSESSMENT_COUNT"), rs.getLong("ASSESSMENT_EARNED_POINTS"),
@@ -102,7 +110,7 @@ public class ClassGradebookController {
         }
     }
 
-    public record GradebookRow(String learnerSubject, long submissionCount, long gradedCount,
+    public record GradebookRow(String learnerSubject, String learnerName, String email, long submissionCount, long gradedCount,
                                BigDecimal earnedScore, BigDecimal maxScore, BigDecimal percentage,
                                long assessmentCount, long assessmentEarnedPoints, long assessmentTotalPoints,
                                BigDecimal assessmentPercentage) {}

@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 interface Classroom { id:string; title:string; gradeCode:string; learnerCount:number; }
-interface GradeRow { learnerSubject:string; submissionCount:number; gradedCount:number; earnedScore:number; maxScore:number; percentage:number|null; assessmentCount:number; assessmentEarnedPoints:number; assessmentTotalPoints:number; assessmentPercentage:number|null; }
+interface GradeRow { learnerSubject:string; learnerName:string; email:string|null; submissionCount:number; gradedCount:number; earnedScore:number; maxScore:number; percentage:number|null; assessmentCount:number; assessmentEarnedPoints:number; assessmentTotalPoints:number; assessmentPercentage:number|null; }
 interface GradePage { items:GradeRow[]; page:number; size:number; totalElements:number; }
 
 @Component({
@@ -31,7 +31,7 @@ interface GradePage { items:GradeRow[]; page:number; size:number; totalElements:
           <thead><tr><th>دانش‌آموز</th><th>تکالیف ارسال‌شده</th><th>ارزیابی‌شده</th><th>نمره کسب‌شده</th><th>حداکثر نمره</th><th>درصد تکالیف</th><th>آزمون‌های انجام‌شده</th><th>نمره آزمون‌ها</th><th>درصد آزمون‌ها</th></tr></thead>
           <tbody>
             @for(row of rows();track row.learnerSubject){
-              <tr><td dir="ltr">{{row.learnerSubject}}</td><td>{{row.submissionCount}}</td><td>{{row.gradedCount}}</td><td>{{row.earnedScore}}</td><td>{{row.maxScore}}</td><td>{{row.percentage===null?'—':row.percentage+'٪'}}</td><td>{{row.assessmentCount}}</td><td>{{row.assessmentEarnedPoints}} / {{row.assessmentTotalPoints}}</td><td>{{row.assessmentPercentage===null?'—':row.assessmentPercentage+'٪'}}</td></tr>
+              <tr><td><strong>{{row.learnerName}}</strong><small dir="ltr">{{row.email || row.learnerSubject}}</small></td><td>{{row.submissionCount}}</td><td>{{row.gradedCount}}</td><td>{{row.earnedScore}}</td><td>{{row.maxScore}}</td><td>{{row.percentage===null?'—':row.percentage+'٪'}}</td><td>{{row.assessmentCount}}</td><td>{{row.assessmentEarnedPoints}} / {{row.assessmentTotalPoints}}</td><td>{{row.assessmentPercentage===null?'—':row.assessmentPercentage+'٪'}}</td></tr>
             } @empty { @if(!loading()){<tr><td colspan="10" class="empty">دانش‌آموزی برای نمایش وجود ندارد.</td></tr>} }
           </tbody>
         </table></div>
