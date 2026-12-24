@@ -44,6 +44,9 @@ class AcademicStructureControllerTest {
     void removingMemberClosesMembershipAndTeacherOfferingHistory() {
         String classId = java.util.UUID.randomUUID().toString();
         String memberId = java.util.UUID.randomUUID().toString();
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOMS"), eq(String.class), eq(classId))).thenReturn(classId);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(String.class), eq(memberId), eq(classId)))
+                .thenReturn(memberId);
         when(jdbc.update(contains("UPDATE SCHOOL_CLASSROOM_MEMBER_HISTORY"), eq(memberId), eq(classId))).thenReturn(1);
         when(jdbc.update(contains("UPDATE SCHOOL_CLASSROOM_OFFERING_TEACHERS"), eq(memberId), eq(classId), eq(classId)))
                 .thenReturn(1);
