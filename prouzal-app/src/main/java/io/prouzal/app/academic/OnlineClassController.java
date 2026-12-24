@@ -295,8 +295,13 @@ public class OnlineClassController {
                 Integer.class, session.classroomId(), session.courseId(), Timestamp.from(session.startsAt()));
         if (existing != null && existing > 0) return; // Never overwrite an attendance register already created manually.
         String attendanceId = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO SCHOOL_ATTENDANCE_SESSIONS (ID,CLASSROOM_ID,COURSE_ID,ATTENDANCE_DATE,CREATED_BY,CREATED_AT,ONLINE_SESSION_ID) VALUES (?,?,?,TRUNC(CAST(? AS TIMESTAMP)),?,SYSTIMESTAMP,?)",
-                attendanceId, session.classroomId(), session.courseId(), Timestamp.from(session.startsAt()), teacher, session.id());
+        try {
+            jdbc.update("INSERT INTO SCHOOL_ATTENDANCE_SESSIONS (ID,CLASSROOM_ID,COURSE_ID,ATTENDANCE_DATE,CREATED_BY,CREATED_AT,ONLINE_SESSION_ID) VALUES (?,?,?,TRUNC(CAST(? AS TIMESTAMP)),?,SYSTIMESTAMP,?)",
+                    attendanceId, session.classroomId(), session.courseId(), Timestamp.from(session.startsAt()), teacher, session.id());
+        } catch (org.springframework.dao.DuplicateKeyException concurrentRegister) {
+            // A manual or concurrent register won the unique classroom/course/date constraint; never replace it.
+            return;
+        }
         List<String> learners = jdbc.queryForList("SELECT USER_SUBJECT FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER'",
                 String.class, session.classroomId());
         String marker = "ONLINE:" + session.id();
