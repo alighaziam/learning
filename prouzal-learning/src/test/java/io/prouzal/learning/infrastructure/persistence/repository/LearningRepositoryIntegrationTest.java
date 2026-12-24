@@ -72,9 +72,9 @@ class LearningRepositoryIntegrationTest {
         enrollments.flush();
 
         assertThat(enrollments.findByLearnerSubjectAndCourseIdAndOfferingIdIsNull("learner-multi", "course-multi"))
-                .get().extracting(EnrollmentEntity::getId).isEqualTo(legacy.getId());
+                .get().satisfies(stored -> assertThat(stored.getId()).isEqualTo(legacy.getId()));
         assertThat(enrollments.findByLearnerSubjectAndCourseIdAndOfferingId("learner-multi", "course-multi", offeringId))
-                .get().extracting(EnrollmentEntity::getId).isEqualTo(classroom.getId());
+                .get().satisfies(stored -> assertThat(stored.getId()).isEqualTo(classroom.getId()));
     }
 
     @Test
