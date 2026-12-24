@@ -4,7 +4,6 @@ import io.prouzal.catalog.application.CourseCatalogService;
 import io.prouzal.content.domain.model.LessonStatus;
 import io.prouzal.content.infrastructure.persistence.entity.LessonEntity;
 import io.prouzal.content.infrastructure.persistence.repository.LessonRepository;
-import io.prouzal.content.infrastructure.persistence.specification.LessonSpecifications;
 import io.prouzal.learning.application.EnrollmentAccessService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
