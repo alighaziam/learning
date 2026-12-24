@@ -59,6 +59,36 @@ class AssessmentServiceTest {
   });
  }
 
+ @Test void mapsOfferingPerformanceProjectionToPrivacySafeSummary(){
+  var row=mock(AssessmentAttemptRepository.OfferingPerformanceProjection.class);
+  when(row.getOfferingId()).thenReturn("offering-1");
+  when(row.getAssessmentCount()).thenReturn(4L);
+  when(row.getParticipantCount()).thenReturn(12L);
+  when(row.getBestAttemptCount()).thenReturn(20L);
+  when(row.getPassedAttemptCount()).thenReturn(15L);
+  when(row.getAverageScorePercent()).thenReturn(new java.math.BigDecimal("81.456"));
+  Instant from=NOW.minusSeconds(3600),to=NOW;
+  when(attempts.summarizeOfferingPerformance(from,to)).thenReturn(List.of(row));
+
+  var result=service.offeringPerformanceSummaries(from,to);
+
+  assertThat(result).singleElement().satisfies(summary->{
+   assertThat(summary.offeringId()).isEqualTo("offering-1");
+   assertThat(summary.assessmentCount()).isEqualTo(4);
+   assertThat(summary.participantCount()).isEqualTo(12);
+   assertThat(summary.bestAttemptCount()).isEqualTo(20);
+   assertThat(summary.passedAttemptCount()).isEqualTo(15);
+   assertThat(summary.averageScorePercent()).isEqualByComparingTo("81.46");
+   assertThat(summary.passRatePercent()).isEqualByComparingTo("75.00");
+  });
+ }
+
+ @Test void rejectsInvalidOfferingPerformanceRange(){
+  org.assertj.core.api.Assertions.assertThatThrownBy(()->service.offeringPerformanceSummaries(NOW,NOW))
+    .isInstanceOf(IllegalArgumentException.class);
+  verifyNoInteractions(attempts);
+ }
+
  @Test void exposesBestSubmittedAttemptPerAssessmentGroupedByCourse(){
   String subject="learner-summary";
   var firstAssessment=new AssessmentEntity("course-1","Assessment A",null,60,3,NOW);
