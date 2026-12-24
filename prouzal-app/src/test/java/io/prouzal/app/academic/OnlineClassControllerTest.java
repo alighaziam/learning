@@ -132,4 +132,21 @@ class OnlineClassControllerTest {
         verifyNoInteractions(jdbc);
     }
 
+    @Test
+    void heartbeatRefreshesOnlyTheAuthenticatedActiveParticipant() {
+        when(jdbc.update(contains("LAST_SEEN_AT=SYSTIMESTAMP"), eq(classId), eq(teacher))).thenReturn(1);
+
+        controller.heartbeat(classId, auth);
+
+        verify(jdbc).update(contains("LAST_SEEN_AT=SYSTIMESTAMP"), eq(classId), eq(teacher));
+    }
+
+    @Test
+    void heartbeatRejectsMissingActivePresence() {
+        when(jdbc.update(contains("LAST_SEEN_AT=SYSTIMESTAMP"), eq(classId), eq(teacher))).thenReturn(0);
+
+        assertThatThrownBy(() -> controller.heartbeat(classId, auth))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
 }
