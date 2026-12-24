@@ -20,6 +20,12 @@ interface CourseEnrollmentPerformance {
   enrollmentsWithProgressInPeriod: number;
 }
 
+interface CourseOnlineAttendancePerformance {
+  courseId: string; courseTitle: string; sessionCount: number; endedSessionCount: number;
+  learnerParticipants: number; qualifiedAttendance: number; averageDurationSeconds: number | null;
+  markedRecords: number; presentRecords: number; absentRecords: number; lateRecords: number; excusedRecords: number;
+}
+
 @Component({
   selector: 'pz-analytics-dashboard',
   standalone: true,
@@ -99,6 +105,24 @@ interface CourseEnrollmentPerformance {
           <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>برای این بازه ثبت‌نامی وجود ندارد</strong><p>پس از ثبت‌نام دانش‌آموزان، وضعیت دوره‌ها در این بخش نمایش داده می‌شود.</p></div></section>
         }
 
+
+        @if(onlineAttendance().length){
+          <section class="panel table-panel performance-panel" dir="rtl">
+            <div class="panel-heading"><div><h2>گزارش حضور کلاس‌های آنلاین</h2><p>مدت حضور ثبت‌شده و وضعیت نهایی حضور به تفکیک دوره</p></div><span class="record-count">{{number(onlineAttendance().length)}} دوره</span></div>
+            <div class="table-scroll"><table><thead><tr><th>دوره</th><th>جلسات</th><th>پایان‌یافته</th><th>مشارکت‌های دانش‌آموزان</th><th>حضور واجد شرایط</th><th>میانگین حضور (دقیقه)</th><th>حاضر</th><th>غایب</th><th>تأخیر</th><th>موجه</th></tr></thead><tbody>
+              @for(course of onlineAttendance();track course.courseId){
+                <tr><td>{{course.courseTitle}}</td><td>{{number(course.sessionCount)}}</td><td>{{number(course.endedSessionCount)}}</td>
+                  <td>{{number(course.learnerParticipants)}}</td><td><span class="pass-rate">{{number(course.qualifiedAttendance)}}</span></td>
+                  <td>{{minutes(course.averageDurationSeconds)}}</td><td>{{number(course.presentRecords)}}</td>
+                  <td>{{number(course.absentRecords)}}</td><td>{{number(course.lateRecords)}}</td><td>{{number(course.excusedRecords)}}</td></tr>
+              }
+            </tbody></table></div>
+            <p class="metric-note">«حضور واجد شرایط» مشارکت‌هایی است که مدت اتصال ثبت‌شده آن‌ها حداقل نیمی از زمان برنامه‌ریزی‌شده کلاس بوده است؛ این همان معیار حضور خودکار فعلی سامانه است. وضعیت حاضر/غایب/تأخیر/موجه از دفتر حضور و غیاب متصل به کلاس آنلاین خوانده می‌شود. میانگین مدت حضور فقط از مشارکت‌های دانش‌آموزان محاسبه می‌شود.</p>
+          </section>
+        } @else if(onlineAttendanceLoaded()){
+          <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>در این بازه کلاس آنلاین ثبت نشده است</strong><p>جلسات آنلاین زمان‌بندی‌شده در این بخش نمایش داده می‌شوند.</p></div></section>
+        }
+
         <section class="panel chart-panel" dir="rtl">
           <div class="panel-heading"><div><h2>توزیع رویدادها بر اساس نوع</h2><p>تعداد رویدادهای دریافت‌شده در بازه انتخابی</p></div><span class="period">{{fromDate()}} تا {{toDate()}}</span></div>
           @if(report.eventsByType.length){
@@ -126,7 +150,7 @@ interface CourseEnrollmentPerformance {
             </tbody></table></div>
           } @else {<p class="empty-inline">داده‌ای برای نمایش وجود ندارد.</p>}
         </section>
-        <p class="footnote" dir="rtl">این گزارش بر اساس زمان دریافت رویداد محاسبه می‌شود و داده هویتی دانش‌آموزان را نمایش نمی‌دهد. «ثبت‌نام‌های دارای فعالیت» تعداد شناسه‌های ثبت‌نام دارای حداقل یک رویداد پیشرفت است، نه تعداد افراد یکتا. رویدادهای تکمیل در بازه ممکن است مربوط به ثبت‌نام‌های قدیمی‌تر باشند؛ بنابراین نسبت تکمیل به ثبت‌نام، نرخ تبدیل هم‌گروهی محسوب نمی‌شود. میانگین نمره، رتبه‌بندی دوره‌ها، حضور واقعی کلاس و درآمد در این نسخه محاسبه نمی‌شوند.</p>
+        <p class="footnote" dir="rtl">این گزارش بر اساس زمان دریافت رویداد محاسبه می‌شود و داده هویتی دانش‌آموزان را نمایش نمی‌دهد. «ثبت‌نام‌های دارای فعالیت» تعداد شناسه‌های ثبت‌نام دارای حداقل یک رویداد پیشرفت است، نه تعداد افراد یکتا. رویدادهای تکمیل در بازه ممکن است مربوط به ثبت‌نام‌های قدیمی‌تر باشند؛ بنابراین نسبت تکمیل به ثبت‌نام، نرخ تبدیل هم‌گروهی محسوب نمی‌شود. میانگین نمره و درآمد در این نسخه محاسبه نمی‌شوند. حضور آنلاین بر اساس زمان شروع جلسه در بازه انتخابی و مدت اتصال ثبت‌شده محاسبه می‌شود؛ زمان دقیق تأخیر ورود و خروج زودهنگام گزارش نمی‌شود، زیرا زمان ورود با اتصال مجدد به‌روزرسانی می‌شود.</p>
       }
     }
   `,
@@ -152,6 +176,8 @@ export class AnalyticsDashboardComponent {
   readonly coursePerformanceLoaded = signal(false);
   readonly enrollmentPerformance = signal<CourseEnrollmentPerformance[]>([]);
   readonly enrollmentPerformanceLoaded = signal(false);
+  readonly onlineAttendance = signal<CourseOnlineAttendancePerformance[]>([]);
+  readonly onlineAttendanceLoaded = signal(false);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly loadedAt = signal('');
@@ -179,14 +205,16 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const [result,learning,performance,enrollments]=await Promise.all([
+      const [result,learning,performance,enrollments,attendance]=await Promise.all([
         firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})),
         firstValueFrom(this.http.get<EducationalAnalyticsSummary>('/api/v1/admin/analytics/education',{params})),
         firstValueFrom(this.http.get<CoursePerformance[]>('/api/v1/admin/analytics/assessment-performance',{params})),
-        firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params}))
+        firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params})),
+        firstValueFrom(this.http.get<CourseOnlineAttendancePerformance[]>('/api/v1/admin/analytics/online-attendance',{params}))
       ]);
       this.summary.set(result);this.education.set(learning);this.coursePerformance.set(performance);this.coursePerformanceLoaded.set(true);
       this.enrollmentPerformance.set(enrollments);this.enrollmentPerformanceLoaded.set(true);
+      this.onlineAttendance.set(attendance);this.onlineAttendanceLoaded.set(true);
       this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
     }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
     finally{this.loading.set(false);}
@@ -207,6 +235,7 @@ export class AnalyticsDashboardComponent {
   barWidth(count:number,metrics:EventMetric[]):number {const max=Math.max(1,...metrics.map(item=>item.count));return Math.max(1,count/max*100);}
   percentage(count:number,total:number):string{return total?new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(count/total*100)+'٪':'۰٪';}
   percent(value:number|null):string{return value===null?'—':new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(value)+'٪';}
+  minutes(seconds:number|null):string{return seconds===null?'—':new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(seconds/60);}
   number(value:number):string{return new Intl.NumberFormat('fa-IR').format(value);}
   today():string{return new Date().toISOString().slice(0,10);}
   dateDaysAgo(days:number):string{return new Date(Date.now()-days*86400000).toISOString().slice(0,10);}
