@@ -3,9 +3,13 @@ package io.prouzal.app.media;
 import io.prouzal.catalog.application.CourseCatalogService;
 import io.prouzal.content.domain.model.LessonStatus;
 import io.prouzal.content.infrastructure.persistence.repository.LessonRepository;
+import io.prouzal.content.infrastructure.persistence.specification.LessonSpecifications;
 import io.prouzal.learning.application.EnrollmentAccessService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -14,6 +18,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,7 +26,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -43,10 +47,24 @@ public class LearnerLessonController {
     }
 
     @GetMapping
-    public List<Lesson> lessons(@PathVariable String courseId, JwtAuthenticationToken authentication) {
+    public LessonPage lessons(@PathVariable String courseId, @RequestParam(required = false) String q,
+                              @RequestParam(defaultValue = "0") int page,
+                              @RequestParam(defaultValue = "20") int size,
+                              JwtAuthenticationToken authentication) {
         requireCourse(courseId, authentication);
-        return lessons.findAllByCourseIdAndStatusOrderByOrderAsc(courseId, LessonStatus.PUBLISHED).stream()
-                .map(lesson -> new Lesson(lesson.getId(), lesson.getTitle(), lesson.getSummary(), lesson.getBody(), lesson.getOrder())).toList();
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page must be >= 0 and size between 1 and 100");
+        }
+        if (q != null && q.length() > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "q must be at most 100 characters");
+        }
+        Page<io.prouzal.content.infrastructure.persistence.entity.LessonEntity> result = lessons.findAll(
+                LessonSpecifications.matching(courseId, q, LessonStatus.PUBLISHED),
+                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "order").and(Sort.by("id"))));
+        return new LessonPage(result.getContent().stream()
+                .map(lesson -> new Lesson(lesson.getId(), lesson.getTitle(), lesson.getSummary(),
+                        lesson.getBody(), lesson.getOrder())).toList(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
     @GetMapping("/{lessonId}/media")
@@ -94,5 +112,6 @@ public class LearnerLessonController {
         return MediaType.parseMediaType(name.endsWith(".webm") ? "video/webm" : "video/mp4");
     }
     public record Lesson(String id, String title, String summary, String body, int order) {}
+    public record LessonPage(List<Lesson> items, int page, int size, long totalElements, int totalPages) {}
     public record Media(String name, String contentType) {}
 }
