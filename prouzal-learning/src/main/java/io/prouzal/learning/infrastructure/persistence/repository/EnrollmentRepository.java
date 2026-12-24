@@ -9,6 +9,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import java.util.Optional;
 public interface EnrollmentRepository extends JpaRepository<EnrollmentEntity,String>,JpaSpecificationExecutor<EnrollmentEntity>{
+ interface OfferingStatusCount { String getOfferingId(); EnrollmentStatus getStatus(); long getEnrollmentCount(); }
+ @Query("select e.offeringId as offeringId, e.status as status, count(e) as enrollmentCount "
+   + "from EnrollmentEntity e where e.offeringId is not null group by e.offeringId, e.status order by e.offeringId, e.status")
+ List<OfferingStatusCount> summarizeOfferingEnrollmentStatus();
  interface CourseStatusCount {
   String getCourseId();
   EnrollmentStatus getStatus();
