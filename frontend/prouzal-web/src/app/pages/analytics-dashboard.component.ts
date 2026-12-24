@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../core/auth.service';
+import { firstValueFrom } from 'rxjs';
 
 interface EventMetric { eventType: string; count: number; }
 interface AnalyticsSummary { from: string; to: string; totalEvents: number; eventsByType: EventMetric[]; }
@@ -113,9 +114,8 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const result=await import('rxjs').then(({firstValueFrom})=>firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})));
-      this.summary.set(result);this.loadedAt=new Date().toLocaleTimeString('fa-IR');
-      this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
+      const result=await firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params}));
+      this.summary.set(result);this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
     }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
     finally{this.loading.set(false);}
   }
