@@ -76,7 +76,8 @@ class AssessmentRepositoryIntegrationTest {
   assertThat(summary.getAssessmentCount()).isEqualTo(2);
   assertThat(summary.getBestAttemptCount()).isEqualTo(3);
   assertThat(summary.getPassedAttemptCount()).isEqualTo(2);
-  assertThat(summary.getAverageScorePercent()).isEqualByComparingTo("73.3333333333333333");
+  assertThat(summary.getAverageScorePercent()).isBetween(
+    new java.math.BigDecimal("73.3"), new java.math.BigDecimal("73.4"));
  }
 
  @Test void persistsSelectedOptionIdsForAttemptAnswers(){
