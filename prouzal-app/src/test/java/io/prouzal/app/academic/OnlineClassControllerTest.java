@@ -1,0 +1,95 @@
+package io.prouzal.app.academic;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class OnlineClassControllerTest {
+    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    private final OnlineClassController controller = new OnlineClassController(
+            jdbc, new ObjectMapper(), "wss://live.example.test", "api-key", "api-secret");
+    private final String classId = UUID.randomUUID().toString();
+    private final String courseId = UUID.randomUUID().toString();
+    private final String teacher = "teacher-123";
+    private final JwtAuthenticationToken auth = new JwtAuthenticationToken(
+            Jwt.withTokenValue("token").header("alg", "none").subject(teacher)
+                    .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(3600)).build());
+
+    @Test
+    void rejectsInvalidClassIdWithoutDatabaseAccess() {
+        assertThatThrownBy(() -> controller.create("invalid",
+                new OnlineClassController.CreateSessionRequest(courseId, "ریاضی",
+                        Instant.now().plusSeconds(3600), Instant.now().plusSeconds(7200)), auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsInvalidPaginationBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> controller.teacherSessions(auth, 0, 101))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void createsScheduledSessionForAssignedTeacherAndCourse() {
+        Instant starts = Instant.now().plusSeconds(3600);
+        Instant ends = starts.plusSeconds(3600);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(Integer.class),
+                eq(classId), eq(teacher))).thenReturn(1);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class),
+                eq(classId), eq(courseId))).thenReturn(1);
+        when(jdbc.update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class))).thenReturn(1);
+
+        var result = controller.create(classId,
+                new OnlineClassController.CreateSessionRequest(courseId, "  کلاس ریاضی  ", starts, ends), auth);
+
+        assertThat(result.classroomId()).isEqualTo(classId);
+        assertThat(result.courseId()).isEqualTo(courseId);
+        assertThat(result.title()).isEqualTo("کلاس ریاضی");
+        assertThat(result.status()).isEqualTo("SCHEDULED");
+        assertThat(result.roomName()).startsWith("pz-");
+        verify(jdbc).update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class));
+    }
+
+    @Test
+    void rejectsCourseNotAssignedToClass() {
+        Instant starts = Instant.now().plusSeconds(3600);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(Integer.class),
+                eq(classId), eq(teacher))).thenReturn(1);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class),
+                eq(classId), eq(courseId))).thenReturn(0);
+
+        assertThatThrownBy(() -> controller.create(classId,
+                new OnlineClassController.CreateSessionRequest(courseId, "ریاضی",
+                        starts, starts.plusSeconds(1800)), auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verify(jdbc, never()).update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class));
+    }
+
+    @Test
+    void rejectsEndBeforeStart() {
+        Instant starts = Instant.now().plusSeconds(3600);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(Integer.class),
+                eq(classId), eq(teacher))).thenReturn(1);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class),
+                eq(classId), eq(courseId))).thenReturn(1);
+
+        assertThatThrownBy(() -> controller.create(classId,
+                new OnlineClassController.CreateSessionRequest(courseId, "ریاضی",
+                        starts, starts.minusSeconds(1)), auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verify(jdbc, never()).update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class));
+    }
+}
