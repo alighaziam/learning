@@ -53,6 +53,31 @@ services:
       retries: 10
     restart: unless-stopped
 
+  minio:
+    image: minio/minio:RELEASE.2025-02-07T23-21-09Z
+    container_name: prouzal-minio
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-prouzal-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data:/data
+    restart: unless-stopped
+
+  media-bucket-init:
+    image: minio/mc:RELEASE.2025-02-21T17-00-00Z
+    depends_on:
+      - minio
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      until mc alias set local http://minio:9000
+      "${MINIO_ROOT_USER:-prouzal-minio}" "${MINIO_ROOT_PASSWORD}"; do sleep 2; done;
+      mc mb --ignore-existing local/${PROUZAL_MEDIA_S3_BUCKET:-prouzal-media}
+    restart: "no"
+
   livekit:
     image: livekit/livekit-server:v1.8.4
     container_name: prouzal-livekit
@@ -83,4 +108,5 @@ volumes:
   oracle-data:
   redis-data:
   rabbitmq-data:
+  minio-data:
   keycloak-data:

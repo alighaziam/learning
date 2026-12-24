@@ -42,11 +42,9 @@ spring:
     publisher-returns: true
     template:
       mandatory: true
-
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
-
 management:
   endpoints:
     web:
@@ -57,21 +55,29 @@ management:
       probes:
         enabled: true
       show-details: never
-
 info:
   app:
     name: Prouzal
     description: Modular online learning platform
     version: 0.1.0-SNAPSHOT
-
 prouzal:
   identity:
     admin-url: ${KEYCLOAK_ADMIN_URL:http://localhost:8081}
     realm: ${KEYCLOAK_REALM:prouzal}
     client-id: ${KEYCLOAK_SERVICE_CLIENT_ID:prouzal-admin-service}
     client-secret: ${KEYCLOAK_SERVICE_CLIENT_SECRET:}
-
   livekit:
     url: ${LIVEKIT_URL:}
     api-key: ${LIVEKIT_API_KEY:}
     api-secret: ${LIVEKIT_API_SECRET:}
+  media:
+    storage: ${PROUZAL_MEDIA_STORAGE:filesystem}
+    directory: ${PROUZAL_MEDIA_DIRECTORY:./data/media}
+    s3:
+      endpoint: ${PROUZAL_MEDIA_S3_ENDPOINT:}
+      region: ${PROUZAL_MEDIA_S3_REGION:us-east-1}
+      bucket: ${PROUZAL_MEDIA_S3_BUCKET:prouzal-media}
+      prefix: ${PROUZAL_MEDIA_S3_PREFIX:lessons}
+      access-key: ${PROUZAL_MEDIA_S3_ACCESS_KEY:}
+      secret-key: ${PROUZAL_MEDIA_S3_SECRET_KEY:}
+      path-style: ${PROUZAL_MEDIA_S3_PATH_STYLE:true}

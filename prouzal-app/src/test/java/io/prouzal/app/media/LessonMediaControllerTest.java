@@ -22,13 +22,16 @@ class LessonMediaControllerTest {
     private final String courseId = UUID.randomUUID().toString();
     private final LessonEntity lesson = new LessonEntity(courseId, "Title", "title", "", "", 1, Instant.now());
 
+    private LessonMediaController controller() {
+        return new LessonMediaController(lessons, new FileSystemLessonMediaStorage(storage.toString()));
+    }
+
     @Test
     void uploadsAndRetrievesRealBytesForTheSelectedLesson() throws Exception {
         when(lessons.findByIdAndCourseId(lesson.getId(), courseId)).thenReturn(Optional.of(lesson));
-        var controller = new LessonMediaController(lessons, storage.toString());
+        var controller = controller();
         byte[] bytes = {(byte)137,80,78,71,13,10,26,10,1,2,3};
         var uploaded = controller.upload(courseId, lesson.getId(), new MockMultipartFile("file", "image.png", "image/png", bytes));
-
         assertThat(uploaded.contentType()).isEqualTo("image/png");
         assertThat(controller.list(courseId, lesson.getId())).hasSize(1);
         assertThat(controller.get(courseId, lesson.getId(), uploaded.name()).getBody().getInputStream().readAllBytes()).isEqualTo(bytes);
@@ -38,7 +41,7 @@ class LessonMediaControllerTest {
     @Test
     void storesWebmAudioAndReturnsItsMediaType() throws Exception {
         when(lessons.findByIdAndCourseId(lesson.getId(), courseId)).thenReturn(Optional.of(lesson));
-        var controller = new LessonMediaController(lessons, storage.toString());
+        var controller = controller();
         byte[] bytes = {26, 69, (byte)223, (byte)163, 1, 2, 3};
         var uploaded = controller.upload(courseId, lesson.getId(), new MockMultipartFile("file", "lesson.webm", "audio/webm;codecs=opus", bytes));
         assertThat(uploaded.contentType()).isEqualTo("audio/webm");
@@ -48,7 +51,7 @@ class LessonMediaControllerTest {
     @Test
     void rejectsUnsupportedContentAndFilesForOtherLessons() {
         when(lessons.findByIdAndCourseId(lesson.getId(), courseId)).thenReturn(Optional.of(lesson));
-        var controller = new LessonMediaController(lessons, storage.toString());
+        var controller = controller();
         var executable = new MockMultipartFile("file", "image.png", "image/png", "not an image".getBytes());
         assertThatThrownBy(() -> controller.upload(courseId, lesson.getId(), executable)).isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(415));
