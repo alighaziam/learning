@@ -42,7 +42,7 @@ public class TeacherOnlineClassOptionsController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid page or size");
         String term = q == null ? "" : q.trim();
         if (term.length() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search term must not exceed 100 characters");
-        String filter = term.isEmpty() ? "" : " AND LOWER(c.TITLE) LIKE ? ESCAPE '\\\\'";
+        String filter = term.isEmpty() ? "" : " AND LOWER(c.TITLE) LIKE ? ESCAPE '\\'";
         List<Object> args = new ArrayList<>();
         args.add(subject);
         if (!term.isEmpty()) args.add("%" + escapeLike(term.toLowerCase(Locale.ROOT)) + "%");
