@@ -164,7 +164,25 @@ public class AssessmentService {
  @Transactional(readOnly=true) public LearnerQuestionPageResponse learnerQuestions(String assessmentId,int page,int size){var a=publishedAssessment(assessmentId);requireEnrollment(requireLearner(),a.getCourseId());validatePage(page,size);var p=questions.findAllByAssessmentId(assessmentId,PageRequest.of(page,size,Sort.by("order").ascending().and(Sort.by("id"))));var rows=p.getContent().stream().map(q->new LearnerQuestionResponse(q.getId(),q.getPrompt(),q.getType(),q.getPoints(),q.getOrder(),options.findAllByQuestionIdOrderByOrderAsc(q.getId()).stream().map(o->new LearnerOptionResponse(o.getId(),o.getText(),o.getOrder())).toList())).toList();return new LearnerQuestionPageResponse(rows,p.getNumber(),p.getSize(),p.getTotalElements(),p.getTotalPages());}
  @Transactional(readOnly=true) public AssessmentPageResponse publishedForCourse(String courseId,int page,int size){if(!courses.isPublished(courseId))throw notFound("Published course not found");validatePage(page,size);var p=assessments.findAllByCourseIdAndStatus(courseId,AssessmentStatus.PUBLISHED,PageRequest.of(page,size,Sort.by("title").ascending().and(Sort.by("id"))));return new AssessmentPageResponse(p.getContent().stream().map(this::assessmentResponse).toList(),p.getNumber(),p.getSize(),p.getTotalElements(),p.getTotalPages());}
 
- @Transactional public AttemptResponse startAttempt(String assessmentId){String subject=requireLearner();var a=assessments.findByIdForUpdate(assessmentId).orElseThrow(()->notFound("Assessment not found"));if(a.getStatus()!=AssessmentStatus.PUBLISHED||!courses.isPublished(a.getCourseId()))throw notFound("Published assessment not found");requireEnrollment(subject,a.getCourseId());long used=attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId);if(a.getMaxAttempts()>0&&used>=a.getMaxAttempts())throw conflict("Maximum attempts reached");if(questions.countByAssessmentId(assessmentId)==0)bad("Assessment has no questions");var offeringId=enrollments.offeringId(subject,a.getCourseId()).orElse(null);var created=attempts.save(new AssessmentAttemptEntity(assessmentId,subject,offeringId,clock.instant()));recordEvent("ASSESSMENT_ATTEMPT",created.getId(),"assessment.attempt.started");return attemptResponse(created);}
+ @Transactional public AttemptResponse startAttempt(String assessmentId){return startAttempt(assessmentId,null);}
+ @Transactional public AttemptResponse startAttempt(String assessmentId,String requestedOfferingId){
+  String subject=requireLearner();
+  var a=assessments.findByIdForUpdate(assessmentId).orElseThrow(()->notFound("Assessment not found"));
+  if(a.getStatus()!=AssessmentStatus.PUBLISHED||!courses.isPublished(a.getCourseId()))throw notFound("Published assessment not found");
+  String offeringId=normalizeOfferingId(requestedOfferingId);
+  if(offeringId==null){
+   requireEnrollment(subject,a.getCourseId());
+   offeringId=enrollments.offeringId(subject,a.getCourseId()).orElse(null);
+  }else if(!enrollments.canAccess(subject,a.getCourseId(),offeringId)){
+   throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Enrollment in the selected classroom offering is required");
+  }
+  long used=attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId);
+  if(a.getMaxAttempts()>0&&used>=a.getMaxAttempts())throw conflict("Maximum attempts reached");
+  if(questions.countByAssessmentId(assessmentId)==0)bad("Assessment has no questions");
+  var created=attempts.save(new AssessmentAttemptEntity(assessmentId,subject,offeringId,clock.instant()));
+  recordEvent("ASSESSMENT_ATTEMPT",created.getId(),"assessment.attempt.started");
+  return attemptResponse(created);
+ }
  @Transactional public AttemptResponse answer(String attemptId,String questionId,AnswerRequest r){var attempt=ownedAttempt(attemptId);if(attempt.getStatus()!=AttemptStatus.IN_PROGRESS)throw conflict("Attempt has already been submitted");var q=questions.findByIdAndAssessmentId(questionId,attempt.getAssessmentId()).orElseThrow(()->notFound("Question not found in this assessment"));var available=options.findAllByQuestionIdOrderByOrderAsc(questionId).stream().map(AssessmentOptionEntity::getId).collect(Collectors.toSet());if(!available.containsAll(r.selectedOptionIds()))bad("Selected option does not belong to this question");if(q.getType()!=QuestionType.MULTIPLE_CHOICE&&r.selectedOptionIds().size()!=1)bad("This question requires exactly one option");var existing=answers.findByAttemptIdAndQuestionId(attemptId,questionId);var answer=existing.map(x->{x.update(r.selectedOptionIds(),clock.instant());return x;}).orElseGet(()->new AssessmentAnswerEntity(attemptId,questionId,r.selectedOptionIds(),clock.instant()));answers.save(answer);return attemptResponse(attempt);}
  @Transactional public AttemptResponse submit(String attemptId){var attempt=ownedAttempt(attemptId);if(attempt.getStatus()==AttemptStatus.SUBMITTED)return attemptResponse(attempt);var qs=questions.findAllByAssessmentIdOrderByOrderAsc(attempt.getAssessmentId());int total=0,earned=0;for(var q:qs){total+=q.getPoints();Set<String> correct=options.findAllByQuestionIdOrderByOrderAsc(q.getId()).stream().filter(AssessmentOptionEntity::isCorrect).map(AssessmentOptionEntity::getId).collect(Collectors.toSet());Set<String> selected=answers.findByAttemptIdAndQuestionId(attemptId,q.getId()).map(AssessmentAnswerEntity::getSelectedOptionIds).orElse(Set.of());if(!correct.isEmpty()&&selected.equals(correct))earned+=q.getPoints();}if(total<=0)bad("Assessment has no scorable points");var a=assessment(attempt.getAssessmentId());int percent=(int)Math.round(earned*100.0/total);attempt.submit(earned,total,percent,percent>=a.getPassingScorePercent(),clock.instant());attempts.save(attempt);recordEvent("ASSESSMENT_ATTEMPT",attempt.getId(),"assessment.attempt.submitted");return attemptResponse(attempt);}
  @Transactional(readOnly=true) public AttemptResponse getAttempt(String id){return attemptResponse(ownedAttempt(id));}
@@ -186,5 +204,11 @@ public class AssessmentService {
  private void bad(String message){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,message);}
  private ResponseStatusException conflict(String message){return new ResponseStatusException(HttpStatus.CONFLICT,message);}
  private ResponseStatusException notFound(String message){return new ResponseStatusException(HttpStatus.NOT_FOUND,message);}
+ private String normalizeOfferingId(String value){
+  if(value==null||value.isBlank())return null;
+  String normalized=value.trim();
+  try{java.util.UUID.fromString(normalized);}catch(IllegalArgumentException ex){bad("Invalid classroom offering ID");}
+  return normalized;
+ }
  private String normalize(String s){return s==null||s.isBlank()?null:s.trim();}
 }
