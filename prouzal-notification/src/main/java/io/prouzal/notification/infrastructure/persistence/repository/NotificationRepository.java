@@ -19,7 +19,7 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
  long countByRecipientSubjectAndStatus(String subject, NotificationStatus status);
 
  @Lock(LockModeType.PESSIMISTIC_WRITE)
- @Query("select n from NotificationEntity n where (n.status = io.prouzal.notification.domain.model.NotificationStatus.PENDING and n.nextAttemptAt is null) or (n.status = io.prouzal.notification.domain.model.NotificationStatus.FAILED and n.nextAttemptAt is not null and n.nextAttemptAt <= :now) order by n.createdAt asc")
+ @Query("select n from NotificationEntity n where (n.status = io.prouzal.notification.domain.model.NotificationStatus.PENDING and n.nextAttemptAt is null) or (n.status = io.prouzal.notification.domain.model.NotificationStatus.FAILED and n.nextAttemptAt is not null and n.nextAttemptAt <= :now) order by n.createdAt asc, n.id asc")
  List<NotificationEntity> lockDue(@Param("now") Instant now, Pageable pageable);
 
  @Modifying
