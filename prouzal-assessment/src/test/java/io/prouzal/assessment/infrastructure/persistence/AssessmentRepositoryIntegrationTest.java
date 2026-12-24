@@ -52,6 +52,33 @@ class AssessmentRepositoryIntegrationTest {
   assertThat(result).hasSize(1);
   assertThat(result.getContent().getFirst().getTitle()).isEqualTo("100%_ Java");
  }
+ @Test void aggregatesBestSubmittedAttemptPerLearnerAndAssessmentWithoutReturningIdentity(){
+  Instant from=NOW.minusSeconds(3600),to=NOW.plusSeconds(3600);
+  var first=assessments.saveAndFlush(new AssessmentEntity("course-a","Java Basics",null,60,3,NOW));
+  var second=assessments.saveAndFlush(new AssessmentEntity("course-a","Java Advanced",null,70,3,NOW));
+  var low=new AssessmentAttemptEntity(first.getId(),"learner-one",from.plusSeconds(10));
+  low.submit(4,10,40,false,from.plusSeconds(100));
+  var best=new AssessmentAttemptEntity(first.getId(),"learner-one",from.plusSeconds(20));
+  best.submit(8,10,80,true,from.plusSeconds(200));
+  var otherLearner=new AssessmentAttemptEntity(first.getId(),"learner-two",from.plusSeconds(30));
+  otherLearner.submit(5,10,50,false,from.plusSeconds(300));
+  var secondAssessment=new AssessmentAttemptEntity(second.getId(),"learner-one",from.plusSeconds(40));
+  secondAssessment.submit(9,10,90,true,from.plusSeconds(400));
+  var outsideRange=new AssessmentAttemptEntity(first.getId(),"learner-three",from.minusSeconds(100));
+  outsideRange.submit(10,10,100,true,from.minusSeconds(50));
+  attempts.saveAllAndFlush(java.util.List.of(low,best,otherLearner,secondAssessment,outsideRange));
+
+  var result=attempts.summarizeCoursePerformance(from,to);
+
+  assertThat(result).hasSize(1);
+  var summary=result.getFirst();
+  assertThat(summary.getCourseId()).isEqualTo("course-a");
+  assertThat(summary.getAssessmentCount()).isEqualTo(2);
+  assertThat(summary.getBestAttemptCount()).isEqualTo(3);
+  assertThat(summary.getPassedAttemptCount()).isEqualTo(2);
+  assertThat(summary.getAverageScorePercent()).isEqualByComparingTo("73.3333333333333333");
+ }
+
  @Test void persistsSelectedOptionIdsForAttemptAnswers(){
   var assessment=assessments.saveAndFlush(new AssessmentEntity("course-a","Java Basics",null,70,2,NOW));
   var attempt=attempts.saveAndFlush(new AssessmentAttemptEntity(assessment.getId(),"learner-subject",NOW));
