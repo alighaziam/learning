@@ -13,6 +13,7 @@ import { HomeworkComponent } from './pages/homework.component';
 import { TeacherHomeworkComponent } from './pages/teacher-homework.component';
 import { TeacherScheduleComponent } from './pages/teacher-schedule.component';
 import { TeacherAttendanceComponent } from './pages/teacher-attendance.component';
+import { TeacherGradebookComponent } from './pages/teacher-gradebook.component';
 
 const protectedRoutes: Routes = [
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
@@ -20,6 +21,7 @@ const protectedRoutes: Routes = [
   { path: 'homework', component: HomeworkComponent, title: 'تکلیف‌ها | پروزال' },
   { path: 'teacher/homework', component: TeacherHomeworkComponent, title: 'کلاس‌ها و تکالیف من | پروزال' },
   { path: 'teacher/attendance', component: TeacherAttendanceComponent, title: 'حضور و غیاب کلاس‌ها | پروزال' },
+  { path: 'teacher/gradebook', component: TeacherGradebookComponent, title: 'دفتر نمرات کلاس | پروزال' },
   { path: 'teacher/schedule', component: TeacherScheduleComponent, title: 'برنامه هفتگی من | پروزال' },
   { path: 'academic', component: AcademicManagementComponent, title: 'سال تحصیلی و کلاس‌ها | پروزال' },
   { path: 'games', component: GamesComponent, title: 'شهر بازی | پروزال' },
