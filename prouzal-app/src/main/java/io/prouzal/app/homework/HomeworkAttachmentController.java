@@ -55,6 +55,16 @@ public class HomeworkAttachmentController {
         return metadata(homeworkId, learner);
     }
 
+    @GetMapping("/me/courses/{courseId}/homework/{homeworkId}/attachment/metadata")
+    public AttachmentMetadata metadataForLearner(@PathVariable String courseId, @PathVariable String homeworkId,
+                                                   JwtAuthenticationToken authentication) {
+        String learner = requireLearnerAccess(courseId, authentication);
+        validateId(homeworkId);
+        Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_HOMEWORK WHERE ID=? AND COURSE_ID=?", Integer.class, homeworkId, courseId);
+        if (exists == null || exists == 0) throw new ResponseStatusException(NOT_FOUND);
+        return metadata(homeworkId, learner);
+    }
+
     @GetMapping("/me/courses/{courseId}/homework/{homeworkId}/attachment")
     public ResponseEntity<byte[]> downloadForLearner(@PathVariable String courseId, @PathVariable String homeworkId,
                                                       JwtAuthenticationToken authentication) {
