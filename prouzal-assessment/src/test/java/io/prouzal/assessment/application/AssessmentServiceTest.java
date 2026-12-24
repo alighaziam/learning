@@ -159,6 +159,28 @@ class AssessmentServiceTest {
   verify(attempts,never()).save(any(AssessmentAttemptEntity.class));
   verifyNoInteractions(assessments,questions,options,answers);
  }
+
+ @Test void capturesEnrollmentOfferingOnNewAssessmentAttempt(){
+  String assessmentId="assessment-offering",subject="learner-subject";
+  String offeringId="f4f4f4f4-1111-4111-8111-f4f4f4f4f4f4";
+  var assessment=new AssessmentEntity("course-1","Classroom assessment",null,70,3,NOW);assessment.publish(NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(assessments.findByIdForUpdate(assessmentId)).thenReturn(Optional.of(assessment));
+  when(courses.isPublished("course-1")).thenReturn(true);
+  when(enrollments.canAccess(subject,"course-1")).thenReturn(true);
+  when(enrollments.offeringId(subject,"course-1")).thenReturn(Optional.of(offeringId));
+  when(attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId)).thenReturn(0L);
+  when(questions.countByAssessmentId(assessmentId)).thenReturn(1L);
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  var result=service.startAttempt(assessmentId);
+
+  var captor=org.mockito.ArgumentCaptor.forClass(AssessmentAttemptEntity.class);
+  verify(attempts).save(captor.capture());
+  assertThat(captor.getValue().getOfferingId()).isEqualTo(offeringId);
+  assertThat(result.status()).isEqualTo(AttemptStatus.IN_PROGRESS);
+ }
+
  @Test void refusesToStartAnAttemptWhenLearnerReachedTheConfiguredLimit(){
   String assessmentId="assessment-limit",subject="learner-subject";
   var assessment=new AssessmentEntity("course-1","Java Basics",null,70,2,NOW);assessment.publish(NOW);
