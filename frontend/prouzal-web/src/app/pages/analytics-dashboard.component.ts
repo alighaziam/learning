@@ -17,7 +17,8 @@ interface CoursePerformance {
 interface CourseEnrollmentPerformance {
   courseId: string; courseTitle: string; totalEnrollments: number; activeEnrollments: number;
   completedEnrollments: number; cancelledEnrollments: number; newEnrollmentsInPeriod: number;
-  enrollmentsWithProgressInPeriod: number;
+  enrollmentsWithProgressInPeriod: number; completionRatePercent: number | null;
+  progressActivityRatePercent: number | null;
 }
 interface CourseAttendancePerformance {
   courseId: string; courseTitle: string; manualAttendanceSessions: number; manualMarkedRecords: number;
@@ -91,15 +92,17 @@ interface CourseAttendancePerformance {
         @if(enrollmentPerformance().length){
           <section class="panel table-panel performance-panel" dir="rtl">
             <div class="panel-heading"><div><h2>وضعیت ثبت‌نام و مشارکت دوره‌ها</h2><p>موجودی ثبت‌نام‌ها و فعالیت آموزشی در بازه انتخابی</p></div><span class="record-count">{{number(enrollmentPerformance().length)}} دوره</span></div>
-            <div class="table-scroll"><table><thead><tr><th>دوره</th><th>کل ثبت‌نام‌ها</th><th>فعال</th><th>تکمیل‌شده</th><th>لغوشده</th><th>ثبت‌نام اولیه در بازه</th><th>دارای فعالیت در بازه</th></tr></thead><tbody>
+            <div class="table-scroll"><table><thead><tr><th>دوره</th><th>کل ثبت‌نام‌ها</th><th>فعال</th><th>تکمیل‌شده</th><th>لغوشده</th><th>ثبت‌نام اولیه در بازه</th><th>دارای فعالیت در بازه</th><th>نرخ تکمیل فعلی</th><th>نرخ فعالیت در بازه</th></tr></thead><tbody>
               @for(course of enrollmentPerformance();track course.courseId){
                 <tr><td>{{course.courseTitle}}</td><td><strong>{{number(course.totalEnrollments)}}</strong></td>
                   <td>{{number(course.activeEnrollments)}}</td><td>{{number(course.completedEnrollments)}}</td>
                   <td>{{number(course.cancelledEnrollments)}}</td><td>{{number(course.newEnrollmentsInPeriod)}}</td>
-                  <td><span class="pass-rate">{{number(course.enrollmentsWithProgressInPeriod)}}</span></td></tr>
+                  <td><span class="pass-rate">{{number(course.enrollmentsWithProgressInPeriod)}}</span></td>
+                  <td><strong>{{percent(course.completionRatePercent)}}</strong></td>
+                  <td><span class="pass-rate">{{percent(course.progressActivityRatePercent)}}</span></td></tr>
               }
             </tbody></table></div>
-            <p class="metric-note">وضعیت ثبت‌نام‌ها موجودی فعلی است و به بازه زمانی محدود نمی‌شود. «ثبت‌نام اولیه در بازه» بر اساس تاریخ ثبت‌نام اصلی محاسبه می‌شود و فعال‌سازی مجدد را شامل نمی‌شود. «دارای فعالیت» تعداد ثبت‌نام‌های غیرلغوشده‌ای است که حداقل یک رکورد پیشرفت درس در بازه انتخابی به‌روزرسانی کرده‌اند؛ این شاخص تعداد افراد یکتا نیست.</p>
+            <p class="metric-note">وضعیت ثبت‌نام‌ها موجودی فعلی است و به بازه زمانی محدود نمی‌شود. «نرخ تکمیل فعلی» برابر ثبت‌نام‌های تکمیل‌شده تقسیم بر مجموع ثبت‌نام‌های فعال و تکمیل‌شده فعلی است؛ لغوشده‌ها از مخرج حذف شده‌اند. «نرخ فعالیت در بازه» سهم ثبت‌نام‌های غیرلغوشده فعلی است که حداقل یک رکورد پیشرفت درس در بازه انتخابی به‌روزرسانی کرده‌اند. این دو شاخص، وضعیت فعلی ثبت‌نام‌ها را نشان می‌دهند و snapshot تاریخی یا نرخ تکمیل یک cohort در پایان بازه نیستند. «ثبت‌نام اولیه در بازه» بر اساس تاریخ ثبت‌نام اصلی محاسبه می‌شود و فعال‌سازی مجدد را شامل نمی‌شود.</p>
           </section>
         } @else if(enrollmentPerformanceLoaded()){
           <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>برای این بازه ثبت‌نامی وجود ندارد</strong><p>پس از ثبت‌نام دانش‌آموزان، وضعیت دوره‌ها در این بخش نمایش داده می‌شود.</p></div></section>
@@ -155,7 +158,7 @@ interface CourseAttendancePerformance {
             </tbody></table></div>
           } @else {<p class="empty-inline">داده‌ای برای نمایش وجود ندارد.</p>}
         </section>
-        <p class="footnote" dir="rtl">این گزارش بر اساس زمان دریافت رویداد محاسبه می‌شود و داده هویتی دانش‌آموزان را نمایش نمی‌دهد. «ثبت‌نام‌های دارای فعالیت» تعداد شناسه‌های ثبت‌نام دارای حداقل یک رویداد پیشرفت است، نه تعداد افراد یکتا. رویدادهای تکمیل در بازه ممکن است مربوط به ثبت‌نام‌های قدیمی‌تر باشند؛ بنابراین نسبت تکمیل به ثبت‌نام، نرخ تبدیل هم‌گروهی محسوب نمی‌شود. میانگین نمره، رتبه‌بندی دوره‌ها، حضور واقعی کلاس و درآمد در این نسخه محاسبه نمی‌شوند.</p>
+        <p class="footnote" dir="rtl">این گزارش بر اساس زمان دریافت رویداد محاسبه می‌شود و داده هویتی دانش‌آموزان را نمایش نمی‌دهد. شاخص‌های نرخ تکمیل و فعالیت دوره، snapshot فعلی ثبت‌نام‌ها هستند و نباید به‌عنوان وضعیت تاریخی در پایان بازه یا نرخ تکمیل cohort تفسیر شوند. «ثبت‌نام‌های دارای فعالیت» در شاخص رویدادی، تعداد شناسه‌های ثبت‌نام دارای حداقل یک رویداد پیشرفت است، نه تعداد افراد یکتا. میانگین نمره فردی، رتبه‌بندی معلم و درآمد در این نسخه محاسبه نمی‌شوند.</p>
       }
     }
   `,
