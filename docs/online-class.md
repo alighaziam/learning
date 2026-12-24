@@ -20,8 +20,8 @@ These map to `prouzal.livekit.url`, `prouzal.livekit.api-key`, and `prouzal.live
 
 ## APIs
 - `POST /api/v1/teacher/classes/{classId}/online-sessions`
-- `GET /api/v1/teacher/online-sessions?page=&size=`
-- `GET /api/v1/me/online-sessions?page=&size=`
+- `GET /api/v1/teacher/online-class-options?page=&size=&q=`\n- `GET /api/v1/teacher/online-sessions?page=&size=&q=`
+- `GET /api/v1/me/online-sessions?page=&size=&q=`
 - `POST /api/v1/teacher/online-sessions/{sessionId}/start`
 - `POST /api/v1/teacher/online-sessions/{sessionId}/end`
 - `POST /api/v1/online-sessions/{sessionId}/join`
@@ -29,4 +29,4 @@ These map to `prouzal.livekit.url`, `prouzal.livekit.api-key`, and `prouzal.live
 - `GET /api/v1/teacher/online-sessions/{sessionId}/participants`
 
 ## Current boundaries and follow-up
-This slice provides scheduling, role-scoped room access, browser audio/video, microphone/camera controls, real-time room chat, a shared freehand whiteboard, participant presence, and automatic attendance based on accumulated connection duration. The current whiteboard is a basic shared drawing surface (no shapes, undo/history, or file export). It does not yet provide recording/recording playback, chat moderation, breakout rooms, parent observer access, or automated reconnect/network-quality recovery. Recording should be added only after storage retention, consent, and access policy are decided.
+This slice provides scheduling, role-scoped room access, browser audio/video, microphone/camera controls, real-time room chat, a shared freehand whiteboard, participant presence, and automatic attendance based on accumulated connection duration. The shared whiteboard supports freehand strokes, undo, synchronized snapshots for reconnecting participants, and PNG export. Session lists provide database-backed title search and pagination; teachers choose from their assigned classes and published course assignments by display name. LiveKit reconnect events and connection quality are surfaced in the room UI.\n\nRecording and playback are intentionally gated until school-approved retention, deletion, parental/learner consent, and access policies are defined. Parent observer access is also gated until the parent-to-learner relationship model is approved. Breakout rooms and server-enforced chat moderation remain separate enhancements; chat currently uses the authenticated LiveKit room data channel and is not a moderated/persisted messaging service.
