@@ -15,13 +15,13 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/admin")
-@PreAuthorize("hasRole('ADMIN')")
+@RequestMapping("/api/v1")
 public class AcademicStructureController {
     private final JdbcTemplate jdbc;
     public AcademicStructureController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    @PostMapping("/academic-years")
+    @PostMapping("/admin/academic-years")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public AcademicYear createYear(@Valid @RequestBody CreateYear request) {
         if (!request.endsOn().isAfter(request.startsOn())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End date must be after start date");
@@ -35,13 +35,15 @@ public class AcademicStructureController {
         return new AcademicYear(id, request.title().trim(), request.startsOn(), request.endsOn(), "PLANNED");
     }
 
-    @GetMapping("/academic-years")
+    @GetMapping("/admin/academic-years")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<AcademicYear> years() {
         return jdbc.query("SELECT ID,TITLE,STARTS_ON,ENDS_ON,STATUS FROM SCHOOL_ACADEMIC_YEARS ORDER BY STARTS_ON DESC FETCH FIRST 100 ROWS ONLY",
                 (r,n) -> new AcademicYear(r.getString(1),r.getString(2),r.getDate(3).toLocalDate(),r.getDate(4).toLocalDate(),r.getString(5)));
     }
 
-    @PatchMapping("/academic-years/{yearId}/status")
+    @PatchMapping("/admin/academic-years/{yearId}/status")
+    @PreAuthorize("hasRole('ADMIN')")
     public AcademicYear changeYearStatus(@PathVariable String yearId, @Valid @RequestBody ChangeYearStatus request) {
         validateId(yearId);
         if (jdbc.update("UPDATE SCHOOL_ACADEMIC_YEARS SET STATUS=? WHERE ID=?", request.status(), yearId) == 0)
@@ -50,7 +52,8 @@ public class AcademicStructureController {
                 (r,n) -> new AcademicYear(r.getString(1),r.getString(2),r.getDate(3).toLocalDate(),r.getDate(4).toLocalDate(),r.getString(5)), yearId);
     }
 
-    @PostMapping("/academic-years/{yearId}/classes")
+    @PostMapping("/admin/academic-years/{yearId}/classes")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public Classroom createClass(@PathVariable String yearId, @Valid @RequestBody CreateClass request) {
         validateId(yearId);
@@ -66,14 +69,16 @@ public class AcademicStructureController {
         return new Classroom(id, yearId, request.title().trim(), request.gradeCode().trim(), request.capacity(), 0, 0);
     }
 
-    @GetMapping("/academic-years/{yearId}/classes")
+    @GetMapping("/admin/academic-years/{yearId}/classes")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<Classroom> classes(@PathVariable String yearId) {
         validateId(yearId);
         return jdbc.query("SELECT c.ID,c.ACADEMIC_YEAR_ID,c.TITLE,c.GRADE_CODE,c.CAPACITY,(SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=c.ID AND m.MEMBER_ROLE='TEACHER'),(SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=c.ID AND m.MEMBER_ROLE='LEARNER') FROM SCHOOL_CLASSROOMS c WHERE c.ACADEMIC_YEAR_ID=? ORDER BY c.GRADE_CODE,c.TITLE FETCH FIRST 100 ROWS ONLY",
                 (r,n) -> new Classroom(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getInt(5),r.getInt(6),r.getInt(7)), yearId);
     }
 
-    @PostMapping("/classes/{classId}/members")
+    @PostMapping("/admin/classes/{classId}/members")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public Member addMember(@PathVariable String classId, @Valid @RequestBody AddMember request) {
@@ -100,7 +105,8 @@ public class AcademicStructureController {
         return new Member(id, classId, request.userSubject().trim(), request.role());
     }
 
-    @GetMapping("/classes/{classId}/members")
+    @GetMapping("/admin/classes/{classId}/members")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<Member> members(@PathVariable String classId, @RequestParam(required=false) String role) {
         validateId(classId);
         if (jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOMS WHERE ID=?", Integer.class, classId) == 0)
@@ -113,7 +119,8 @@ public class AcademicStructureController {
                 (r,n) -> new Member(r.getString(1),r.getString(2),r.getString(3),r.getString(4)), classId, role);
     }
 
-    @DeleteMapping("/classes/{classId}/members/{memberId}")
+    @DeleteMapping("/admin/classes/{classId}/members/{memberId}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeMember(@PathVariable String classId, @PathVariable String memberId) {
         validateId(classId); validateId(memberId);

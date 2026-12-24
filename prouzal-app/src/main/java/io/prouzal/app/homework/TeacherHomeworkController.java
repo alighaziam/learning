@@ -32,29 +32,36 @@ public class TeacherHomeworkController {
     }
 
     @GetMapping("/courses/{courseId}/homework")
-    public List<HomeworkSummary> homework(@PathVariable String courseId, JwtAuthenticationToken authentication) {
+    public PageResult<HomeworkSummary> homework(@PathVariable String courseId, @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size, JwtAuthenticationToken authentication) {
         validateId(courseId);
+        validatePage(page, size);
         String teacher = subject(authentication);
         if (!courses.isPublished(courseId) || !teachesCourse(teacher, courseId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        return jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,h.CREATED_AT FROM SCHOOL_HOMEWORK h WHERE h.COURSE_ID=? ORDER BY h.CREATED_AT DESC FETCH FIRST 100 ROWS ONLY",
+        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_HOMEWORK h WHERE h.COURSE_ID=?", Long.class, courseId);
+        List<HomeworkSummary> items = jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,h.CREATED_AT FROM SCHOOL_HOMEWORK h WHERE h.COURSE_ID=? ORDER BY h.CREATED_AT DESC,h.ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
                 (row, number) -> new HomeworkSummary(row.getString(1), row.getString(2), row.getString(3),
                         row.getString(4), row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(),
-                        row.getTimestamp(6).toInstant()), courseId);
+                        row.getTimestamp(6).toInstant()), courseId, (long) page * size, size);
+        return new PageResult<>(items, page, size, total == null ? 0 : total);
     }
 
     @GetMapping("/homework/{homeworkId}/submissions")
-    public List<Submission> submissions(@PathVariable String homeworkId, JwtAuthenticationToken authentication) {
+    public PageResult<Submission> submissions(@PathVariable String homeworkId, @RequestParam String classId, @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size, JwtAuthenticationToken authentication) {
         validateId(homeworkId);
+        validateId(classId);
+        validatePage(page, size);
         String teacher = subject(authentication);
-        return jdbc.query("SELECT s.ID,s.LEARNER_SUBJECT,s.ANSWER_TEXT,s.SUBMITTED_AT,s.SCORE,s.MAX_SCORE,s.FEEDBACK,s.REVIEWED_AT,s.REVIEWED_BY " +
-                        "FROM SCHOOL_HOMEWORK_SUBMISSIONS s JOIN SCHOOL_HOMEWORK h ON h.ID=s.HOMEWORK_ID " +
+        String filter = " FROM SCHOOL_HOMEWORK_SUBMISSIONS s JOIN SCHOOL_HOMEWORK h ON h.ID=s.HOMEWORK_ID " +
                         "WHERE h.ID=? AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_COURSES cc JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
-                        "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID WHERE cc.COURSE_ID=h.COURSE_ID " +
-                        "AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER') " +
-                        "ORDER BY s.SUBMITTED_AT DESC FETCH FIRST 500 ROWS ONLY",
-                (row, number) -> toSubmission(row), homeworkId, teacher);
+                        "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID WHERE cc.COURSE_ID=h.COURSE_ID AND cc.CLASSROOM_ID=? " +
+                        "AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER')";
+        Long total = jdbc.queryForObject("SELECT COUNT(*)" + filter, Long.class, homeworkId, classId, teacher);
+        List<Submission> items = jdbc.query("SELECT s.ID,s.LEARNER_SUBJECT,s.ANSWER_TEXT,s.SUBMITTED_AT,s.SCORE,s.MAX_SCORE,s.FEEDBACK,s.REVIEWED_AT,s.REVIEWED_BY" + filter +
+                        " ORDER BY s.SUBMITTED_AT DESC,s.ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+                (row, number) -> toSubmission(row), homeworkId, classId, teacher, (long) page * size, size);
+        return new PageResult<>(items, page, size, total == null ? 0 : total);
     }
 
     @PutMapping("/homework/{homeworkId}/submissions/{submissionId}/review")
@@ -79,6 +86,10 @@ public class TeacherHomeworkController {
         if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return jdbc.queryForObject("SELECT ID,LEARNER_SUBJECT,ANSWER_TEXT,SUBMITTED_AT,SCORE,MAX_SCORE,FEEDBACK,REVIEWED_AT,REVIEWED_BY FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE ID=?",
                 (row, number) -> toSubmission(row), submissionId);
+    }
+
+    private void validatePage(int page, int size) {
+        if (page < 0 || size < 1 || size > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid page or size");
     }
 
     private boolean teachesCourse(String teacher, String courseId) {
@@ -107,6 +118,7 @@ public class TeacherHomeworkController {
                                    @NotNull @DecimalMin("0.01") @Digits(integer=6, fraction=2) BigDecimal maxScore,
                                    @Size(max=2000) String feedback) {}
     public record HomeworkSummary(String id, String courseId, String title, String description, Instant dueAt, Instant createdAt) {}
+    public record PageResult<T>(List<T> items, int page, int size, long totalElements) {}
     public record Submission(String id, String learnerSubject, String answer, Instant submittedAt, BigDecimal score,
                              BigDecimal maxScore, String feedback, Instant reviewedAt, String reviewedBy) {}
 }

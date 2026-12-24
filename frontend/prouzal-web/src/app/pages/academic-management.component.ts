@@ -56,6 +56,7 @@ interface ClassCourse { courseId:string; title:string; slug:string; status:strin
             @if(selectedClass()?.id===room.id){
               <div class="roster">
                 <h4>درس‌های اختصاص‌یافته به کلاس</h4>
+                <p role="note">عضویت در کلاس و اختصاص درس، ثبت‌نام دانش‌آموز در دوره را ایجاد نمی‌کند. برای دسترسی به درس و تکالیف، دانش‌آموز باید جداگانه در دوره ثبت‌نام شود.</p>
                 <form class="form-grid" (submit)="searchCourses(courseQuery.value); $event.preventDefault()">
                   <label>جست‌وجوی درس منتشرشده<input #courseQuery maxlength="180" placeholder="نام درس"></label>
                   <button class="btn btn-quiet" [disabled]="loading()">جست‌وجوی درس</button>

@@ -8,6 +8,8 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -17,6 +19,13 @@ import static org.mockito.Mockito.*;
 class TeacherClassroomAccessTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final AcademicStructureController controller = new AcademicStructureController(jdbc);
+
+    @Test
+    void teacherRoutesAreOutsideAdminPrefixAndAdminRoutesRequireAdmin() throws Exception {
+        assertThat(AcademicStructureController.class.getAnnotation(RequestMapping.class).value()).containsExactly("/api/v1");
+        assertThat(AcademicStructureController.class.getMethod("years").getAnnotation(PreAuthorize.class).value()).isEqualTo("hasRole('ADMIN')");
+        assertThat(AcademicStructureController.class.getMethod("teacherClasses", JwtAuthenticationToken.class).getAnnotation(PreAuthorize.class).value()).isEqualTo("hasRole('TEACHER')");
+    }
 
     private JwtAuthenticationToken authentication(String subject) {
         Jwt jwt = mock(Jwt.class);

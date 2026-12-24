@@ -47,7 +47,7 @@ public class HomeworkController {
         String id = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO SCHOOL_HOMEWORK (ID,COURSE_ID,TITLE,DESCRIPTION,CREATED_AT,DUE_AT) VALUES (?,?,?,?,SYSTIMESTAMP,?)",
                 id, courseId, request.title().trim(), request.description().trim(), request.dueAt() == null ? null : Timestamp.from(request.dueAt()));
-        return new Homework(id, courseId, request.title().trim(), request.description().trim(), request.dueAt(), null);
+        return new Homework(id, courseId, request.title().trim(), request.description().trim(), request.dueAt(), null, null, null, null, null);
     }
 
     @GetMapping("/admin/courses/{courseId}/homework")
@@ -56,7 +56,7 @@ public class HomeworkController {
         requireCourse(courseId);
         return jdbc.query("SELECT ID,COURSE_ID,TITLE,DESCRIPTION,DUE_AT FROM SCHOOL_HOMEWORK WHERE COURSE_ID=? ORDER BY CREATED_AT DESC FETCH FIRST 100 ROWS ONLY",
                 (row, number) -> new Homework(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
-                        row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(), null), courseId);
+                        row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(), null, null, null, null, null), courseId);
     }
 
     @GetMapping("/admin/homework/{homeworkId}/submissions")
@@ -92,9 +92,9 @@ public class HomeworkController {
     @GetMapping("/me/courses/{courseId}/homework")
     public List<Homework> learnerList(@PathVariable String courseId, JwtAuthenticationToken authentication) {
         String subject = requireAccess(courseId, authentication);
-        return jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,s.ANSWER_TEXT FROM SCHOOL_HOMEWORK h LEFT JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=h.ID AND s.LEARNER_SUBJECT=? WHERE h.COURSE_ID=? ORDER BY h.CREATED_AT DESC FETCH FIRST 100 ROWS ONLY",
+        return jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,s.ANSWER_TEXT,s.SCORE,s.MAX_SCORE,s.FEEDBACK,s.REVIEWED_AT FROM SCHOOL_HOMEWORK h LEFT JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=h.ID AND s.LEARNER_SUBJECT=? WHERE h.COURSE_ID=? ORDER BY h.CREATED_AT DESC FETCH FIRST 100 ROWS ONLY",
                 (row, number) -> new Homework(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
-                        row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(), row.getString(6)), subject, courseId);
+                        row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(), row.getString(6), row.getBigDecimal(7), row.getBigDecimal(8), row.getString(9), row.getTimestamp(10) == null ? null : row.getTimestamp(10).toInstant()), subject, courseId);
     }
 
     @PutMapping("/me/courses/{courseId}/homework/{homeworkId}/submission")
@@ -134,7 +134,7 @@ public class HomeworkController {
     public record ReviewSubmission(@NotNull @DecimalMin("0.00") @Digits(integer=6, fraction=2) BigDecimal score,
                                    @NotNull @DecimalMin("0.01") @Digits(integer=6, fraction=2) BigDecimal maxScore,
                                    @Size(max=2000) String feedback) {}
-    public record Homework(String id, String courseId, String title, String description, Instant dueAt, String answer) {}
+    public record Homework(String id, String courseId, String title, String description, Instant dueAt, String answer, BigDecimal score, BigDecimal maxScore, String feedback, Instant reviewedAt) {}
     public record Submission(String id, String learnerSubject, String answer, Instant submittedAt, BigDecimal score,
                              BigDecimal maxScore, String feedback, Instant reviewedAt, String reviewedBy) {}
 }

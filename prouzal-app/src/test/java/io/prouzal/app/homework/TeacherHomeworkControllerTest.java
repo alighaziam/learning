@@ -25,20 +25,38 @@ class TeacherHomeworkControllerTest {
     private final String homeworkId = UUID.randomUUID().toString();
 
     @Test
+    void submissionsAreFilteredBySelectedClass() {
+        String classId = UUID.randomUUID().toString();
+        when(jdbc.queryForObject(contains("cc.CLASSROOM_ID=?"), eq(Long.class), eq(homeworkId), eq(classId), eq("teacher-1"))).thenReturn  (25L);
+        var result = controller.submissions(homeworkId, classId, 1, 10, authentication("teacher-1"));
+        assertThat(result.totalElements()).isEqualTo(25);
+        verify(jdbc).query(contains("cc.CLASSROOM_ID=?"), any(org.springframework.jdbc.core.RowMapper.class), eq(homeworkId), eq(classId), eq("teacher-1"), eq(10L), eq(10));
+    }
+
+    @Test
     void teacherCannotListHomeworkForUnassignedCourse() {
         when(courses.isPublished(courseId)).thenReturn(true);
         when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class), eq(courseId), eq("teacher-1")))
                 .thenReturn(0);
 
-        assertThatThrownBy(() -> controller.homework(courseId, authentication("teacher-1")))
+        assertThatThrownBy(() -> controller.homework(courseId, 0, 20, authentication("teacher-1")))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     @Test
     void rejectsInvalidCourseIdBeforeCallingDependencies() {
-        assertThatThrownBy(() -> controller.homework("bad-id", authentication("teacher-1")))
+        assertThatThrownBy(() -> controller.homework("bad-id", 0, 20, authentication("teacher-1")))
                 .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc, courses);
+    }
+
+    @Test
+    void rejectsInvalidPagination() {
+        assertThatThrownBy(() -> controller.homework(courseId, -1, 20, authentication("teacher-1")))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> controller.submissions(homeworkId, UUID.randomUUID().toString(), 0, 101, authentication("teacher-1")))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
         verifyNoInteractions(jdbc, courses);
     }
 
