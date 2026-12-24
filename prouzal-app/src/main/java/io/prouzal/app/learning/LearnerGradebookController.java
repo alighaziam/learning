@@ -41,11 +41,11 @@ public class LearnerGradebookController {
         if (term.length() > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search term must not exceed 100 characters");
         }
-        String filter = term.isEmpty() ? "" : " AND LOWER(c.TITLE) LIKE LOWER(?)";
+        String filter = term.isEmpty() ? "" : " AND LOWER(c.TITLE) LIKE LOWER(?) ESCAPE '\\'";
         Long total = term.isEmpty()
                 ? jdbc.queryForObject("SELECT COUNT(*) FROM LEARNING_ENROLLMENTS e WHERE e.LEARNER_SUBJECT=? AND e.STATUS<>'CANCELLED'", Long.class, subject)
                 : jdbc.queryForObject("SELECT COUNT(*) FROM LEARNING_ENROLLMENTS e LEFT JOIN CATALOG_COURSES c ON c.ID=e.COURSE_ID WHERE e.LEARNER_SUBJECT=? AND e.STATUS<>'CANCELLED'" + filter,
-                        Long.class, subject, "%" + term + "%");
+                        Long.class, subject, "%" + escapeLike(term) + "%");
 
         String sql = "WITH my_courses AS (" +
                 " SELECT e.COURSE_ID,e.STATUS ENROLLMENT_STATUS,e.UPDATED_AT,c.TITLE" +
@@ -77,14 +77,14 @@ public class LearnerGradebookController {
                 " NVL(ast.TOTAL_POINTS,0) ASSESSMENT_TOTAL_POINTS,ast.PERCENTAGE ASSESSMENT_PERCENTAGE" +
                 " FROM my_courses mc LEFT JOIN homework_stats hs ON hs.COURSE_ID=mc.COURSE_ID" +
                 " LEFT JOIN assessment_stats ast ON ast.COURSE_ID=mc.COURSE_ID" +
-                (term.isEmpty() ? "" : " WHERE LOWER(mc.TITLE) LIKE LOWER(?)") +
+                (term.isEmpty() ? "" : " WHERE LOWER(mc.TITLE) LIKE LOWER(?) ESCAPE '\\'") +
                 " ORDER BY mc.UPDATED_AT DESC,mc.COURSE_ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
 
         List<Object> parameters = new ArrayList<>();
         parameters.add(subject);
         parameters.add(subject);
         parameters.add(subject);
-        if (!term.isEmpty()) parameters.add("%" + term + "%");
+        if (!term.isEmpty()) parameters.add("%" + escapeLike(term) + "%");
         parameters.add((long) page * size);
         parameters.add(size);
         List<CourseGrade> items = jdbc.query(sql, (rs, row) -> new CourseGrade(
@@ -97,6 +97,10 @@ public class LearnerGradebookController {
         long totalElements = total == null ? 0 : total;
         int totalPages = (int) Math.ceil((double) totalElements / size);
         return new GradebookPage(items, page, size, totalElements, totalPages);
+    }
+
+    private String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     public record CourseGrade(String courseId, String courseTitle, String enrollmentStatus,
