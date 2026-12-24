@@ -109,4 +109,27 @@ class OnlineClassControllerTest {
         verifyNoInteractions(jdbc);
     }
 
+    @Test
+    void rejectsInvalidBreakoutSessionIdBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> controller.createBreakout("invalid",
+                new OnlineClassController.BreakoutRequest("گروه یک"), auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsInvalidBreakoutIdBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> controller.assignBreakoutMembers(classId, "invalid",
+                new OnlineClassController.BreakoutMembersRequest(java.util.List.of("learner-1")), auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsInvalidJoinSessionIdBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> controller.join("invalid", null, auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
 }
