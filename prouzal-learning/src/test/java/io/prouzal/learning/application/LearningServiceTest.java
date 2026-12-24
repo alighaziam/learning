@@ -48,8 +48,8 @@ class LearningServiceTest {
         service = new LearningService(enrollments, progress, learner, courses, lessons,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         enrollment = new EnrollmentEntity(LEARNER, COURSE, NOW);
-        when(learner.subject()).thenReturn(LEARNER);
-        when(enrollments.findByIdAndLearnerSubject(ENROLLMENT_ID, LEARNER))
+        lenient().when(learner.subject()).thenReturn(LEARNER);
+        lenient().when(enrollments.findByIdAndLearnerSubject(ENROLLMENT_ID, LEARNER))
                 .thenReturn(Optional.of(enrollment));
     }
 
@@ -88,6 +88,51 @@ class LearningServiceTest {
         service.record(ENROLLMENT_ID, new RecordLessonProgressRequest("lesson-1", 10, false));
 
         assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+    }
+
+    @Test
+    void combinesCourseEnrollmentStatusAndActivityWithoutExposingLearnerIdentity() {
+        var active = mock(EnrollmentRepository.CourseStatusCount.class);
+        when(active.getCourseId()).thenReturn("course-1");
+        when(active.getStatus()).thenReturn(EnrollmentStatus.ACTIVE);
+        when(active.getEnrollmentCount()).thenReturn(8L);
+        when(active.getNewEnrollmentCount()).thenReturn(3L);
+        var completed = mock(EnrollmentRepository.CourseStatusCount.class);
+        when(completed.getCourseId()).thenReturn("course-1");
+        when(completed.getStatus()).thenReturn(EnrollmentStatus.COMPLETED);
+        when(completed.getEnrollmentCount()).thenReturn(2L);
+        when(completed.getNewEnrollmentCount()).thenReturn(0L);
+        var cancelled = mock(EnrollmentRepository.CourseStatusCount.class);
+        when(cancelled.getCourseId()).thenReturn("course-1");
+        when(cancelled.getStatus()).thenReturn(EnrollmentStatus.CANCELLED);
+        when(cancelled.getEnrollmentCount()).thenReturn(1L);
+        when(cancelled.getNewEnrollmentCount()).thenReturn(1L);
+        when(enrollments.summarizeCourseEnrollmentStatus(NOW.minusSeconds(100), NOW))
+                .thenReturn(java.util.List.of(active, completed, cancelled));
+        var activity = mock(LessonProgressRepository.CourseProgressActivity.class);
+        when(activity.getCourseId()).thenReturn("course-1");
+        when(activity.getEnrollmentCount()).thenReturn(6L);
+        when(progress.summarizeCourseProgressActivity(NOW.minusSeconds(100), NOW, EnrollmentStatus.CANCELLED))
+                .thenReturn(java.util.List.of(activity));
+
+        var result = service.courseEnrollmentAnalytics(NOW.minusSeconds(100), NOW);
+
+        assertThat(result).singleElement().satisfies(summary -> {
+            assertThat(summary.courseId()).isEqualTo("course-1");
+            assertThat(summary.totalEnrollments()).isEqualTo(11);
+            assertThat(summary.activeEnrollments()).isEqualTo(8);
+            assertThat(summary.completedEnrollments()).isEqualTo(2);
+            assertThat(summary.cancelledEnrollments()).isEqualTo(1);
+            assertThat(summary.newEnrollmentsInPeriod()).isEqualTo(4);
+            assertThat(summary.enrollmentsWithProgressInPeriod()).isEqualTo(6);
+        });
+    }
+
+    @Test
+    void rejectsInvalidCourseEnrollmentAnalyticsRange() {
+        assertThatThrownBy(() -> service.courseEnrollmentAnalytics(NOW, NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(enrollments, progress);
     }
 
     private void stubProgressWrite(String lessonId) {

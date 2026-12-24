@@ -6,6 +6,7 @@ Admin APIs (all times are ISO-8601 instants and use the half-open interval [from
 - `GET /api/v1/admin/analytics/events?from={from}&to={to}`: total and per-type event counts.
 - `GET /api/v1/admin/analytics/education?from={from}&to={to}`: aggregate educational activity indicators.
 - `GET /api/v1/admin/analytics/assessment-performance?from={from}&to={to}`: course-level assessment outcomes; maximum interval is 366 days.
+- `GET /api/v1/admin/analytics/course-enrollments?from={from}&to={to}`: course-level enrollment snapshot and period activity; maximum interval is 366 days.
 
 Queue: `prouzal.analytics.events`; dead-letter queue: `prouzal.analytics.events.dead`. Both endpoints require the ADMIN role.
 
@@ -33,6 +34,18 @@ Transactional outbox producers currently emit metadata events for:
 
 The outbox row is written in the same database transaction as its business change. The publisher forwards event metadata through RabbitMQ; the Analytics consumer records only metadata and receive time. Duplicate broker deliveries are idempotent by event ID.
 
+## Course enrollment and engagement
+
+`GET /api/v1/admin/analytics/course-enrollments` composes Learning-owned enrollment and progress aggregates with course titles obtained from Catalog. The application analytics controller does not read Learning or Catalog tables directly.
+
+For each course, the response includes:
+- `totalEnrollments`: all retained enrollment records, including cancelled records.
+- `activeEnrollments`, `completedEnrollments`, and `cancelledEnrollments`: current status counts at query time; these are a current snapshot, not historical status as of the selected interval.
+- `newEnrollmentsInPeriod`: records whose original `ENROLLED_AT` falls within `[from,to)`. Reactivating a cancelled enrollment does not change `ENROLLED_AT`, so reactivations are not counted as new enrollments.
+- `enrollmentsWithProgressInPeriod`: distinct non-cancelled enrollment IDs with at least one lesson-progress row updated within `[from,to)`. This is an active-enrollment count, not a unique learner count or a count of all progress events.
+
+The selected interval is limited to 366 days. The Learning module performs the database aggregations and returns course-level totals only; learner subjects and enrollment IDs are not exposed.
+
 ## Course assessment performance
 
 `GET /api/v1/admin/analytics/assessment-performance` composes two bounded-context APIs: Assessment computes the score aggregate using only its own attempt and assessment tables; Catalog supplies course titles for the returned course IDs. The Analytics module does not read Assessment or Catalog tables directly.
@@ -48,6 +61,6 @@ Attempt selection is limited to attempts submitted within `[from,to)` and choose
 
 ## Scope and limitations
 
-These indicators are operational event aggregates and course-level best-attempt assessment summaries, not complete learning-outcome analytics. The current model cannot truthfully calculate current enrollment stock, unique learner counts, course completion rates, cohort conversion, learner-level rankings, attendance outcomes, or revenue. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are not included in analytics events.
+These indicators are operational event aggregates and course-level best-attempt assessment summaries, not complete learning-outcome analytics. The current model cannot truthfully calculate historical enrollment status snapshots, unique learner counts, cohort completion rates, learner-level rankings, attendance outcomes, or revenue. The course enrollment endpoint provides current status distribution and interval activity, but not a cohort conversion rate or course completion percentage. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are not included in analytics events.
 
 Retention, partitioning, rollups and operational monitoring are required before high-volume production use. Avoid adding payloads containing learner personal data to the analytics read model.
