@@ -124,7 +124,7 @@ export class AnalyticsDashboardComponent {
     const labels:Record<string,string>={
       'course.created':'ایجاد دوره','course.updated':'ویرایش دوره','course.published':'انتشار دوره','course.status.changed':'تغییر وضعیت دوره','course.archived':'بایگانی دوره',
       'lesson.created':'ایجاد درس','lesson.updated':'ویرایش درس','lesson.published':'انتشار درس','lesson.status.changed':'تغییر وضعیت درس','lesson.archived':'بایگانی درس',
-      'enrollment.created':'ثبت‌نام در دوره','enrollment.cancelled':'لغو ثبت‌نام','learning.progress.updated':'ثبت پیشرفت یادگیری','enrollment.completed':'تکمیل دوره',
+      'enrollment.created':'ثبت‌نام در دوره','enrollment.cancelled':'لغو ثبت‌نام','lesson.progress.recorded':'ثبت پیشرفت یادگیری','enrollment.completed':'تکمیل دوره',
       'assessment.created':'ایجاد آزمون','assessment.published':'انتشار آزمون','assessment.archived':'بایگانی آزمون','assessment.attempt.started':'شروع آزمون','assessment.attempt.submitted':'ارسال پاسخ آزمون',
       'invoice.created':'ایجاد صورتحساب','invoice.issued':'صدور صورتحساب','invoice.voided':'ابطال صورتحساب',
       'notification.requested':'درخواست ارسال اعلان','online.session.scheduled':'زمان‌بندی کلاس آنلاین','online.session.started':'شروع کلاس آنلاین','online.session.ended':'پایان کلاس آنلاین','online.breakout.created':'ایجاد اتاق گروهی','online.breakout.assignments.updated':'تغییر اعضای اتاق گروهی'
