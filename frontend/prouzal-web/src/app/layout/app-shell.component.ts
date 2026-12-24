@@ -21,6 +21,7 @@ import { AuthService } from '../core/auth.service';
             <a routerLink="/my-assessments" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">📝</span><span>آزمون‌های من</span></a>
             <a routerLink="/homework" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">📚</span><span>تکلیف‌ها</span></a>
           <a routerLink="/tutor" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">✦</span><span>یار تمرین ریاضی</span></a>
+          @if(auth.isAdmin){<div class="nav-caption">مدیریت مدرسه</div><a routerLink="/academic" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">🏫</span><span>سال تحصیلی و کلاس‌ها</span></a>}
           <div class="nav-caption">مدیریت کاربران</div>
           <a routerLink="/learners" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">♙</span><span>هنرجویان</span></a>
           @if(auth.isAdmin){<a routerLink="/access" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">⚿</span><span>کاربران و دسترسی‌ها</span></a>}

@@ -53,7 +53,7 @@ class UserProfileServiceTest {
     void provisionsProfileForFirstAuthenticatedLogin() {
         UserEntity user = new UserEntity("oidc-subject-1", "learner@example.com", "Learner", Instant.now());
         UserProfileResponse expected = new UserProfileResponse(
-                user.getId(), user.getEmail(), user.getDisplayName(), "ACTIVE",
+                user.getId(), "oidc-subject-1", user.getEmail(), user.getDisplayName(), "ACTIVE",
                 user.getCreatedAt(), user.getUpdatedAt());
 
         when(userRepository.findByExternalSubject("oidc-subject-1")).thenReturn(Optional.empty());
@@ -75,7 +75,7 @@ class UserProfileServiceTest {
                 .thenReturn(Optional.of(existing));
         when(userRepository.save(existing)).thenReturn(existing);
         when(userMapper.toResponse(existing)).thenReturn(new UserProfileResponse(
-                existing.getId(), "new@example.com", "Old Name", "ACTIVE",
+                existing.getId(), "oidc-subject-2", "new@example.com", "Old Name", "ACTIVE",
                 existing.getCreatedAt(), existing.getUpdatedAt()));
 
         UserProfileResponse response = service.getOrProvision(

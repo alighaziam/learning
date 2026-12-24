@@ -8,6 +8,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -25,8 +26,8 @@ class HomeworkControllerTest {
     @Test
     void rejectsUnenrolledLearnerBeforeReadingHomework() {
         when(courses.isPublished(courseId)).thenReturn(true);
-        var jwt = Jwt.withTokenValue("token").header("alg", "none").subject("student").issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
-        assertThatThrownBy(() -> controller.learnerList(courseId, new JwtAuthenticationToken(jwt)))
+        var jwt = jwt("student");
+        assertThatThrownBy(() -> controller.learnerList(courseId, jwt))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(404));
         verifyNoInteractions(jdbc);
@@ -36,5 +37,28 @@ class HomeworkControllerTest {
     void rejectsInvalidCourseWithoutDatabaseAccess() {
         assertThatThrownBy(() -> controller.learnerList("invalid", null)).isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(courses, enrollments, jdbc);
+    }
+
+    @Test
+    void rejectsReviewWhenScoreExceedsMaximum() {
+        var request = new HomeworkController.ReviewSubmission(new BigDecimal("11"), new BigDecimal("10"), "Good work");
+        assertThatThrownBy(() -> controller.review(UUID.randomUUID().toString(), UUID.randomUUID().toString(), request, jwt("teacher")))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(400));
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsReviewWithoutReviewerIdentity() {
+        var request = new HomeworkController.ReviewSubmission(new BigDecimal("8"), new BigDecimal("10"), "Good work");
+        assertThatThrownBy(() -> controller.review(UUID.randomUUID().toString(), UUID.randomUUID().toString(), request, null))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(401));
+        verifyNoInteractions(jdbc);
+    }
+
+    private static JwtAuthenticationToken jwt(String subject) {
+        var token = Jwt.withTokenValue("token").header("alg", "none").subject(subject).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
+        return new JwtAuthenticationToken(token);
     }
 }
