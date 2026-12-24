@@ -144,7 +144,7 @@ class LearningServiceTest {
         String offeringId = UUID.randomUUID().toString();
         when(courses.isPublished(COURSE)).thenReturn(true);
         when(offeringAccess.canEnroll(LEARNER, COURSE, offeringId)).thenReturn(true);
-        when(enrollments.findByLearnerSubjectAndCourseId(LEARNER, COURSE)).thenReturn(Optional.empty());
+        when(enrollments.findByLearnerSubjectAndCourseIdAndOfferingId(LEARNER, COURSE, offeringId)).thenReturn(Optional.empty());
         when(enrollments.save(any(EnrollmentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         var offeringService = new LearningService(enrollments, progress, learner, courses, lessons,
                 Clock.fixed(NOW, ZoneOffset.UTC), null, offeringAccess);
