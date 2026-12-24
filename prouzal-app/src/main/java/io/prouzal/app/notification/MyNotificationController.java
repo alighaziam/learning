@@ -31,14 +31,15 @@ public class MyNotificationController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             JwtAuthenticationToken authentication) {
+        if (page < 0 || size < 1 || size > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid page or size");
         String subject = subject(authentication);
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id")));
         var result = unreadOnly
-                ? notifications.findByRecipientSubjectAndStatusNotOrderByCreatedAtDesc(subject,
-                        io.prouzal.notification.domain.model.NotificationStatus.READ, pageable)
+                ? notifications.findByRecipientSubjectAndStatusOrderByCreatedAtDesc(subject,
+                        io.prouzal.notification.domain.model.NotificationStatus.SENT, pageable)
                 : notifications.findByRecipientSubjectOrderByCreatedAtDesc(subject, pageable);
-        long unread = notifications.countByRecipientSubjectAndStatusNot(subject,
-                io.prouzal.notification.domain.model.NotificationStatus.READ);
+        long unread = notifications.countByRecipientSubjectAndStatus(subject,
+                io.prouzal.notification.domain.model.NotificationStatus.SENT);
         return new NotificationPage(result.getContent().stream().map(n -> new NotificationItem(
                 n.getId(), n.getChannel(), n.getTemplateKey(), n.getPayload(), n.getStatus().name(),
                 n.getCreatedAt(), n.getSentAt(), n.getReadAt())).toList(),
