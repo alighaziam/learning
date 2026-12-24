@@ -7,6 +7,7 @@ Admin APIs (all times are ISO-8601 instants and use the half-open interval [from
 - `GET /api/v1/admin/analytics/education?from={from}&to={to}`: aggregate educational activity indicators.
 - `GET /api/v1/admin/analytics/assessment-performance?from={from}&to={to}`: course-level assessment outcomes; maximum interval is 366 days.
 - `GET /api/v1/admin/analytics/course-enrollments?from={from}&to={to}`: course-level enrollment snapshot and period activity; maximum interval is 366 days.
+- `GET /api/v1/admin/analytics/attendance-performance?from={from}&to={to}`: course-level manual attendance records and completed online-class participation; maximum interval is 366 days.
 
 Queue: `prouzal.analytics.events`; dead-letter queue: `prouzal.analytics.events.dead`. Both endpoints require the ADMIN role.
 
@@ -59,8 +60,30 @@ For each course, the response includes:
 
 Attempt selection is limited to attempts submitted within `[from,to)` and chooses the highest score per learner and assessment, then latest submission timestamp, then stable attempt ID. This is a best-attempt performance view, not all-attempt performance. Learners who did not submit an assessment during the interval are not included. It is not a cohort completion rate, and course comparisons should be interpreted with the assessment count and selected-attempt volume. The endpoint accepts intervals up to 366 days.
 
+## Attendance and online-class participation
+
+`GET /api/v1/admin/analytics/attendance-performance` returns privacy-safe course-level aggregates for the selected half-open interval `[from,to)`. The endpoint requires ADMIN and accepts a maximum interval of 366 days. Course titles are resolved through Catalog; the response contains no learner subjects, names, notes, or per-learner attendance records.
+
+The report deliberately separates two sources:
+
+**Manually recorded attendance**
+- Includes attendance registers with no `ONLINE_SESSION_ID`.
+- Counts manual registers and marked records by `PRESENT`, `ABSENT`, `LATE`, and `EXCUSED`.
+- Excludes records marked by the `ONLINE:{sessionId}` automation marker, so online-class auto-attendance is not double-counted.
+- The counts are marked records, not an attendance rate. A teacher may leave learners unmarked, and the historical class roster is not versioned.
+
+**Online-class participation**
+- Includes only online sessions with status `ENDED` whose `STARTS_AT` is in the selected interval.
+- Includes participant rows with role `LEARNER`; teachers and breakout-room changes do not increase the learner count.
+- A participant meets the half-duration threshold when recorded connected seconds are at least 50% of the scheduled session duration. This matches the automatic attendance threshold.
+- `halfDurationRatePercent` is the share of recorded learner participant rows meeting that threshold. Its denominator is participants who joined, not the entire class roster.
+- `averageOnlineParticipationPercent` is the mean of each participant's recorded duration divided by scheduled session duration, capped at 100%.
+- Sessions with no participant rows still contribute to completed session count, but not to participant averages or threshold-rate denominator.
+
+The endpoint does not claim a whole-class attendance rate, does not count learners who never joined as absent, and does not infer a historical expected roster from the current classroom membership. Online durations are based on heartbeat-confirmed presence and are capped at the last heartbeat plus the existing 30-second grace period.
+
 ## Scope and limitations
 
-These indicators are operational event aggregates and course-level best-attempt assessment summaries, not complete learning-outcome analytics. The current model cannot truthfully calculate historical enrollment status snapshots, unique learner counts, cohort completion rates, learner-level rankings, attendance outcomes, or revenue. The course enrollment endpoint provides current status distribution and interval activity, but not a cohort conversion rate or course completion percentage. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are not included in analytics events.
+These indicators are operational event aggregates and course-level best-attempt assessment summaries, not complete learning-outcome analytics. The current model cannot truthfully calculate historical enrollment status snapshots, unique learner counts, cohort completion rates, learner-level rankings, attendance outcomes, or revenue. The course enrollment endpoint provides current status distribution and interval activity, but not a cohort conversion rate or course completion percentage. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are not included in the generic event read model; attendance performance is instead calculated directly from the attendance and online-session operational records.
 
 Retention, partitioning, rollups and operational monitoring are required before high-volume production use. Avoid adding payloads containing learner personal data to the analytics read model.
