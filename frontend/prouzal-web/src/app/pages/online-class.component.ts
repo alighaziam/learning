@@ -134,7 +134,6 @@ export class OnlineClassComponent implements OnDestroy {
       await room.localParticipant.setCameraEnabled(true);
       this.micOn.set(true);this.cameraOn.set(true);
       for(const publication of room.localParticipant.videoTrackPublications.values()){if(publication.track&&this.localVideo?.nativeElement)publication.track.attach(this.localVideo.nativeElement);}
-      for(const publication of room.localParticipant.audioTrackPublications.values()){if(publication.track){const audio=publication.track.attach();document.body.appendChild(audio);}}
       this.message.set('به کلاس آنلاین متصل شدید.');
     }catch{await this.disconnectRoom(false);this.error.set('اتصال به کلاس برقرار نشد. مجوز دوربین و میکروفن و تنظیمات LiveKit را بررسی کنید.');}
     finally{this.loading.set(false);}
