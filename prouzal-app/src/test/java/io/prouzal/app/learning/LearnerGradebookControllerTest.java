@@ -48,6 +48,19 @@ class LearnerGradebookControllerTest {
         verifyNoInteractions(jdbc);
     }
 
+    @Test
+    void treatsLikeWildcardsAsLiteralSearchCharacters() {
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
+
+        controller.getGradebook("%_", 0, 10, authentication("learner-123"));
+
+        verify(jdbc).queryForObject(contains("ESCAPE '\\'"), eq(Long.class),
+                eq("learner-123"), eq("%\\%\\_%"));
+        verify(jdbc).query(argThat(sql -> sql.contains("WHERE LOWER(mc.TITLE) LIKE LOWER(?) ESCAPE '\\'")),
+                any(RowMapper.class), any(Object[].class));
+    }
+
     private JwtAuthenticationToken authentication(String subject) {
         Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").subject(subject).build();
         return new JwtAuthenticationToken(jwt);

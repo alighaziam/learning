@@ -57,6 +57,21 @@ class LearnerAttendanceControllerTest {
         verifyNoInteractions(jdbc);
     }
 
+    @Test
+    void treatsLikeWildcardsAsLiteralSearchCharacters() {
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
+        when(jdbc.queryForMap(anyString(), any(Object[].class))).thenReturn(Map.of(
+                "TOTAL", 0L, "PRESENT_COUNT", 0L, "ABSENT_COUNT", 0L,
+                "LATE_COUNT", 0L, "EXCUSED_COUNT", 0L));
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
+
+        controller.getAttendance("%_", null, null, 0, 20, authentication("learner-123"));
+
+        verify(jdbc).queryForObject(contains("ESCAPE '\\'"), eq(Long.class),
+                eq("learner-123"), eq("%\\%\\_%"));
+        verify(jdbc).queryForMap(contains("ESCAPE '\\'"), eq("learner-123"), eq("%\\%\\_%"));
+    }
+
     private JwtAuthenticationToken authentication(String subject) {
         Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").subject(subject).build();
         return new JwtAuthenticationToken(jwt);
