@@ -43,22 +43,17 @@ public class OnlineClassController {
             @Value("${prouzal.livekit.api-key:}") String livekitApiKey,
             @Value("${prouzal.livekit.api-secret:}") String livekitApiSecret,
             OutboxService outbox) {
-        this(jdbc, json, livekitUrl, livekitApiKey, livekitApiSecret, outbox);
-    }
-
-    OnlineClassController(JdbcTemplate jdbc, ObjectMapper json, String livekitUrl,
-            String livekitApiKey, String livekitApiSecret) {
-        this(jdbc, json, livekitUrl, livekitApiKey, livekitApiSecret, null);
-    }
-
-    OnlineClassController(JdbcTemplate jdbc, ObjectMapper json, String livekitUrl,
-            String livekitApiKey, String livekitApiSecret, OutboxService outbox) {
         this.jdbc = jdbc;
         this.json = json;
         this.livekitUrl = livekitUrl == null ? "" : livekitUrl.trim();
         this.livekitApiKey = livekitApiKey == null ? "" : livekitApiKey.trim();
         this.livekitApiSecret = livekitApiSecret == null ? "" : livekitApiSecret.trim();
         this.outbox = outbox;
+    }
+
+    OnlineClassController(JdbcTemplate jdbc, ObjectMapper json, String livekitUrl,
+            String livekitApiKey, String livekitApiSecret) {
+        this(jdbc, json, livekitUrl, livekitApiKey, livekitApiSecret, null);
     }
 
     private void recordAnalyticsEvent(String aggregateId, String eventType) {
