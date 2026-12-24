@@ -18,7 +18,10 @@ docker compose --env-file .env -f infra/docker-compose.yml up -d
 | Redis | `localhost:6379` |
 | RabbitMQ AMQP | `localhost:5672` |
 | RabbitMQ Management | `http://localhost:15672` |
-| Keycloak | `http://localhost:8081` |\n| LiveKit signaling | `ws://localhost:7880` |\n| LiveKit RTC/TCP fallback | `localhost:7881` |\n| LiveKit media | `localhost:7882/udp` |
+| Keycloak | `http://localhost:8081` |
+| LiveKit signaling | `ws://localhost:7880` |
+| LiveKit RTC/TCP fallback | `localhost:7881` |
+| LiveKit media | `localhost:7882/udp` |
 
 Oracle application credentials are created from `ORACLE_APP_USER` and
 `ORACLE_APP_PASSWORD`. The database service is for local development only;
@@ -116,11 +119,20 @@ development. The browser connects to `ws://localhost:7880`; use a secure
 `wss://` endpoint and real API credentials in deployed environments.
 
 Start the stack with the normal Compose command. Open the teacher or learner
-"کلاس آنلاین" page, schedule a session as a teacher, start it, and join from
-an enrolled learner account. Browser camera/microphone permissions are required.
-Live media uses the LiveKit server directly; the Spring API issues room-scoped,
-10-minute tokens and stores participant join/leave events. Session recordings,
-whiteboard, and chat are not included in this initial slice.
+"کلاس آنلاین" page, choose a class and assigned course, schedule a session as a
+teacher, start it, and join from a learner account that belongs to the class.
+Browser camera/microphone permissions are required. Live media uses the LiveKit
+server directly; the Spring API issues room-scoped, 10-minute tokens and stores
+participant join/leave events. The page supports screen sharing, transient live
+chat with teacher delete/clear controls, a shared whiteboard with undo and PNG
+export, and teacher-managed breakout rooms with server-validated learner
+assignments. Attendance is recorded automatically when accumulated connection
+time reaches at least half the scheduled duration, unless a classroom/course/day
+attendance register already exists.
+
+Recording/playback is deliberately not enabled until the school defines
+retention, deletion, and learner/guardian consent policies. Parent observer
+access also requires an approved parent-to-learner relationship model.
 
 ## Stop services
 
