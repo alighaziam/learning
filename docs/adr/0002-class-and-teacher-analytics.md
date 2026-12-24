@@ -53,6 +53,24 @@ Before classroom completion or classroom assessment rates are implemented, intro
 
 Before teacher outcome or service-quality measures are considered, add auditable ownership and lifecycle timestamps for the relevant teacher actions (for example, assignment of a teacher to an offering, lesson publication, homework review, and assessment grading). Define workload-adjusted denominators and minimum sample sizes. Publish definitions and exclusions alongside every metric.
 
+## Initial historical model implementation
+
+The first additive foundation is implemented by application migration V23:
+
+- `SCHOOL_CLASSROOM_OFFERINGS` represents each classroom-course assignment as a durable lifecycle record. Assigning a course opens an offering; removing that course closes the active offering instead of deleting its history. A later reassignment creates a new offering ID.
+- `SCHOOL_CLASSROOM_MEMBER_HISTORY` records learner and teacher membership intervals. New membership creates a history row; removal closes the interval before deleting the current-roster row. The migration snapshots current memberships using their original `CREATED_AT`; it does not fabricate intervals for already-deleted memberships.
+- `SCHOOL_CLASSROOM_OFFERING_TEACHERS` records course-specific teacher assignment intervals. Administrators can assign only a teacher who is currently a teacher member of the classroom; ending a classroom teacher membership or closing the offering closes active course-specific assignments.
+- Existing course links are backfilled as active offerings using their recorded assignment timestamp and actor. Existing schedule rows are used only to seed a migration-time snapshot of teacher-to-offering assignments where the teacher is still a current teacher member. Because schedule rows can be edited in place and do not have effective dates, the seed interval starts at migration time; it does not claim the teacher assignment began when the schedule row was first created. Session creators and attendance operators are never used as teacher evidence.
+- New legacy course enrollments and assessment attempts are deliberately not backfilled to an offering. They remain unattributed until a later change captures the offering ID at enrollment/attempt creation time.
+
+The APIs are ADMIN-only:
+- `GET /api/v1/admin/classes/{classId}/offerings`
+- `GET /api/v1/admin/offerings/{offeringId}/teachers`
+- `POST /api/v1/admin/offerings/{offeringId}/teachers` with `teacherSubject`
+- `DELETE /api/v1/admin/offerings/{offeringId}/teachers/{assignmentId}`
+
+This is a data-foundation phase, not yet classroom outcome analytics. The next phase must link new enrollments to an offering and propagate that immutable context into assessment attempts before publishing classroom completion or assessment rates.
+
 ## Consequences
 
 - The next safe implementation can deliver classroom operational coverage and attendance/online participation, without presenting misleading course-level outcomes as class-level outcomes.

@@ -24,6 +24,41 @@ class AcademicStructureControllerTest {
     }
 
     @Test
+    void addingMemberCreatesHistoricalMembershipInterval() {
+        String classId = java.util.UUID.randomUUID().toString();
+        when(jdbc.queryForObject(contains("CAPACITY"), eq(Integer.class), eq(classId))).thenReturn(30);
+        when(jdbc.queryForObject(contains("COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS"), eq(Integer.class), eq(classId)))
+                .thenReturn(2);
+        when(jdbc.update(contains("INSERT INTO SCHOOL_CLASSROOM_MEMBERS"), any(Object[].class))).thenReturn(1);
+        when(jdbc.update(contains("INSERT INTO SCHOOL_CLASSROOM_MEMBER_HISTORY"), any(Object[].class))).thenReturn(1);
+
+        var member = controller.addMember(classId,
+                new AcademicStructureController.AddMember("learner-1", "LEARNER"));
+
+        assertThat(member.classroomId()).isEqualTo(classId);
+        assertThat(member.role()).isEqualTo("LEARNER");
+        verify(jdbc).update(contains("INSERT INTO SCHOOL_CLASSROOM_MEMBER_HISTORY"), any(Object[].class));
+    }
+
+    @Test
+    void removingMemberClosesMembershipAndTeacherOfferingHistory() {
+        String classId = java.util.UUID.randomUUID().toString();
+        String memberId = java.util.UUID.randomUUID().toString();
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOMS"), eq(String.class), eq(classId))).thenReturn(classId);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(String.class), eq(memberId), eq(classId)))
+                .thenReturn(memberId);
+        when(jdbc.update(contains("UPDATE SCHOOL_CLASSROOM_MEMBER_HISTORY"), eq(memberId), eq(classId))).thenReturn(1);
+        when(jdbc.update(contains("UPDATE SCHOOL_CLASSROOM_OFFERING_TEACHERS"), eq(memberId), eq(classId), eq(classId)))
+                .thenReturn(1);
+        when(jdbc.update(contains("DELETE FROM SCHOOL_CLASSROOM_MEMBERS"), eq(memberId), eq(classId))).thenReturn(1);
+
+        controller.removeMember(classId, memberId);
+
+        verify(jdbc).update(contains("UPDATE SCHOOL_CLASSROOM_MEMBER_HISTORY"), eq(memberId), eq(classId));
+        verify(jdbc).update(contains("DELETE FROM SCHOOL_CLASSROOM_MEMBERS"), eq(memberId), eq(classId));
+    }
+
+    @Test
     void rejectsInvalidAcademicYearIdBeforeDatabaseAccess() {
         assertThatThrownBy(() -> controller.classes("not-a-uuid"))
                 .isInstanceOf(ResponseStatusException.class);

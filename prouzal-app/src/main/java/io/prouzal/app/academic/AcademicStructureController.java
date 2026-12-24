@@ -102,6 +102,11 @@ public class AcademicStructureController {
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "User is already assigned with this role");
         }
+        jdbc.update("""
+                INSERT INTO SCHOOL_CLASSROOM_MEMBER_HISTORY
+                    (ID,MEMBER_ID,CLASSROOM_ID,USER_SUBJECT,MEMBER_ROLE,STARTED_AT)
+                VALUES (?,?,?,?,?,SYSTIMESTAMP)
+                """, UUID.randomUUID().toString(), id, classId, request.userSubject().trim(), request.role());
         return new Member(id, classId, request.userSubject().trim(), request.role());
     }
 
@@ -122,8 +127,38 @@ public class AcademicStructureController {
     @DeleteMapping("/admin/classes/{classId}/members/{memberId}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     public void removeMember(@PathVariable String classId, @PathVariable String memberId) {
         validateId(classId); validateId(memberId);
+        try {
+            // Serialize roster removal with adds and course-specific teacher assignment changes.
+            jdbc.queryForObject("SELECT ID FROM SCHOOL_CLASSROOMS WHERE ID=? FOR UPDATE", String.class, classId);
+            jdbc.queryForObject("SELECT ID FROM SCHOOL_CLASSROOM_MEMBERS WHERE ID=? AND CLASSROOM_ID=? FOR UPDATE",
+                    String.class, memberId, classId);
+        } catch (org.springframework.dao.EmptyResultDataAccessException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        int closed = jdbc.update("""
+                UPDATE SCHOOL_CLASSROOM_MEMBER_HISTORY SET ENDED_AT=SYSTIMESTAMP
+                 WHERE MEMBER_ID=? AND CLASSROOM_ID=? AND ENDED_AT IS NULL
+                """, memberId, classId);
+        if (closed == 0) {
+            Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE ID=? AND CLASSROOM_ID=?",
+                    Integer.class, memberId, classId);
+            if (exists == null || exists == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Membership history is missing; removal was not applied");
+        }
+        // Ending a teacher's classroom membership also ends their active offering assignments.
+        jdbc.update("""
+                UPDATE SCHOOL_CLASSROOM_OFFERING_TEACHERS
+                   SET ENDED_AT=SYSTIMESTAMP
+                 WHERE ENDED_AT IS NULL
+                   AND TEACHER_SUBJECT IN (
+                       SELECT USER_SUBJECT FROM SCHOOL_CLASSROOM_MEMBERS
+                        WHERE ID=? AND CLASSROOM_ID=? AND MEMBER_ROLE='TEACHER')
+                   AND OFFERING_ID IN (
+                       SELECT ID FROM SCHOOL_CLASSROOM_OFFERINGS WHERE CLASSROOM_ID=? AND STATUS='ACTIVE')
+                """, memberId, classId, classId);
         if (jdbc.update("DELETE FROM SCHOOL_CLASSROOM_MEMBERS WHERE ID=? AND CLASSROOM_ID=?", memberId, classId) == 0)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }

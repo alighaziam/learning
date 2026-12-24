@@ -30,7 +30,8 @@ class AcademicStructureMembershipTest {
         var order = inOrder(jdbc);
         order.verify(jdbc).queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"));
         order.verify(jdbc).queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"));
-        order.verify(jdbc).update(anyString(), any(Object[].class));
+        order.verify(jdbc).update(contains("INSERT INTO SCHOOL_CLASSROOM_MEMBERS"), any(Object[].class));
+        order.verify(jdbc).update(contains("INSERT INTO SCHOOL_CLASSROOM_MEMBER_HISTORY"), any(Object[].class));
     }
 
     @Test

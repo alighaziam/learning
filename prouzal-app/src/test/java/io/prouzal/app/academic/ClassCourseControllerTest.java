@@ -56,6 +56,7 @@ class ClassCourseControllerTest {
         assertThat(result.courseId()).isEqualTo(courseId);
         assertThat(result.title()).isEqualTo("Mathematics");
         verify(jdbc).update(contains("INSERT INTO SCHOOL_CLASSROOM_COURSES"), any(Object[].class));
+        verify(jdbc).update(contains("INSERT INTO SCHOOL_CLASSROOM_OFFERINGS"), any(Object[].class));
     }
 
     @Test
