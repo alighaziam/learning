@@ -118,7 +118,7 @@ export class OnlineClassComponent implements OnDestroy {
   readonly activeTool=signal<'chat'|'whiteboard'>('chat');readonly chatDraft=signal('');
   readonly chatMessages=signal<{id:string;sender:string;text:string;sentAt:string}[]>([]);
   private drawing=false;private strokePoints:{x:number;y:number}[]=[];private intentionalDisconnect=false;
-  private room:import('livekit-client').Room|null=null;
+  private room:import('livekit-client').Room|null=null;private heartbeatTimer:ReturnType<typeof setInterval>|null=null;
   constructor(){void this.load();if(this.auth.hasRole('TEACHER'))void this.loadClassOptions();}
   ngOnDestroy():void{void this.disconnectRoom(true);}
   async loadClassOptions():Promise<void>{
@@ -181,6 +181,7 @@ export class OnlineClassComponent implements OnDestroy {
 
       room.on(livekit.RoomEvent.DataReceived,(payload,participant)=>this.handleData(payload,participant?.identity??'هم‌کلاسی'));
       await room.connect(access.serverUrl,access.token);
+      this.startHeartbeat(item.id);
       this.connectionStatus.set('اتصال برقرار است');
       await this.publishRoomData({type:'whiteboard_request'});
       await room.localParticipant.setMicrophoneEnabled(true);
@@ -262,8 +263,13 @@ export class OnlineClassComponent implements OnDestroy {
   async toggleScreenShare():Promise<void>{if(!this.room)return;const next=!this.shareOn();try{await this.room.localParticipant.setScreenShareEnabled(next);this.shareOn.set(next);}catch{this.error.set('اشتراک صفحه در این مرورگر یا دستگاه در دسترس نیست.');}}
   async leave():Promise<void>{await this.disconnectRoom(true);this.message.set('از کلاس خارج شدید.');}
   async endSession():Promise<void>{const item=this.activeSession();if(!item)return;this.busyRoom.set(true);try{await firstValueFrom(this.http.post('/api/v1/teacher/online-sessions/'+item.id+'/end',{}));await this.disconnectRoom(true);this.message.set('جلسه برای همه پایان یافت.');await this.load();}catch{this.error.set('پایان جلسه ناموفق بود.');}finally{this.busyRoom.set(false);}}
+  private startHeartbeat(sessionId:string):void{
+    this.stopHeartbeat();
+    this.heartbeatTimer=setInterval(()=>{void firstValueFrom(this.http.post('/api/v1/online-sessions/'+sessionId+'/heartbeat',{})).catch(()=>this.connectionStatus.set('ثبت پیوستگی حضور ناموفق بود؛ اتصال را بررسی کنید.'));},20000);
+  }
+  private stopHeartbeat():void{if(this.heartbeatTimer!==null){clearInterval(this.heartbeatTimer);this.heartbeatTimer=null;}}
   private async disconnectRoom(notify:boolean):Promise<void>{
-    const item=this.activeSession();try{this.room?.disconnect();}catch{}this.room=null;
+    const item=this.activeSession();this.stopHeartbeat();try{this.room?.disconnect();}catch{}this.room=null;
     this.localVideo?.nativeElement?.pause();if(this.localVideo?.nativeElement)this.localVideo.nativeElement.srcObject=null;
     this.remoteVideos?.nativeElement?.querySelectorAll('video,audio').forEach(element=>element.remove());
     if(notify&&item){try{await firstValueFrom(this.http.post('/api/v1/online-sessions/'+item.id+'/leave',{}));}catch{}}
