@@ -183,6 +183,44 @@ public class LearningService {
                 .toList();
     }
 
+    /**
+     * Privacy-safe course enrollment snapshot and activity summary.
+     * Enrollment state and progress activity are aggregated by Learning-owned repositories.
+     */
+    @Transactional(readOnly = true)
+    public java.util.List<CourseEnrollmentAnalytics> courseEnrollmentAnalytics(java.time.Instant from,
+                                                                                 java.time.Instant to) {
+        if (from == null || to == null || !from.isBefore(to)) {
+            throw new IllegalArgumentException("The from instant must be before the to instant");
+        }
+        java.util.Map<String, long[]> totals = new java.util.HashMap<>();
+        for (var row : enrollments.summarizeCourseEnrollmentStatus(from, to)) {
+            long[] values = totals.computeIfAbsent(row.getCourseId(), ignored -> new long[5]);
+            values[0] += row.getEnrollmentCount();
+            values[4] += row.getNewEnrollmentCount();
+            switch (row.getStatus()) {
+                case ACTIVE -> values[1] += row.getEnrollmentCount();
+                case COMPLETED -> values[2] += row.getEnrollmentCount();
+                case CANCELLED -> values[3] += row.getEnrollmentCount();
+            }
+        }
+        for (var row : progress.summarizeCourseProgressActivity(from, to, EnrollmentStatus.CANCELLED)) {
+            long[] values = totals.computeIfAbsent(row.getCourseId(), ignored -> new long[5]);
+            values[5 - 1] = values[5 - 1]; // keep the status/new-enrollment tuple stable
+        }
+        java.util.Map<String, Long> activity = progress.summarizeCourseProgressActivity(from, to,
+                        EnrollmentStatus.CANCELLED).stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        LessonProgressRepository.CourseProgressActivity::getCourseId,
+                        LessonProgressRepository.CourseProgressActivity::getEnrollmentCount));
+        return totals.entrySet().stream()
+                .map(entry -> new CourseEnrollmentAnalytics(entry.getKey(),
+                        entry.getValue()[0], entry.getValue()[1], entry.getValue()[2], entry.getValue()[3],
+                        entry.getValue()[4], activity.getOrDefault(entry.getKey(), 0L)))
+                .sorted(java.util.Comparator.comparing(CourseEnrollmentAnalytics::courseId))
+                .toList();
+    }
+
     private void recordEvent(EnrollmentEntity enrollment, String eventType, String lessonId) {
         if (outbox == null) return;
         String payload = lessonId == null
