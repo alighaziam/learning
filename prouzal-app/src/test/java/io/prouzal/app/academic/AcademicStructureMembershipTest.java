@@ -19,7 +19,7 @@ class AcademicStructureMembershipTest {
     void locksClassBeforeCountingLearnersAndInsertingMember() {
         when(jdbc.queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"))).thenReturn(30);
         when(jdbc.queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"))).thenReturn(29);
-        when(jdbc.update(anyString(), any(Object.class), any(Object.class), any(Object.class), any(Object.class), any(Object.class))).thenReturn(1);
+        when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
 
         var member = controller.addMember("11111111-1111-4111-8111-111111111111",
                 new AcademicStructureController.AddMember("user-subject", "LEARNER"));
@@ -30,7 +30,7 @@ class AcademicStructureMembershipTest {
         var order = inOrder(jdbc);
         order.verify(jdbc).queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"));
         order.verify(jdbc).queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"));
-        order.verify(jdbc).update(anyString(), any(Object.class), any(Object.class), any(Object.class), any(Object.class), any(Object.class));
+        order.verify(jdbc).update(anyString(), any(Object[].class));
     }
 
     @Test
