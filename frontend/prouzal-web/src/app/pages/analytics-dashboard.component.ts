@@ -181,7 +181,7 @@ interface CourseAttendancePerformance {
             <div class="table-scroll"><table><thead><tr>
               <th>کلاس</th><th>پایه</th><th>سال تحصیلی</th><th>درس</th><th>وضعیت ارائه</th>
               <th>ثبت‌نام فعال</th><th>تکمیل‌شده</th><th>لغوشده</th><th>نرخ تکمیل فعلی</th><th>دارای فعالیت در بازه</th><th>نرخ فعالیت</th>
-              <th>دانش‌آموزان آزمون‌دهنده</th><th>تلاش‌های منتخب</th><th>آزمون‌ها</th><th>میانگین نمره</th><th>نرخ قبولی</th>
+              <th>دانش‌آموزان آزمون‌دهنده</th><th>تلاش‌های منتخب</th><th>آزمون‌های دارای ارسال</th><th>میانگین نمره</th><th>نرخ قبولی</th>
             </tr></thead><tbody>
               @for(row of classroomOutcomes();track row.offeringId){
                 <tr><td>{{row.classroomTitle}}</td><td>{{row.gradeCode}}</td><td>{{row.academicYearTitle}}</td><td>{{row.courseTitle}}</td><td>{{row.offeringStatus==='ACTIVE'?'فعال':'بسته‌شده'}}</td>
