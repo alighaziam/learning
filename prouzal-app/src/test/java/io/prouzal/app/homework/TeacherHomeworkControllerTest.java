@@ -25,6 +25,46 @@ class TeacherHomeworkControllerTest {
     private final String homeworkId = UUID.randomUUID().toString();
 
     @Test
+    void teacherCanCreateHomeworkForAssignedPublishedCourse() {
+        when(courses.isPublished(courseId)).thenReturn(true);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class), eq(courseId), eq("teacher-1")))
+                .thenReturn(1);
+        when(jdbc.update(contains("INSERT INTO SCHOOL_HOMEWORK"), any(Object[].class))).thenReturn(1);
+        var request = new TeacherHomeworkController.CreateHomework("  تمرین اول  ", "  شرح تمرین  ", null);
+
+        var result = controller.createHomework(courseId, request, authentication("teacher-1"));
+
+        assertThat(result.courseId()).isEqualTo(courseId);
+        assertThat(result.title()).isEqualTo("تمرین اول");
+        assertThat(result.description()).isEqualTo("شرح تمرین");
+        verify(jdbc).update(contains("INSERT INTO SCHOOL_HOMEWORK"), any(Object[].class));
+    }
+
+    @Test
+    void teacherCannotCreateHomeworkForUnassignedCourse() {
+        when(courses.isPublished(courseId)).thenReturn(true);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class), eq(courseId), eq("teacher-1")))
+                .thenReturn(0);
+        var request = new TeacherHomeworkController.CreateHomework("تمرین", "شرح", null);
+
+        assertThatThrownBy(() -> controller.createHomework(courseId, request, authentication("teacher-1")))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verify(jdbc, never()).update(contains("INSERT INTO SCHOOL_HOMEWORK"), any(Object[].class));
+    }
+
+    @Test
+    void teacherCannotCreateHomeworkForUnpublishedCourse() {
+        when(courses.isPublished(courseId)).thenReturn(false);
+        var request = new TeacherHomeworkController.CreateHomework("تمرین", "شرح", null);
+
+        assertThatThrownBy(() -> controller.createHomework(courseId, request, authentication("teacher-1")))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
     void submissionsAreFilteredBySelectedClass() {
         String classId = UUID.randomUUID().toString();
         when(jdbc.queryForObject(contains("cc.CLASSROOM_ID=?"), eq(Long.class), eq(homeworkId), eq(classId), eq("teacher-1"))).thenReturn  (25L);

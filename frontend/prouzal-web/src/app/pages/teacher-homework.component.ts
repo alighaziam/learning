@@ -37,6 +37,13 @@ interface PageResult<T> { items:T[]; page:number; size:number; totalElements:num
     @if(selectedCourse();as course){
       <section class="panel">
         <h2>تکالیف درس {{course.title}}</h2>
+        <form class="create-form" (submit)="createHomework();$event.preventDefault()">
+          <h3>تعریف تکلیف جدید</h3>
+          <label>عنوان تکلیف<input [value]="newTitle()" maxlength="180" required (input)="newTitle.set($any($event.target).value)"></label>
+          <label>شرح تکلیف<textarea [value]="newDescription()" maxlength="2000" required (input)="newDescription.set($any($event.target).value)"></textarea></label>
+          <label>مهلت تحویل (اختیاری)<input type="datetime-local" [value]="newDueAt()" (input)="newDueAt.set($any($event.target).value)"></label>
+          <button class="btn btn-primary" [disabled]="loading()">ایجاد تکلیف</button>
+        </form>
         <label>تعداد در صفحه <select [value]="homeworkSize()" [disabled]="loading()" (change)="changeHomeworkSize(+$any($event.target).value)">@for(size of pageSizes;track size){<option [value]="size">{{size}}</option>}</select></label>
         <p>تعداد کل: {{homeworkTotal()}}</p>
         @for(item of homework();track item.id;let index=$index){
@@ -75,8 +82,8 @@ interface PageResult<T> { items:T[]; page:number; size:number; totalElements:num
     .submission{border:1px solid var(--border,#dbe4ec);border-radius:12px;padding:1rem;margin:.8rem 0}.sub-head{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
     .answer{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;padding:.8rem;background:var(--surface-muted,#f8fafc);border-radius:8px}.reviewed{color:var(--muted,#64748b)}
     .review-form{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:.8rem;align-items:end}.review-form label{display:grid;gap:.4rem}.review-form input,.review-form textarea{width:100%;padding:.65rem;border:1px solid #cbd5e1;border-radius:8px;background:var(--surface,#fff);color:inherit}.feedback{grid-column:1/-1}.review-form textarea{min-height:75px}
-    .notice{padding:.8rem 1rem;border-radius:10px}.error{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}.pagination{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:1rem}
-    @media(max-width:600px){.review-form{grid-template-columns:1fr}.feedback{grid-column:auto}.choice{align-items:flex-start;flex-direction:column}}
+    .notice{padding:.8rem 1rem;border-radius:10px}.error{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}.create-form{display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:.75rem;padding:1rem;margin:1rem 0;border:1px solid var(--border,#dbe4ec);border-radius:12px}.create-form h3,.create-form label:nth-of-type(2){grid-column:1/-1}.create-form label{display:grid;gap:.4rem}.create-form input,.create-form textarea{width:100%;padding:.65rem;border:1px solid #cbd5e1;border-radius:8px;background:var(--surface,#fff);color:inherit}.create-form textarea{min-height:75px}.create-form button{justify-self:start}.pagination{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:1rem}
+    @media(max-width:600px){.create-form{grid-template-columns:1fr}.create-form h3,.create-form label:nth-of-type(2){grid-column:auto}.review-form{grid-template-columns:1fr}.feedback{grid-column:auto}.choice{align-items:flex-start;flex-direction:column}}
   `]
 })
 export class TeacherHomeworkComponent {
@@ -94,6 +101,9 @@ export class TeacherHomeworkComponent {
   readonly loading=signal(false);
   readonly error=signal('');
   readonly message=signal('');
+  readonly newTitle=signal('');
+  readonly newDescription=signal('');
+  readonly newDueAt=signal('');
   constructor(){void this.loadClasses();}
   async loadClasses():Promise<void>{this.loading.set(true);this.error.set('');try{this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/teacher/classes')));}catch{this.error.set('دریافت کلاس‌های شما ناموفق بود. دسترسی نقش معلم را بررسی کنید.');}finally{this.loading.set(false);}}
   async selectClass(room:Classroom):Promise<void>{this.selectedClass.set(room);this.selectedCourse.set(null);this.selectedHomework.set(null);this.courses.set([]);this.homework.set([]);this.submissions.set([]);this.loading.set(true);this.error.set('');try{this.courses.set(await firstValueFrom(this.http.get<ClassCourse[]>('/api/v1/teacher/classes/'+encodeURIComponent(room.id)+'/courses')));}catch{this.error.set('دریافت درس‌های کلاس ناموفق بود.');}finally{this.loading.set(false);}}
@@ -102,6 +112,21 @@ export class TeacherHomeworkComponent {
   async changeSubmissionSize(size:number):Promise<void>{this.submissionSize.set(size);await this.loadSubmissions(0);}
   async selectCourse(course:ClassCourse):Promise<void>{this.selectedCourse.set(course);await this.loadHomework(0);}
   async loadHomework(page:number):Promise<void>{const course=this.selectedCourse();if(!course)return;this.selectedHomework.set(null);this.homework.set([]);this.submissions.set([]);this.homeworkTotal.set(0);this.homeworkPage.set(page);this.loading.set(true);this.error.set('');try{const result=await firstValueFrom(this.http.get<PageResult<Homework>>('/api/v1/teacher/courses/'+encodeURIComponent(course.courseId)+'/homework',{params:{page,size:this.homeworkSize()}}));this.homework.set(result.items);this.homeworkTotal.set(result.totalElements);}catch{this.error.set('دریافت تکالیف درس ناموفق بود.');}finally{this.loading.set(false);}}
+  async createHomework():Promise<void>{
+    const course=this.selectedCourse();
+    const title=this.newTitle().trim(),description=this.newDescription().trim(),rawDueAt=this.newDueAt();
+    if(!course||!title||!description){this.error.set('عنوان و شرح تکلیف را تکمیل کنید.');return;}
+    let dueAt:string|null=null;
+    if(rawDueAt){const parsed=new Date(rawDueAt);if(!Number.isFinite(parsed.getTime())||parsed.getTime()<=Date.now()){this.error.set('مهلت تحویل باید در آینده باشد.');return;}dueAt=parsed.toISOString();}
+    this.loading.set(true);this.error.set('');this.message.set('');
+    try{
+      await firstValueFrom(this.http.post('/api/v1/teacher/courses/'+encodeURIComponent(course.courseId)+'/homework',{title,description,dueAt}));
+      this.newTitle.set('');this.newDescription.set('');this.newDueAt.set('');
+      await this.loadHomework(0);
+      this.message.set('تکلیف جدید ایجاد شد.');
+    }catch{this.error.set('ایجاد تکلیف ناموفق بود؛ فقط برای درس‌های کلاس تحت مسئولیت خود دسترسی دارید.');}
+    finally{this.loading.set(false);}
+  }
   async selectHomework(item:Homework):Promise<void>{this.selectedHomework.set(item);await this.loadSubmissions(0);}
   async loadSubmissions(page:number):Promise<void>{const classroom=this.selectedClass(),item=this.selectedHomework();if(!classroom||!item)return;this.submissions.set([]);this.submissionTotal.set(0);this.submissionPage.set(page);this.loading.set(true);this.error.set('');try{const result=await firstValueFrom(this.http.get<PageResult<Submission>>('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/submissions',{params:{classId:classroom.id,page,size:this.submissionSize()}}));this.submissions.set(result.items);this.submissionTotal.set(result.totalElements);}catch{this.error.set('دریافت پاسخ‌های دانش‌آموزان ناموفق بود.');}finally{this.loading.set(false);}}
   async review(item:Homework,sub:Submission,score:number,maxScore:number,feedback:string):Promise<void>{if(!Number.isFinite(score)||!Number.isFinite(maxScore)||score<0||maxScore<=0||score>maxScore){this.error.set('نمره باید بین صفر و حداکثر نمره باشد.');return;}this.loading.set(true);this.error.set('');this.message.set('');try{await firstValueFrom(this.http.put('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/submissions/'+encodeURIComponent(sub.id)+'/review',{score,maxScore,feedback:feedback.trim()||null}));await this.loadSubmissions(this.submissionPage());this.message.set('ارزیابی پاسخ ثبت شد.');}catch{this.error.set('ثبت ارزیابی ناموفق بود؛ ممکن است دانش‌آموز عضو کلاس تحت مسئولیت شما نباشد.');}finally{this.loading.set(false);}}
