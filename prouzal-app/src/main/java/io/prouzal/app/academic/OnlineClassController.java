@@ -212,6 +212,7 @@ public class OnlineClassController {
         try {
             jdbc.update("INSERT INTO SCHOOL_ONLINE_BREAKOUTS (ID,SESSION_ID,TITLE,ROOM_NAME,CREATED_BY,CREATED_AT) VALUES (?,?,?,?,?,SYSTIMESTAMP)",
                     id, sessionId, title, room, teacher);
+            recordAnalyticsEvent(sessionId, "online.breakout.created");
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new ResponseStatusException(CONFLICT, "Breakout room title already exists");
         }
@@ -246,6 +247,7 @@ public class OnlineClassController {
             jdbc.update("INSERT INTO SCHOOL_ONLINE_BREAKOUT_MEMBERS (ID,SESSION_ID,BREAKOUT_ID,USER_SUBJECT,ASSIGNED_BY,CREATED_AT) VALUES (?,?,?,?,?,SYSTIMESTAMP)",
                     UUID.randomUUID().toString(), sessionId, breakoutId, learner, teacher);
         }
+        recordAnalyticsEvent(sessionId, "online.breakout.assignments.updated");
         String title = jdbc.queryForObject("SELECT TITLE FROM SCHOOL_ONLINE_BREAKOUTS WHERE ID=?", String.class, breakoutId);
         String room = jdbc.queryForObject("SELECT ROOM_NAME FROM SCHOOL_ONLINE_BREAKOUTS WHERE ID=?", String.class, breakoutId);
         return new BreakoutView(breakoutId, title, room, learners);
