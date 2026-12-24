@@ -15,7 +15,7 @@ These map to `prouzal.livekit.url`, `prouzal.livekit.api-key`, and `prouzal.live
 - A teacher starts and ends only sessions belonging to their classroom.
 - Only a teacher or learner who is a member of the session's classroom can request a join token.
 - Tokens are signed HS256 JWTs with a 10-minute lifetime, restricted to one room and one identity. Authorized teachers and learners can publish and subscribe in their own classroom room.
-- Joining, leaving, reconnect duration, and teacher participant reports are recorded in `SCHOOL_ONLINE_PARTICIPANTS`.
+- Joining, leaving, reconnect duration, and teacher participant reports are recorded in `SCHOOL_ONLINE_PARTICIPANTS`. The browser sends a presence heartbeat every 20 seconds; when a tab closes unexpectedly, unconfirmed time is capped to a 30-second grace window rather than counting the entire offline gap.
 - A dedicated attendance register is created for the online session when no manual register already exists for that classroom/course/date. Learners start as ABSENT and are marked PRESENT when accumulated connected time reaches at least 50% of the scheduled session duration. A pre-existing manual register is never overwritten.
 - Session and participant history is retained; leaving updates the participant's active presence row instead of deleting it.
 
@@ -27,7 +27,7 @@ These map to `prouzal.livekit.url`, `prouzal.livekit.api-key`, and `prouzal.live
 - `POST /api/v1/teacher/online-sessions/{sessionId}/start`
 - `POST /api/v1/teacher/online-sessions/{sessionId}/end`
 - `POST /api/v1/online-sessions/{sessionId}/join`
-- `POST /api/v1/online-sessions/{sessionId}/leave`
+- `POST /api/v1/online-sessions/{sessionId}/heartbeat` (every 20 seconds while connected)\n- `POST /api/v1/online-sessions/{sessionId}/leave`
 - `GET /api/v1/teacher/online-sessions/{sessionId}/participants`
 - `GET /api/v1/teacher/online-sessions/{sessionId}/learners`
 - `GET /api/v1/teacher/online-sessions/{sessionId}/breakouts`

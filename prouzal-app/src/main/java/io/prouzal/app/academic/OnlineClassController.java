@@ -138,7 +138,7 @@ public class OnlineClassController {
         int changed = jdbc.update("UPDATE SCHOOL_ONLINE_SESSIONS SET STATUS='ENDED',UPDATED_AT=SYSTIMESTAMP WHERE ID=? AND STATUS='LIVE' AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=SCHOOL_ONLINE_SESSIONS.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')",
                 sessionId, teacher);
         if (changed == 0) throw new ResponseStatusException(CONFLICT, "Session cannot be ended or is not assigned to this teacher");
-        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET DURATION_SECONDS=NVL(DURATION_SECONDS,0)+GREATEST(0,ROUND((CAST(SYSTIMESTAMP AS DATE)-CAST(JOINED_AT AS DATE))*86400)),LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND LEFT_AT IS NULL", sessionId);
+        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET DURATION_SECONDS=NVL(DURATION_SECONDS,0)+GREATEST(0,ROUND((CAST(LEAST(SYSTIMESTAMP,NVL(LAST_SEEN_AT,JOINED_AT)+INTERVAL '30' SECOND) AS DATE)-CAST(JOINED_AT AS DATE))*86400)),LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND LEFT_AT IS NULL", sessionId);
         SessionView session = findSession(sessionId);
         finalizeAutomaticAttendance(session);
         return session;
@@ -262,9 +262,19 @@ public class OnlineClassController {
         if (livekitUrl.isBlank() || livekitApiKey.isBlank() || livekitApiSecret.isBlank())
             throw new ResponseStatusException(SERVICE_UNAVAILABLE, "LiveKit is not configured");
         Instant now = Instant.now();
-        jdbc.update("MERGE INTO SCHOOL_ONLINE_PARTICIPANTS p USING (SELECT ? SESSION_ID, ? USER_SUBJECT FROM DUAL) s ON (p.SESSION_ID=s.SESSION_ID AND p.USER_SUBJECT=s.USER_SUBJECT) WHEN MATCHED THEN UPDATE SET p.DURATION_SECONDS=NVL(p.DURATION_SECONDS,0)+CASE WHEN p.LEFT_AT IS NULL THEN GREATEST(0,ROUND((CAST(SYSTIMESTAMP AS DATE)-CAST(p.JOINED_AT AS DATE))*86400)) ELSE 0 END,p.MEMBER_ROLE=?,p.JOINED_AT=?,p.LEFT_AT=NULL WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT,DURATION_SECONDS) VALUES (?,?,?,?,?,NULL,0)",
-                sessionId, user, role, Timestamp.from(now), UUID.randomUUID().toString(), sessionId, user, role, Timestamp.from(now));
+        jdbc.update("MERGE INTO SCHOOL_ONLINE_PARTICIPANTS p USING (SELECT ? SESSION_ID, ? USER_SUBJECT FROM DUAL) s ON (p.SESSION_ID=s.SESSION_ID AND p.USER_SUBJECT=s.USER_SUBJECT) WHEN MATCHED THEN UPDATE SET p.DURATION_SECONDS=NVL(p.DURATION_SECONDS,0)+CASE WHEN p.LEFT_AT IS NULL THEN GREATEST(0,ROUND((CAST(LEAST(SYSTIMESTAMP,NVL(p.LAST_SEEN_AT,p.JOINED_AT)+INTERVAL '30' SECOND) AS DATE)-CAST(p.JOINED_AT AS DATE))*86400)) ELSE 0 END,p.MEMBER_ROLE=?,p.JOINED_AT=?,p.LAST_SEEN_AT=?,p.LEFT_AT=NULL WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT,DURATION_SECONDS,LAST_SEEN_AT) VALUES (?,?,?,?,?,NULL,0,?)",
+                sessionId, user, role, Timestamp.from(now), Timestamp.from(now), UUID.randomUUID().toString(), sessionId, user, role, Timestamp.from(now), Timestamp.from(now));
         return new JoinResponse(livekitUrl, createToken(user, role, targetRoom), targetRoom, now.plusSeconds(600));
+    }
+
+    @PostMapping("/online-sessions/{sessionId}/heartbeat")
+    @ResponseStatus(NO_CONTENT)
+    public void heartbeat(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+        validateId(sessionId);
+        String user = subject(authentication);
+        int updated = jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS p SET LAST_SEEN_AT=SYSTIMESTAMP WHERE p.SESSION_ID=? AND p.USER_SUBJECT=? AND p.LEFT_AT IS NULL AND EXISTS (SELECT 1 FROM SCHOOL_ONLINE_SESSIONS s WHERE s.ID=p.SESSION_ID AND s.STATUS='LIVE')",
+                sessionId, user);
+        if (updated == 0) throw new ResponseStatusException(CONFLICT, "No active online-class presence to heartbeat");
     }
 
     @PostMapping("/online-sessions/{sessionId}/leave")
@@ -272,7 +282,7 @@ public class OnlineClassController {
     public void leave(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
         validateId(sessionId);
         String user = subject(authentication);
-        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET DURATION_SECONDS=NVL(DURATION_SECONDS,0)+GREATEST(0,ROUND((CAST(SYSTIMESTAMP AS DATE)-CAST(JOINED_AT AS DATE))*86400)),LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND USER_SUBJECT=? AND LEFT_AT IS NULL",
+        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET DURATION_SECONDS=NVL(DURATION_SECONDS,0)+GREATEST(0,ROUND((CAST(LEAST(SYSTIMESTAMP,NVL(LAST_SEEN_AT,JOINED_AT)+INTERVAL '30' SECOND) AS DATE)-CAST(JOINED_AT AS DATE))*86400)),LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND USER_SUBJECT=? AND LEFT_AT IS NULL",
                 sessionId, user);
     }
 
