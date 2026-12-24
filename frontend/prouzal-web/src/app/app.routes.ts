@@ -16,12 +16,14 @@ import { TeacherAttendanceComponent } from './pages/teacher-attendance.component
 import { TeacherGradebookComponent } from './pages/teacher-gradebook.component';
 import { MyGradebookComponent } from './pages/my-gradebook.component';
 import { MyProgressComponent } from './pages/my-progress.component';
+import { MyAttendanceComponent } from './pages/my-attendance.component';
 
 const protectedRoutes: Routes = [
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
   { path: 'my-assessments', component: MyAssessmentsComponent, title: 'آزمون‌های من | پروزال' },
   { path: 'my-gradebook', component: MyGradebookComponent, title: 'کارنامه من | پروزال' },
   { path: 'my-progress', component: MyProgressComponent, title: 'پیشرفت یادگیری من | پروزال' },
+  { path: 'my-attendance', component: MyAttendanceComponent, title: 'حضور و غیاب من | پروزال' },
   { path: 'homework', component: HomeworkComponent, title: 'تکلیف‌ها | پروزال' },
   { path: 'teacher/homework', component: TeacherHomeworkComponent, title: 'کلاس‌ها و تکالیف من | پروزال' },
   { path: 'teacher/attendance', component: TeacherAttendanceComponent, title: 'حضور و غیاب کلاس‌ها | پروزال' },
