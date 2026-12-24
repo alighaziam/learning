@@ -48,19 +48,39 @@ public class ClassGradebookController {
                 ? jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS lm WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'", Long.class, classId)
                 : jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS lm WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'" + searchClause, Long.class, classId, "%" + term + "%");
 
-        String sql = "SELECT lm.USER_SUBJECT," +
-                "COUNT(DISTINCT s.ID) SUBMISSION_COUNT," +
-                "COUNT(DISTINCT CASE WHEN s.SCORE IS NOT NULL AND s.MAX_SCORE IS NOT NULL THEN s.ID END) GRADED_COUNT," +
-                "NVL(SUM(s.SCORE),0) EARNED_SCORE,NVL(SUM(s.MAX_SCORE),0) MAX_SCORE," +
-                "CASE WHEN SUM(s.MAX_SCORE) > 0 THEN ROUND(SUM(s.SCORE)*100/SUM(s.MAX_SCORE),2) ELSE NULL END PERCENTAGE " +
-                "FROM SCHOOL_CLASSROOM_MEMBERS lm " +
-                "LEFT JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.CLASSROOM_ID=lm.CLASSROOM_ID " +
-                "LEFT JOIN SCHOOL_HOMEWORK h ON h.COURSE_ID=cc.COURSE_ID " +
-                "LEFT JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=h.ID AND s.LEARNER_SUBJECT=lm.USER_SUBJECT " +
-                "WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'" + searchClause +
-                " GROUP BY lm.USER_SUBJECT ORDER BY lm.USER_SUBJECT " +
-                "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        String sql = "WITH homework_stats AS (" +
+                " SELECT s.LEARNER_SUBJECT,COUNT(DISTINCT s.ID) SUBMISSION_COUNT," +
+                " COUNT(DISTINCT CASE WHEN s.SCORE IS NOT NULL AND s.MAX_SCORE IS NOT NULL THEN s.ID END) GRADED_COUNT," +
+                " NVL(SUM(s.SCORE),0) EARNED_SCORE,NVL(SUM(s.MAX_SCORE),0) MAX_SCORE," +
+                " CASE WHEN SUM(s.MAX_SCORE)>0 THEN ROUND(SUM(s.SCORE)*100/SUM(s.MAX_SCORE),2) ELSE NULL END PERCENTAGE" +
+                " FROM SCHOOL_CLASSROOM_COURSES cc JOIN SCHOOL_HOMEWORK h ON h.COURSE_ID=cc.COURSE_ID" +
+                " JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=h.ID" +
+                " WHERE cc.CLASSROOM_ID=? GROUP BY s.LEARNER_SUBJECT" +
+                "), ranked_attempts AS (" +
+                " SELECT a.LEARNER_SUBJECT,a.ASSESSMENT_ID,a.EARNED_POINTS,a.TOTAL_POINTS," +
+                " ROW_NUMBER() OVER (PARTITION BY a.LEARNER_SUBJECT,a.ASSESSMENT_ID" +
+                " ORDER BY a.SCORE_PERCENT DESC,a.SUBMITTED_AT DESC,a.ID DESC) RN" +
+                " FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID" +
+                " WHERE a.STATUS='SUBMITTED' AND ass.COURSE_ID IN" +
+                " (SELECT COURSE_ID FROM SCHOOL_CLASSROOM_COURSES WHERE CLASSROOM_ID=?)" +
+                "), assessment_stats AS (" +
+                " SELECT LEARNER_SUBJECT,COUNT(*) ASSESSMENT_COUNT,SUM(EARNED_POINTS) ASSESSMENT_EARNED_POINTS," +
+                " SUM(TOTAL_POINTS) ASSESSMENT_TOTAL_POINTS," +
+                " CASE WHEN SUM(TOTAL_POINTS)>0 THEN ROUND(SUM(EARNED_POINTS)*100/SUM(TOTAL_POINTS),2) ELSE NULL END ASSESSMENT_PERCENTAGE" +
+                " FROM ranked_attempts WHERE RN=1 GROUP BY LEARNER_SUBJECT" +
+                ") SELECT lm.USER_SUBJECT," +
+                " NVL(hs.SUBMISSION_COUNT,0) SUBMISSION_COUNT,NVL(hs.GRADED_COUNT,0) GRADED_COUNT," +
+                " NVL(hs.EARNED_SCORE,0) EARNED_SCORE,NVL(hs.MAX_SCORE,0) MAX_SCORE,hs.PERCENTAGE," +
+                " NVL(ast.ASSESSMENT_COUNT,0) ASSESSMENT_COUNT,NVL(ast.ASSESSMENT_EARNED_POINTS,0) ASSESSMENT_EARNED_POINTS," +
+                " NVL(ast.ASSESSMENT_TOTAL_POINTS,0) ASSESSMENT_TOTAL_POINTS,ast.ASSESSMENT_PERCENTAGE" +
+                " FROM SCHOOL_CLASSROOM_MEMBERS lm" +
+                " LEFT JOIN homework_stats hs ON hs.LEARNER_SUBJECT=lm.USER_SUBJECT" +
+                " LEFT JOIN assessment_stats ast ON ast.LEARNER_SUBJECT=lm.USER_SUBJECT" +
+                " WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'" + searchClause +
+                " ORDER BY lm.USER_SUBJECT OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
         List<Object> parameters = new java.util.ArrayList<>();
+        parameters.add(classId);
+        parameters.add(classId);
         parameters.add(classId);
         if (!term.isEmpty()) parameters.add("%" + term + "%");
         parameters.add((long) page * size);
@@ -68,7 +88,9 @@ public class ClassGradebookController {
         List<GradebookRow> rows = jdbc.query(sql, (rs, row) -> new GradebookRow(
                 rs.getString("USER_SUBJECT"), rs.getLong("SUBMISSION_COUNT"),
                 rs.getLong("GRADED_COUNT"), rs.getBigDecimal("EARNED_SCORE"),
-                rs.getBigDecimal("MAX_SCORE"), rs.getBigDecimal("PERCENTAGE")), parameters.toArray());
+                rs.getBigDecimal("MAX_SCORE"), rs.getBigDecimal("PERCENTAGE"),
+                rs.getLong("ASSESSMENT_COUNT"), rs.getLong("ASSESSMENT_EARNED_POINTS"),
+                rs.getLong("ASSESSMENT_TOTAL_POINTS"), rs.getBigDecimal("ASSESSMENT_PERCENTAGE")), parameters.toArray());
         return new GradebookPage(rows, page, size, total == null ? 0 : total);
     }
 
@@ -81,6 +103,8 @@ public class ClassGradebookController {
     }
 
     public record GradebookRow(String learnerSubject, long submissionCount, long gradedCount,
-                               BigDecimal earnedScore, BigDecimal maxScore, BigDecimal percentage) {}
+                               BigDecimal earnedScore, BigDecimal maxScore, BigDecimal percentage,
+                               long assessmentCount, long assessmentEarnedPoints, long assessmentTotalPoints,
+                               BigDecimal assessmentPercentage) {}
     public record GradebookPage(List<GradebookRow> items, int page, int size, long totalElements) {}
 }
