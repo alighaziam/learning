@@ -20,6 +20,7 @@ import java.util.stream.Stream;
 public class FileSystemLessonMediaStorage implements LessonMediaStorage {
     private final Path root;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public FileSystemLessonMediaStorage(
             @org.springframework.beans.factory.annotation.Value("${prouzal.media.directory:./data/media}") String directory) {
         this(Path.of(directory));
