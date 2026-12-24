@@ -242,7 +242,11 @@ public class OnlineClassController {
                                        @NotNull Instant startsAt, @NotNull Instant endsAt) {}
     public record SessionView(String id, String classroomId, String courseId, String title, String roomName,
                               String status, Instant startsAt, Instant endsAt, String createdBy, long participantCount) {}
-    private <T> Page<T> page(List<T> content, int page, int size, long total) {\n        long pages = total == 0 ? 0 : (total + size - 1) / size;\n        return new Page<>(content, page, size, total, pages, page == 0, page + 1 >= pages);\n    }\n    public record Page<T>(List<T> content, int page, int size, long totalElements, long totalPages, boolean first, boolean last) {}
+    private <T> Page<T> page(List<T> content, int page, int size, long total) {
+        long pages = total == 0 ? 0 : (total + size - 1) / size;
+        return new Page<>(content, page, size, total, pages, page == 0, page + 1 >= pages);
+    }
+    public record Page<T>(List<T> content, int page, int size, long totalElements, long totalPages, boolean first, boolean last) {}
     public record JoinResponse(String serverUrl, String token, String roomName, Instant tokenExpiresAt) {}
     public record ParticipantView(String userSubject, String role, Instant joinedAt, Instant leftAt, long durationSeconds) {}
 }
