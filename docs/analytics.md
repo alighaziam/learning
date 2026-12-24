@@ -136,3 +136,15 @@ ADMIN endpoints:
 - `DELETE /api/v1/admin/offerings/{offeringId}/teachers/{assignmentId}`
 
 This phase does not yet expose classroom completion or assessment rates. Those metrics remain deferred until new enrollment and attempt writes capture the offering identity at the time they occur.
+
+
+## Forward classroom outcome attribution
+
+Migration V24 adds nullable `OFFERING_ID` to `LEARNING_ENROLLMENTS` and `ASSESSMENT_ATTEMPTS`.
+
+- Learners can list eligible active offerings for a course at `GET /api/v1/me/learning/offerings?courseId={courseId}`.
+- `POST /api/v1/me/learning/enrollments` accepts optional `offeringId`; the server verifies that the offering is active, matches the course, and the authenticated learner is a current member of its classroom.
+- An existing enrollment cannot be reassigned to a different offering. Reactivation preserves its original attribution.
+- Assessment attempts copy the enrollment's offering ID at attempt creation.
+- Existing rows stay NULL and must be excluded from classroom-level outcome denominators. Their historical classroom cannot be reconstructed reliably.
+- The current phase captures lineage only; it does not yet publish class completion or assessment outcome metrics.
