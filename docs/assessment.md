@@ -27,3 +27,10 @@ Assessment owns quiz definitions, question options, learner attempts, submitted 
 - `maxAttempts=0` means unlimited attempts. Otherwise attempt creation is rejected after the limit. Attempt creation locks the assessment row while checking and consuming the limit, preventing concurrent requests from exceeding it.
 - Attempt submission is idempotent. Learner ownership is enforced by OIDC subject.
 - Oracle migration V5 is forward-only. H2 tests validate repository and service behavior; real Oracle deployment validation remains outstanding.
+
+
+## Classroom offering attribution
+
+Learners may list their eligible active class offerings for a course using `GET /api/v1/me/learning/offerings?courseId={courseId}`, then create an enrollment with the selected `offeringId` using `POST /api/v1/me/learning/enrollments`.
+
+The server verifies the active offering, course match and current learner membership. The enrollment stores that immutable offering ID; subsequent assessment attempts copy it at start. Existing enrollments and attempts remain unattributed (NULL) and are not backfilled. An existing enrollment cannot be moved to another offering.
