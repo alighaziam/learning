@@ -72,17 +72,18 @@ public class ClassroomOfferingController {
                     "Teacher must be an active teacher member of the offering classroom");
         }
         String id = UUID.randomUUID().toString();
+        Instant startedAt = Instant.now();
         try {
             jdbc.update("""
                     INSERT INTO SCHOOL_CLASSROOM_OFFERING_TEACHERS
                         (ID,OFFERING_ID,TEACHER_SUBJECT,STARTED_AT,ASSIGNED_BY)
-                    VALUES (?,?,?,SYSTIMESTAMP,?)
-                    """, id, offeringId, teacher, assignedBy);
+                    VALUES (?,?,?,?,?)
+                    """, id, offeringId, teacher, java.sql.Timestamp.from(startedAt), assignedBy);
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Teacher is already assigned to this active offering");
         }
-        return new OfferingTeacher(id, offeringId, teacher, Instant.now(), null, assignedBy);
+        return new OfferingTeacher(id, offeringId, teacher, startedAt, null, assignedBy);
     }
 
     @DeleteMapping("/offerings/{offeringId}/teachers/{assignmentId}")
