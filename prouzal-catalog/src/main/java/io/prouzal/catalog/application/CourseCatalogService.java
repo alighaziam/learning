@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
+import java.util.Collection;
+import java.util.List;
 import java.util.Set;
 
 @Service
@@ -60,6 +62,19 @@ public class CourseCatalogService {
         return new CoursePageResponse(
                 result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+    }
+
+    /**
+     * Returns summaries for a bounded set of known course references.
+     * Filtering stays inside Catalog so callers never query Catalog tables directly.
+     */
+    @Transactional(readOnly = true)
+    public List<CourseResponse> findSummariesByIds(Collection<String> ids, String titleQuery) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return repository.findAll(CourseSpecifications.withIdsAndTitle(ids, titleQuery), Sort.by("id"))
+                .stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
