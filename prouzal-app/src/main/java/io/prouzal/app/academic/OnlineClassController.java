@@ -1,0 +1,217 @@
+package io.prouzal.app.academic;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+
+import static org.springframework.http.HttpStatus.*;
+
+@RestController
+@RequestMapping("/api/v1")
+public class OnlineClassController {
+    private static final int MAX_PAGE_SIZE = 100;
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+    private final String livekitUrl;
+    private final String livekitApiKey;
+    private final String livekitApiSecret;
+
+    public OnlineClassController(JdbcTemplate jdbc, ObjectMapper json,
+            @Value("${prouzal.livekit.url:}") String livekitUrl,
+            @Value("${prouzal.livekit.api-key:}") String livekitApiKey,
+            @Value("${prouzal.livekit.api-secret:}") String livekitApiSecret) {
+        this.jdbc = jdbc;
+        this.json = json;
+        this.livekitUrl = livekitUrl == null ? "" : livekitUrl.trim();
+        this.livekitApiKey = livekitApiKey == null ? "" : livekitApiKey.trim();
+        this.livekitApiSecret = livekitApiSecret == null ? "" : livekitApiSecret.trim();
+    }
+
+    @PostMapping("/teacher/classes/{classId}/online-sessions")
+    @PreAuthorize("hasRole('TEACHER')")
+    @ResponseStatus(CREATED)
+    @Transactional
+    public SessionView create(@PathVariable String classId, @Valid @RequestBody CreateSessionRequest request,
+                              JwtAuthenticationToken authentication) {
+        validateId(classId);
+        validateId(request.courseId());
+        String teacher = subject(authentication);
+        Integer assigned = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER'",
+                Integer.class, classId, teacher);
+        if (assigned == null || assigned == 0) throw new ResponseStatusException(NOT_FOUND);
+        Integer course = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_COURSES WHERE CLASSROOM_ID=? AND COURSE_ID=?",
+                Integer.class, classId, request.courseId());
+        if (course == null || course == 0) throw new ResponseStatusException(CONFLICT, "Course is not assigned to this classroom");
+        Instant starts = request.startsAt();
+        Instant ends = request.endsAt();
+        if (!ends.isAfter(starts) || ends.isBefore(Instant.now().minus(Duration.ofMinutes(1))))
+            throw new ResponseStatusException(BAD_REQUEST, "Invalid session time range");
+        String id = UUID.randomUUID().toString();
+        String room = "pz-" + id.replace("-", "");
+        jdbc.update("INSERT INTO SCHOOL_ONLINE_SESSIONS (ID,CLASSROOM_ID,COURSE_ID,TITLE,ROOM_NAME,STATUS,STARTS_AT,ENDS_AT,CREATED_BY,CREATED_AT,UPDATED_AT) VALUES (?,?,?,?,?,'SCHEDULED',?,?,?,?,?)",
+                id, classId, request.courseId(), request.title().trim(), room, Timestamp.from(starts), Timestamp.from(ends), teacher, Timestamp.from(Instant.now()), Timestamp.from(Instant.now()));
+        return findSession(id);
+    }
+
+    @GetMapping("/teacher/online-sessions")
+    @PreAuthorize("hasRole('TEACHER')")
+    public Page<SessionView> teacherSessions(JwtAuthenticationToken authentication,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        String teacher = subject(authentication);
+        validatePage(page, size);
+        String where = " WHERE EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')";
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s" + where, Integer.class, teacher);
+        List<SessionView> rows = jdbc.query(selectSession() + where + " ORDER BY s.STARTS_AT DESC,s.ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+                (r,n) -> mapSession(r), teacher, page * size, size);
+        return new Page<>(rows, page, size, total == null ? 0 : total);
+    }
+
+    @GetMapping("/me/online-sessions")
+    @PreAuthorize("hasRole('LEARNER')")
+    public Page<SessionView> learnerSessions(JwtAuthenticationToken authentication,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        String learner = subject(authentication);
+        validatePage(page, size);
+        String where = " WHERE EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='LEARNER')";
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s" + where, Integer.class, learner);
+        List<SessionView> rows = jdbc.query(selectSession() + where + " ORDER BY s.STARTS_AT DESC,s.ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+                (r,n) -> mapSession(r), learner, page * size, size);
+        return new Page<>(rows, page, size, total == null ? 0 : total);
+    }
+
+    @PostMapping("/teacher/online-sessions/{sessionId}/start")
+    @PreAuthorize("hasRole('TEACHER')")
+    @Transactional
+    public SessionView start(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+        String teacher = subject(authentication);
+        validateId(sessionId);
+        int changed = jdbc.update("UPDATE SCHOOL_ONLINE_SESSIONS SET STATUS='LIVE',UPDATED_AT=SYSTIMESTAMP WHERE ID=? AND STATUS='SCHEDULED' AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=SCHOOL_ONLINE_SESSIONS.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')",
+                sessionId, teacher);
+        if (changed == 0) throw new ResponseStatusException(CONFLICT, "Session cannot be started or is not assigned to this teacher");
+        return findSession(sessionId);
+    }
+
+    @PostMapping("/teacher/online-sessions/{sessionId}/end")
+    @PreAuthorize("hasRole('TEACHER')")
+    @Transactional
+    public SessionView end(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+        String teacher = subject(authentication);
+        validateId(sessionId);
+        int changed = jdbc.update("UPDATE SCHOOL_ONLINE_SESSIONS SET STATUS='ENDED',UPDATED_AT=SYSTIMESTAMP WHERE ID=? AND STATUS='LIVE' AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=SCHOOL_ONLINE_SESSIONS.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')",
+                sessionId, teacher);
+        if (changed == 0) throw new ResponseStatusException(CONFLICT, "Session cannot be ended or is not assigned to this teacher");
+        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND LEFT_AT IS NULL", sessionId);
+        return findSession(sessionId);
+    }
+
+    @PostMapping("/online-sessions/{sessionId}/join")
+    @Transactional
+    public JoinResponse join(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+        validateId(sessionId);
+        String user = subject(authentication);
+        SessionView session = findSession(sessionId);
+        String role = membershipRole(session.classroomId(), user);
+        if (!"LIVE".equals(session.status())) throw new ResponseStatusException(CONFLICT, "Online class is not live");
+        if (livekitUrl.isBlank() || livekitApiKey.isBlank() || livekitApiSecret.isBlank())
+            throw new ResponseStatusException(SERVICE_UNAVAILABLE, "LiveKit is not configured");
+        Instant now = Instant.now();
+        jdbc.update("MERGE INTO SCHOOL_ONLINE_PARTICIPANTS p USING (SELECT ? SESSION_ID, ? USER_SUBJECT FROM DUAL) s ON (p.SESSION_ID=s.SESSION_ID AND p.USER_SUBJECT=s.USER_SUBJECT) WHEN MATCHED THEN UPDATE SET p.MEMBER_ROLE=?,p.JOINED_AT=?,p.LEFT_AT=NULL WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT) VALUES (?,?,?,?,?,NULL)",
+                sessionId, user, role, Timestamp.from(now), UUID.randomUUID().toString(), sessionId, user, role, Timestamp.from(now));
+        return new JoinResponse(livekitUrl, createToken(user, role, session.roomName()), session.roomName(), now.plusSeconds(600));
+    }
+
+    @PostMapping("/online-sessions/{sessionId}/leave")
+    @ResponseStatus(NO_CONTENT)
+    public void leave(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+        validateId(sessionId);
+        String user = subject(authentication);
+        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND USER_SUBJECT=? AND LEFT_AT IS NULL",
+                sessionId, user);
+    }
+
+    @GetMapping("/teacher/online-sessions/{sessionId}/participants")
+    @PreAuthorize("hasRole('TEACHER')")
+    public List<ParticipantView> participants(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+        validateId(sessionId);
+        String teacher = subject(authentication);
+        Integer allowed = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s JOIN SCHOOL_CLASSROOM_MEMBERS m ON m.CLASSROOM_ID=s.CLASSROOM_ID WHERE s.ID=? AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER'",
+                Integer.class, sessionId, teacher);
+        if (allowed == null || allowed == 0) throw new ResponseStatusException(NOT_FOUND);
+        return jdbc.query("SELECT USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT FROM SCHOOL_ONLINE_PARTICIPANTS WHERE SESSION_ID=? ORDER BY JOINED_AT",
+                (r,n) -> new ParticipantView(r.getString(1), r.getString(2), r.getTimestamp(3).toInstant(),
+                        r.getTimestamp(4) == null ? null : r.getTimestamp(4).toInstant()), sessionId);
+    }
+
+    private String createToken(String subject, String role, String room) {
+        try {
+            long now = Instant.now().getEpochSecond();
+            Map<String,Object> header = Map.of("alg", "HS256", "typ", "JWT");
+            Map<String,Object> video = Map.of("roomJoin", true, "room", room, "canPublish", "TEACHER".equals(role),
+                    "canSubscribe", true, "canPublishData", true);
+            Map<String,Object> claims = Map.of("iss", livekitApiKey, "sub", subject, "name", subject,
+                    "nbf", now - 5, "iat", now, "exp", now + 600, "video", video);
+            String unsigned = encode(json.writeValueAsBytes(header)) + "." + encode(json.writeValueAsBytes(claims));
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(livekitApiSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return unsigned + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(mac.doFinal(unsigned.getBytes(StandardCharsets.US_ASCII)));
+        } catch (Exception ex) {
+            throw new ResponseStatusException(SERVICE_UNAVAILABLE, "Unable to issue LiveKit access token");
+        }
+    }
+
+    private String encode(byte[] bytes) { return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); }
+    private String membershipRole(String classId, String user) {
+        List<String> roles = jdbc.queryForList("SELECT MEMBER_ROLE FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE IN ('TEACHER','LEARNER')",
+                String.class, classId, user);
+        if (roles.isEmpty()) throw new ResponseStatusException(FORBIDDEN);
+        return roles.contains("TEACHER") ? "TEACHER" : "LEARNER";
+    }
+    private String selectSession() {
+        return "SELECT s.ID,s.CLASSROOM_ID,s.COURSE_ID,s.TITLE,s.ROOM_NAME,s.STATUS,s.STARTS_AT,s.ENDS_AT,s.CREATED_BY," +
+                "(SELECT COUNT(*) FROM SCHOOL_ONLINE_PARTICIPANTS p WHERE p.SESSION_ID=s.ID) PARTICIPANTS FROM SCHOOL_ONLINE_SESSIONS s";
+    }
+    private SessionView findSession(String id) {
+        List<SessionView> rows = jdbc.query(selectSession() + " WHERE s.ID=?", (r,n) -> mapSession(r), id);
+        if (rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
+        return rows.getFirst();
+    }
+    private SessionView mapSession(java.sql.ResultSet r) throws java.sql.SQLException {
+        return new SessionView(r.getString("ID"), r.getString("CLASSROOM_ID"), r.getString("COURSE_ID"),
+                r.getString("TITLE"), r.getString("ROOM_NAME"), r.getString("STATUS"),
+                r.getTimestamp("STARTS_AT").toInstant(), r.getTimestamp("ENDS_AT").toInstant(),
+                r.getString("CREATED_BY"), r.getLong("PARTICIPANTS"));
+    }
+    private String subject(JwtAuthenticationToken authentication) {
+        String value = authentication == null ? null : authentication.getToken().getSubject();
+        if (value == null || value.isBlank()) throw new ResponseStatusException(UNAUTHORIZED);
+        return value;
+    }
+    private void validateId(String value) { try { UUID.fromString(value); } catch (RuntimeException ex) { throw new ResponseStatusException(NOT_FOUND); } }
+    private void validatePage(int page, int size) { if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new ResponseStatusException(BAD_REQUEST, "Invalid page or size"); }
+
+    public record CreateSessionRequest(@NotBlank String courseId, @NotBlank @Size(max=180) String title,
+                                       Instant startsAt, Instant endsAt) {}
+    public record SessionView(String id, String classroomId, String courseId, String title, String roomName,
+                              String status, Instant startsAt, Instant endsAt, String createdBy, long participantCount) {}
+    public record Page<T>(List<T> content, int page, int size, long totalElements) {}
+    public record JoinResponse(String serverUrl, String token, String roomName, Instant tokenExpiresAt) {}
+    public record ParticipantView(String userSubject, String role, Instant joinedAt, Instant leftAt) {}
+}
