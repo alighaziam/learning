@@ -123,7 +123,7 @@ Start the stack with the normal Compose command. Open the teacher or learner
 teacher, start it, and join from a learner account that belongs to the class.
 Browser camera/microphone permissions are required. Live media uses the LiveKit
 server directly; the Spring API issues room-scoped, 10-minute tokens and stores
-participant join/leave events. The page supports screen sharing, transient live
+participant join/leave events and 20-second presence heartbeats; after an unexpected tab close, attendance duration is capped to a 30-second grace window. The page supports screen sharing, transient live
 chat with teacher delete/clear controls, a shared whiteboard with undo and PNG
 export, and teacher-managed breakout rooms with server-validated learner
 assignments. Attendance is recorded automatically when accumulated connection
