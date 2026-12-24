@@ -130,6 +130,14 @@ public class AcademicStructureController {
     @Transactional
     public void removeMember(@PathVariable String classId, @PathVariable String memberId) {
         validateId(classId); validateId(memberId);
+        try {
+            // Serialize roster removal with adds and course-specific teacher assignment changes.
+            jdbc.queryForObject("SELECT ID FROM SCHOOL_CLASSROOMS WHERE ID=? FOR UPDATE", String.class, classId);
+            jdbc.queryForObject("SELECT ID FROM SCHOOL_CLASSROOM_MEMBERS WHERE ID=? AND CLASSROOM_ID=? FOR UPDATE",
+                    String.class, memberId, classId);
+        } catch (org.springframework.dao.EmptyResultDataAccessException ex) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
         int closed = jdbc.update("""
                 UPDATE SCHOOL_CLASSROOM_MEMBER_HISTORY SET ENDED_AT=SYSTIMESTAMP
                  WHERE MEMBER_ID=? AND CLASSROOM_ID=? AND ENDED_AT IS NULL
