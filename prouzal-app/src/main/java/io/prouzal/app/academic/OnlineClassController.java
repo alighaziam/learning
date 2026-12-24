@@ -68,7 +68,7 @@ public class OnlineClassController {
         String room = "pz-" + id.replace("-", "");
         jdbc.update("INSERT INTO SCHOOL_ONLINE_SESSIONS (ID,CLASSROOM_ID,COURSE_ID,TITLE,ROOM_NAME,STATUS,STARTS_AT,ENDS_AT,CREATED_BY,CREATED_AT,UPDATED_AT) VALUES (?,?,?,?,?,'SCHEDULED',?,?,?,?,?)",
                 id, classId, request.courseId(), request.title().trim(), room, Timestamp.from(starts), Timestamp.from(ends), teacher, Timestamp.from(Instant.now()), Timestamp.from(Instant.now()));
-        return findSession(id);
+        return new SessionView(id, classId, request.courseId(), request.title().trim(), room, "SCHEDULED", starts, ends, teacher, 0);
     }
 
     @GetMapping("/teacher/online-sessions")
