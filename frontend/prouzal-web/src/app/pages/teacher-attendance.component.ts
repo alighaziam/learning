@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -9,7 +10,7 @@ interface AttendanceView { sessionId:string|null; classroomId:string; courseId:s
 interface AttendanceFormEntry { learnerSubject:string; status:string; note:string; }
 
 @Component({
-  selector:'pz-teacher-attendance',standalone:true,
+  selector:'pz-teacher-attendance',standalone:true,imports:[DatePipe],
   template:`
     <div class="page-heading"><div><h1>حضور و غیاب کلاس‌ها</h1><p>ثبت و مشاهده وضعیت حضور دانش‌آموزان کلاس‌های تحت مسئولیت شما</p></div><button class="btn btn-quiet" [disabled]="loading()" (click)="loadAttendance()">بروزرسانی</button></div>
     @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
