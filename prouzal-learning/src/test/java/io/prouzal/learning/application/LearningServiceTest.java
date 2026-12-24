@@ -188,7 +188,6 @@ class LearningServiceTest {
 
     @Test
     void createsSeparateOfferingEnrollmentWithoutRewritingLegacyEnrollment() {
-        String originalOffering = UUID.randomUUID().toString();
         String newOffering = UUID.randomUUID().toString();
         var legacyEnrollment = new EnrollmentEntity(LEARNER, COURSE, NOW);
         when(courses.isPublished(COURSE)).thenReturn(true);
