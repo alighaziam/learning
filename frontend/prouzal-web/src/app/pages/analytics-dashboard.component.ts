@@ -14,6 +14,7 @@ interface CoursePerformance {
   courseId: string; courseTitle: string; assessmentCount: number; bestAttemptCount: number;
   passedAttemptCount: number; averageScorePercent: number | null; passRatePercent: number | null;
 }
+interface EnrollmentStatusTrend { date: string; activatedCount: number; completedCount: number; cancelledCount: number; }
 interface CourseEnrollmentPerformance {
   courseId: string; courseTitle: string; totalEnrollments: number; activeEnrollments: number;
   completedEnrollments: number; cancelledEnrollments: number; newEnrollmentsInPeriod: number;
@@ -125,6 +126,22 @@ interface CourseAttendancePerformance {
           </section>
         } @else if(enrollmentPerformanceLoaded()){
           <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>برای این بازه ثبت‌نامی وجود ندارد</strong><p>پس از ثبت‌نام دانش‌آموزان، وضعیت دوره‌ها در این بخش نمایش داده می‌شود.</p></div></section>
+        }
+
+
+        @if(enrollmentStatusTrends().length){
+          <section class="panel table-panel performance-panel" dir="rtl">
+            <div class="panel-heading"><div><h2>روند تاریخی تغییر وضعیت ثبت‌نام‌ها</h2><p>تعداد تغییر وضعیت‌های ثبت‌شده در هر روز</p></div><span class="record-count">{{number(enrollmentStatusTrends().length)}} روز دارای تغییر</span></div>
+            <div class="table-scroll"><table><thead><tr><th>تاریخ</th><th>ثبت‌نام یا فعال‌سازی مجدد</th><th>تکمیل‌شده</th><th>لغوشده</th></tr></thead><tbody>
+              @for(day of enrollmentStatusTrends();track day.date){
+                <tr><td>{{day.date}}</td><td><strong>{{number(day.activatedCount)}}</strong></td>
+                  <td>{{number(day.completedCount)}}</td><td>{{number(day.cancelledCount)}}</td></tr>
+              }
+            </tbody></table></div>
+            <p class="metric-note">این گزارش بر اساس تاریخچه تغییر وضعیت ذخیره‌شده از زمان نصب migration جدید است. «ثبت‌نام یا فعال‌سازی مجدد» هر بار ورود به وضعیت ACTIVE را می‌شمارد؛ تکمیل و لغو فقط هنگام تغییر واقعی وضعیت ثبت می‌شوند. برای داده‌های قدیمی تاریخچه حدسی ساخته نشده است، چون زمان دقیق تغییرات گذشته از رکورد فعلی قابل بازیابی نیست. روزها بر مبنای UTC گروه‌بندی می‌شوند.</p>
+          </section>
+        } @else if(enrollmentStatusTrendsLoaded()){
+          <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>در این بازه تغییر وضعیت قابل گزارش وجود ندارد</strong><p>تاریخچه از زمان فعال شدن ثبت تغییر وضعیت به‌تدریج جمع‌آوری می‌شود.</p></div></section>
         }
 
         @if(attendancePerformance().length){
@@ -269,6 +286,8 @@ export class AnalyticsDashboardComponent {
   readonly coursePerformanceLoaded = signal(false);
   readonly enrollmentPerformance = signal<CourseEnrollmentPerformance[]>([]);
   readonly enrollmentPerformanceLoaded = signal(false);
+  readonly enrollmentStatusTrends = signal<EnrollmentStatusTrend[]>([]);
+  readonly enrollmentStatusTrendsLoaded = signal(false);
   readonly attendancePerformance = signal<CourseAttendancePerformance[]>([]);
   readonly attendancePerformanceLoaded = signal(false);
   readonly classroomOperations = signal<ClassroomOperationalSummary[]>([]);
@@ -304,11 +323,12 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const [result,learning,performance,enrollments,attendance,classrooms,teachers,outcomes]=await Promise.all([
+      const [result,learning,performance,enrollments,statusTrends,attendance,classrooms,teachers,outcomes]=await Promise.all([
         firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})),
         firstValueFrom(this.http.get<EducationalAnalyticsSummary>('/api/v1/admin/analytics/education',{params})),
         firstValueFrom(this.http.get<CoursePerformance[]>('/api/v1/admin/analytics/assessment-performance',{params})),
         firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params})),
+        firstValueFrom(this.http.get<EnrollmentStatusTrend[]>('/api/v1/admin/analytics/enrollment-status-trends',{params})),
         firstValueFrom(this.http.get<CourseAttendancePerformance[]>('/api/v1/admin/analytics/attendance-performance',{params})),
         firstValueFrom(this.http.get<ClassroomOperationalSummary[]>('/api/v1/admin/analytics/classroom-operations',{params})),
         firstValueFrom(this.http.get<TeacherOperationalSummary[]>('/api/v1/admin/analytics/teacher-operations',{params})),
@@ -316,6 +336,7 @@ export class AnalyticsDashboardComponent {
       ]);
       this.summary.set(result);this.education.set(learning);this.coursePerformance.set(performance);this.coursePerformanceLoaded.set(true);
       this.enrollmentPerformance.set(enrollments);this.enrollmentPerformanceLoaded.set(true);
+      this.enrollmentStatusTrends.set(statusTrends);this.enrollmentStatusTrendsLoaded.set(true);
       this.attendancePerformance.set(attendance);this.attendancePerformanceLoaded.set(true);
       this.classroomOperations.set(classrooms);this.classroomOperationsLoaded.set(true);
       this.teacherOperations.set(teachers);this.teacherOperationsLoaded.set(true);

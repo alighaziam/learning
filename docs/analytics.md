@@ -163,3 +163,17 @@ The ADMIN-only endpoint `GET /api/v1/admin/analytics/classroom-outcomes?from=...
 - Date intervals are half-open and limited to 366 days. The report is aggregate-only and ADMIN-only; it exposes no learner subjects, names, individual grades, or teacher ranking.
 
 These metrics compare recorded learning outcomes for class-course offerings, not teaching quality. A class with more assessments or a different assessment mix is not directly comparable without cohort and assessment-design normalization.
+
+
+## Historical enrollment status transitions
+
+The ADMIN-only endpoint `GET /api/v1/admin/analytics/enrollment-status-trends?from=...&to=...` returns daily counts of enrollment status transitions in the selected half-open interval `[from,to)`. The interval is limited to 366 days and grouped by UTC calendar day.
+
+Migration V25 creates the append-only `LEARNING_ENROLLMENT_STATUS_HISTORY` table. Learning writes a status row in the same transaction as each new enrollment and each actual status change:
+- `ACTIVE`: first activation or reactivation after cancellation.
+- `COMPLETED`: transition to completed after all published lessons are completed.
+- `CANCELLED`: transition to cancelled.
+
+Repeated cancellation requests and progress updates that do not change enrollment status do not create duplicate history rows. The table stores enrollment/course/offering references, status and effective timestamp only; it does not store learner subjects or other personal data. The Learning module owns the history and returns daily aggregates; the app layer does not query Learning tables directly.
+
+**Historical boundary:** existing enrollments are deliberately not backfilled. Their current `STATUS` and `UPDATED_AT` do not reveal all prior transitions or their exact timestamps, and synthesizing that history would create false historical trends. The trend therefore grows prospectively from the V25 deployment onward and must not be interpreted as a complete historical series before that date. Legacy and new records can coexist; only actual recorded transitions are counted.
