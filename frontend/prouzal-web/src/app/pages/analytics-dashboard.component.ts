@@ -20,6 +20,14 @@ interface CourseEnrollmentPerformance {
   enrollmentsWithProgressInPeriod: number; completionRatePercent: number | null;
   progressActivityRatePercent: number | null;
 }
+interface ClassroomOperationalSummary {
+  classroomId: string; classroomTitle: string; academicYearTitle: string; gradeCode: string;
+  manualAttendanceSessions: number; manualMarkedRecords: number; presentRecords: number;
+  absentRecords: number; lateRecords: number; excusedRecords: number;
+  completedOnlineSessions: number; onlineLearnerParticipants: number;
+  participantsMeetingHalfDuration: number; halfDurationRatePercent: number | null;
+  averageOnlineParticipationPercent: number | null;
+}
 interface CourseAttendancePerformance {
   courseId: string; courseTitle: string; manualAttendanceSessions: number; manualMarkedRecords: number;
   presentRecords: number; absentRecords: number; lateRecords: number; excusedRecords: number;
@@ -131,6 +139,30 @@ interface CourseAttendancePerformance {
           <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>در این بازه سابقه حضور و غیابی وجود ندارد</strong><p>پس از ثبت برگه‌های حضور و غیاب یا پایان کلاس‌های آنلاین، گزارش نمایش داده می‌شود.</p></div></section>
         }
 
+        @if(classroomOperations().length){
+          <section class="panel table-panel performance-panel" dir="rtl">
+            <div class="panel-heading"><div><h2>مقایسه عملیاتی کلاس‌ها</h2><p>شاخص‌های واقعی ثبت‌شده در سطح کلاس و سال تحصیلی</p></div><span class="record-count">{{number(classroomOperations().length)}} کلاس</span></div>
+            <div class="table-scroll"><table><thead><tr>
+              <th>کلاس</th><th>پایه</th><th>سال تحصیلی</th><th>جلسات حضور دستی</th><th>ثبت‌های حضور</th>
+              <th>حاضر</th><th>غایب</th><th>تأخیر</th><th>موجه</th><th>کلاس آنلاین پایان‌یافته</th>
+              <th>شرکت‌کنندگان آنلاین</th><th>حداقل نصف زمان</th><th>میانگین مشارکت</th>
+            </tr></thead><tbody>
+              @for(classroom of classroomOperations();track classroom.classroomId){
+                <tr><td>{{classroom.classroomTitle}}</td><td>{{classroom.gradeCode}}</td><td>{{classroom.academicYearTitle}}</td>
+                  <td>{{number(classroom.manualAttendanceSessions)}}</td><td>{{number(classroom.manualMarkedRecords)}}</td>
+                  <td>{{number(classroom.presentRecords)}}</td><td>{{number(classroom.absentRecords)}}</td>
+                  <td>{{number(classroom.lateRecords)}}</td><td>{{number(classroom.excusedRecords)}}</td>
+                  <td>{{number(classroom.completedOnlineSessions)}}</td><td>{{number(classroom.onlineLearnerParticipants)}}</td>
+                  <td><strong>{{number(classroom.participantsMeetingHalfDuration)}}</strong><small class="metric-sub">{{percent(classroom.halfDurationRatePercent)}}</small></td>
+                  <td>{{percent(classroom.averageOnlineParticipationPercent)}}</td></tr>
+              }
+            </tbody></table></div>
+            <p class="metric-note">این مقایسه فقط آمار عملیاتی ثبت‌شده را نشان می‌دهد: حضور دستی و مشارکت آنلاین جدا هستند. درصد مشارکت آنلاین بر مبنای افرادی است که وارد جلسه شده‌اند، نه کل فهرست کلاس. کلاس‌های بدون فعالیت نیز با مقدار صفر نمایش داده می‌شوند. نرخ تکمیل یا نمره دوره به کلاس نسبت داده نشده است؛ زیرا مدل فعلی رابطه تاریخی ثبت‌نام و آزمون با کلاس را نگهداری نمی‌کند. این شاخص‌ها رتبه‌بندی کیفیت معلم یا کلاس نیستند.</p>
+          </section>
+        } @else if(classroomOperationsLoaded()){
+          <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>کلاسی برای گزارش وجود ندارد</strong><p>پس از تعریف کلاس و سال تحصیلی، گزارش این بخش نمایش داده می‌شود.</p></div></section>
+        }
+
         <section class="panel chart-panel" dir="rtl">
           <div class="panel-heading"><div><h2>توزیع رویدادها بر اساس نوع</h2><p>تعداد رویدادهای دریافت‌شده در بازه انتخابی</p></div><span class="period">{{fromDate()}} تا {{toDate()}}</span></div>
           @if(report.eventsByType.length){
@@ -186,6 +218,8 @@ export class AnalyticsDashboardComponent {
   readonly enrollmentPerformanceLoaded = signal(false);
   readonly attendancePerformance = signal<CourseAttendancePerformance[]>([]);
   readonly attendancePerformanceLoaded = signal(false);
+  readonly classroomOperations = signal<ClassroomOperationalSummary[]>([]);
+  readonly classroomOperationsLoaded = signal(false);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly loadedAt = signal('');
@@ -213,16 +247,18 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const [result,learning,performance,enrollments,attendance]=await Promise.all([
+      const [result,learning,performance,enrollments,attendance,classrooms]=await Promise.all([
         firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})),
         firstValueFrom(this.http.get<EducationalAnalyticsSummary>('/api/v1/admin/analytics/education',{params})),
         firstValueFrom(this.http.get<CoursePerformance[]>('/api/v1/admin/analytics/assessment-performance',{params})),
         firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params})),
-        firstValueFrom(this.http.get<CourseAttendancePerformance[]>('/api/v1/admin/analytics/attendance-performance',{params}))
+        firstValueFrom(this.http.get<CourseAttendancePerformance[]>('/api/v1/admin/analytics/attendance-performance',{params})),
+        firstValueFrom(this.http.get<ClassroomOperationalSummary[]>('/api/v1/admin/analytics/classroom-operations',{params}))
       ]);
       this.summary.set(result);this.education.set(learning);this.coursePerformance.set(performance);this.coursePerformanceLoaded.set(true);
       this.enrollmentPerformance.set(enrollments);this.enrollmentPerformanceLoaded.set(true);
       this.attendancePerformance.set(attendance);this.attendancePerformanceLoaded.set(true);
+      this.classroomOperations.set(classrooms);this.classroomOperationsLoaded.set(true);
       this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
     }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
     finally{this.loading.set(false);}
