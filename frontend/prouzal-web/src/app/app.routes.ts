@@ -11,12 +11,14 @@ import { LoginComponent } from './pages/login.component';
 import { MyAssessmentsComponent } from './pages/my-assessments.component';
 import { HomeworkComponent } from './pages/homework.component';
 import { TeacherHomeworkComponent } from './pages/teacher-homework.component';
+import { TeacherScheduleComponent } from './pages/teacher-schedule.component';
 
 const protectedRoutes: Routes = [
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
   { path: 'my-assessments', component: MyAssessmentsComponent, title: 'آزمون‌های من | پروزال' },
   { path: 'homework', component: HomeworkComponent, title: 'تکلیف‌ها | پروزال' },
   { path: 'teacher/homework', component: TeacherHomeworkComponent, title: 'کلاس‌ها و تکالیف من | پروزال' },
+  { path: 'teacher/schedule', component: TeacherScheduleComponent, title: 'برنامه هفتگی من | پروزال' },
   { path: 'academic', component: AcademicManagementComponent, title: 'سال تحصیلی و کلاس‌ها | پروزال' },
   { path: 'games', component: GamesComponent, title: 'شهر بازی | پروزال' },
   { path: 'tutor', component: TutorComponent, title: 'یار تمرین ریاضی | پروزال' },
