@@ -61,6 +61,37 @@ class AssessmentServiceTest {
   assertThat(result.get(0).percentage()).isEqualByComparingTo("70.00");
  }
 
+ @Test void exposesTeacherSummariesScopedToAuthorizedLearnersAndCourses(){
+  String learnerA="learner-a", learnerB="learner-b";
+  var assessmentA=new AssessmentEntity("course-1","Assessment A",null,60,3,NOW);
+  var assessmentB=new AssessmentEntity("course-2","Assessment B",null,60,3,NOW);
+  var aLow=new AssessmentAttemptEntity(assessmentA.getId(),learnerA,NOW.minusSeconds(90));
+  aLow.submit(4,10,40,false,NOW.minusSeconds(60));
+  var aBest=new AssessmentAttemptEntity(assessmentA.getId(),learnerA,NOW.minusSeconds(80));
+  aBest.submit(8,10,80,true,NOW.minusSeconds(30));
+  var bAttempt=new AssessmentAttemptEntity(assessmentA.getId(),learnerB,NOW.minusSeconds(70));
+  bAttempt.submit(6,10,60,true,NOW.minusSeconds(20));
+  var otherCourse=new AssessmentAttemptEntity(assessmentB.getId(),learnerA,NOW.minusSeconds(50));
+  otherCourse.submit(10,10,100,true,NOW.minusSeconds(10));
+  when(attempts.findTeacherGradeAttempts(List.of(learnerA,learnerB),AttemptStatus.SUBMITTED,List.of("course-1")))
+    .thenReturn(List.of(aLow,aBest,bAttempt,otherCourse));
+  when(assessments.findAllById(any(Iterable.class))).thenReturn(List.of(assessmentA,assessmentB));
+
+  var result=service.teacherGradeSummaries(List.of(learnerA,learnerB),List.of("course-1"));
+
+  assertThat(result).hasSize(2);
+  assertThat(result).extracting("learnerSubject").containsExactlyInAnyOrder(learnerA,learnerB);
+  assertThat(result).allSatisfy(summary -> {
+   assertThat(summary.courseId()).isEqualTo("course-1");
+   assertThat(summary.assessmentCount()).isEqualTo(1);
+  });
+  assertThat(result).filteredOn(summary -> summary.learnerSubject().equals(learnerA))
+    .singleElement().satisfies(summary -> {
+      assertThat(summary.earnedPoints()).isEqualTo(8);
+      assertThat(summary.percentage()).isEqualByComparingTo("80.00");
+    });
+ }
+
  @Test void gradesOnlyExactCorrectOptionSetsAndPersistsPassDecision(){
   String assessmentId="assessment-1",attemptId="attempt-1",subject="learner-subject";
   var assessment=new AssessmentEntity("course-1","Java Basics",null,70,3,NOW);assessment.publish(NOW);

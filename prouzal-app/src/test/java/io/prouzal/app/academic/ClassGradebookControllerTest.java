@@ -1,0 +1,66 @@
+package io.prouzal.app.academic;
+
+import io.prouzal.assessment.application.AssessmentService;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.server.ResponseStatusException;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class ClassGradebookControllerTest {
+    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    private final AssessmentService assessments = mock(AssessmentService.class);
+    private final ClassGradebookController controller = new ClassGradebookController(jdbc, assessments);
+
+    @Test
+    void rejectsInvalidClassIdBeforeDatabaseAccess() {
+        var auth = authentication("teacher-1");
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> controller.getGradebook("not-a-uuid", null, 0, 20, auth)).getStatusCode().value());
+        verifyNoInteractions(jdbc, assessments);
+    }
+
+    @Test
+    void rejectsMissingTeacherIdentityWithoutDatabaseAccess() {
+        assertEquals(401, assertThrows(ResponseStatusException.class,
+                () -> controller.getGradebook("9f3f2a2a-0c1e-4e56-9c2a-0a0c1a0c1a0c", null, 0, 20, null))
+                .getStatusCode().value());
+        verifyNoInteractions(jdbc, assessments);
+    }
+
+    @Test
+    void enforcesTeacherMembershipBeforeReadingGradebook() {
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(0);
+        assertEquals(404, assertThrows(ResponseStatusException.class,
+                () -> controller.getGradebook("9f3f2a2a-0c1e-4e56-9c2a-0a0c1a0c1a0c",
+                        null, 0, 20, authentication("teacher-1"))).getStatusCode().value());
+        verify(jdbc).queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class),
+                eq("9f3f2a2a-0c1e-4e56-9c2a-0a0c1a0c1a0c"), eq("teacher-1"));
+        verifyNoMoreInteractions(jdbc);
+        verifyNoInteractions(assessments);
+    }
+
+    @Test
+    void rejectsInvalidPagingAndOverlongSearch() {
+        String classId = "9f3f2a2a-0c1e-4e56-9c2a-0a0c1a0c1a0c";
+        var auth = authentication("teacher-1");
+        assertEquals(400, assertThrows(ResponseStatusException.class,
+                () -> controller.getGradebook(classId, null, -1, 20, auth)).getStatusCode().value());
+        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class),
+                any(Object[].class))).thenReturn(1);
+        assertEquals(400, assertThrows(ResponseStatusException.class,
+                () -> controller.getGradebook(classId, "x".repeat(101), 0, 20, auth)).getStatusCode().value());
+        verify(jdbc).queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class), eq(classId), eq("teacher-1"));
+        verifyNoMoreInteractions(jdbc);
+        verifyNoInteractions(assessments);
+    }
+
+    private JwtAuthenticationToken authentication(String subject) {
+        Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").subject(subject).build();
+        return new JwtAuthenticationToken(jwt);
+    }
+}
