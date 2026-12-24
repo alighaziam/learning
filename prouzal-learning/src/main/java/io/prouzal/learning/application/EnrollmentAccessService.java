@@ -14,6 +14,12 @@ public class EnrollmentAccessService {
     }
 
     @Transactional(readOnly = true)
+    public boolean canAccess(String learnerSubject, String courseId, String offeringId) {
+        return enrollments.existsByLearnerSubjectAndCourseIdAndOfferingIdAndStatusNot(
+                learnerSubject, courseId, offeringId, EnrollmentStatus.CANCELLED);
+    }
+
+    @Transactional(readOnly = true)
     public java.util.Optional<String> offeringId(String learnerSubject, String courseId) {
         var activeOfferings = enrollments.findAllByLearnerSubjectAndCourseIdAndStatusNotAndOfferingIdIsNotNull(
                 learnerSubject, courseId, EnrollmentStatus.CANCELLED);
