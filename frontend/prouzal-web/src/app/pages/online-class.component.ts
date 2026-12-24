@@ -51,7 +51,7 @@ interface JoinResponse { serverUrl:string; token:string; roomName:string; tokenE
             @if(auth.hasRole('TEACHER')){<button class="control end" (click)="endSession()">پایان جلسه برای همه</button>}
           </div>
           <section class="collaboration">
-            <div class="tool-tabs"><button [class.selected]="activeTool()==='chat'" (click)="activeTool.set('chat')">گفت‌وگوی کلاس</button><button [class.selected]="activeTool()==='whiteboard'" (click)="activeTool.set('whiteboard')">تخته هوشمند</button></div>
+            <div class="tool-tabs"><button [class.selected]="activeTool()==='chat'" (click)="activeTool.set('chat')">گفت‌وگوی کلاس</button><button [class.selected]="activeTool()==='whiteboard'" (click)="showWhiteboard()">تخته هوشمند</button></div>
             @if(activeTool()==='chat'){
               <div class="chat-panel"><div class="chat-messages" aria-live="polite">@if(auth.hasRole('TEACHER') && chatMessages().length){<button class="control" (click)="clearChat()">پاک‌کردن گفت‌وگو</button>}@for(message of chatMessages();track message.id){<article class="chat-message"><div class="chat-message-head"><strong>{{message.sender}}</strong>@if(auth.hasRole('TEACHER')){<button class="chat-delete" (click)="deleteChatMessage(message.id)" aria-label="حذف پیام">حذف</button>}</div><p>{{message.text}}</p><small>{{timePart(message.sentAt)}}</small></article>}@empty{<p class="remote-empty">هنوز پیامی ارسال نشده است.</p>}</div><div class="chat-compose"><input maxlength="1000" [value]="chatDraft()" (input)="chatDraft.set($any($event.target).value)" (keydown.enter)="sendChat()" placeholder="پیام خود را بنویسید..."><button class="btn btn-primary" (click)="sendChat()" [disabled]="!chatDraft().trim()">ارسال</button></div></div>
             } @else {
@@ -165,7 +165,7 @@ export class OnlineClassComponent implements OnDestroy {
     catch{this.error.set('ذخیره اعضای گروه ناموفق بود.');}
   }
   async join(item:OnlineSession,breakoutId?:string):Promise<void>{
-    this.loading.set(true);this.error.set('');this.message.set('');
+    this.loading.set(true);this.error.set('');this.message.set('');this.chatMessages.set([]);this.whiteboardStrokes.set([]);this.participants.set([]);
     try{
       const access=await firstValueFrom(this.http.post<JoinResponse>('/api/v1/online-sessions/'+item.id+'/join',{},breakoutId?{params:{breakoutId}}:{}));
       const livekit=await import('livekit-client');
@@ -206,6 +206,7 @@ export class OnlineClassComponent implements OnDestroy {
     const bytes=new TextEncoder().encode(JSON.stringify(payload));
     await this.room.localParticipant.publishData(bytes,{reliable:true,topic:'classroom'});
   }
+  showWhiteboard():void{this.activeTool.set('whiteboard');requestAnimationFrame(()=>this.redrawWhiteboard());}
   async sendChat():Promise<void>{
     const value=this.chatDraft().trim();if(!value||!this.room)return;
     const message={type:'chat',id:crypto.randomUUID(),sender:'شما',text:value,sentAt:new Date().toISOString()};
