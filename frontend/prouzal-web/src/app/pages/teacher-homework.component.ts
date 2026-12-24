@@ -62,7 +62,7 @@ interface PageResult<T> { items:T[]; page:number; size:number; totalElements:num
         @for(sub of submissions();track sub.id;let index=$index){
           <article class="submission">
             <div class="sub-head"><strong>{{submissionPage()*submissionSize()+index+1}}. {{sub.learnerSubject}}</strong><span>{{sub.submittedAt | date:'yyyy/MM/dd HH:mm'}}</span></div>
-            <p class="answer">{{sub.answer}}</p>@if(attachments()[sub.id];as attachment){<p class="reviewed">فایل پیوست: {{attachment.fileName}} · {{formatSize(attachment.fileSize)}} <button type="button" class="btn btn-quiet" [disabled]="loading()" (click)="downloadAttachment(item,sub)">دریافت فایل</button></p>}
+            <p class="answer">{{sub.answer}}</p>@if(attachments()[sub.learnerSubject];as attachment){<p class="reviewed">فایل پیوست: {{attachment.fileName}} · {{formatSize(attachment.fileSize)}} <button type="button" class="btn btn-quiet" [disabled]="loading()" (click)="downloadAttachment(item,sub)">دریافت فایل</button></p>}
             @if(sub.reviewedAt){<p class="reviewed">نمره قبلی: {{sub.score}} از {{sub.maxScore}} · {{sub.feedback || 'بدون بازخورد'}}</p>}
             <form class="review-form" (submit)="review(item,sub,+score.value,+maxScore.value,feedback.value);$event.preventDefault()">
               <label>نمره<input #score type="number" min="0" step="0.01" [value]="sub.score ?? ''" required></label>
