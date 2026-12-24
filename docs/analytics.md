@@ -135,7 +135,7 @@ ADMIN endpoints:
 - `POST /api/v1/admin/offerings/{offeringId}/teachers`
 - `DELETE /api/v1/admin/offerings/{offeringId}/teachers/{assignmentId}`
 
-This phase does not yet expose classroom completion or assessment rates. Those metrics remain deferred until new enrollment and attempt writes capture the offering identity at the time they occur.
+Classroom-level completion, learning activity and assessment outcomes are now exposed by the ADMIN-only endpoint `GET /api/v1/admin/analytics/classroom-outcomes?from=...&to=...` and the analytics dashboard. The report joins offering metadata to Learning-owned enrollment/progress aggregates and Assessment-owned best-attempt aggregates; the app layer does not read Learning or Assessment tables directly.
 
 
 ## Forward classroom outcome attribution
@@ -148,3 +148,18 @@ Migration V24 adds nullable `OFFERING_ID` to `LEARNING_ENROLLMENTS` and `ASSESSM
 - Assessment attempts copy the enrollment's offering ID at attempt creation. If the learner has more than one active class offering for the course, the start-attempt request must include the selected `offeringId`; otherwise the server returns a conflict rather than guessing.
 - Existing rows stay NULL and must be excluded from classroom-level outcome denominators. Their historical classroom cannot be reconstructed reliably.
 - The current phase captures lineage only; it does not yet publish class completion or assessment outcome metrics.
+
+
+## Classroom learning outcome analytics
+
+The ADMIN-only endpoint `GET /api/v1/admin/analytics/classroom-outcomes?from=...&to=...` returns one row per classroom-course offering, including active/completed/cancelled enrollment counts, current completion rate, progress activity during the selected interval, and assessment participation/outcomes.
+
+- Enrollment counts are the current offering-specific snapshot. Completion rate is `completed / (active + completed)`; cancelled enrollments are excluded. It is not a historical snapshot at the end of the selected interval.
+- Progress activity counts distinct non-cancelled offering enrollments with at least one progress row updated in the half-open interval `[from,to)`; the activity rate uses the current active+completed denominator.
+- Assessment aggregation is owned by Assessment. It selects the best submitted attempt per learner, assessment and offering within the selected submission interval, ordered by score descending, submission timestamp descending, then stable attempt ID. It reports distinct learners who submitted at least one assessment, best-attempt count, average score percentage and pass rate.
+- Offering identity is carried from the learner's enrollment into each newly started assessment attempt. The app combines the module-owned aggregates with academic offering/class/year metadata and course titles.
+- Legacy enrollment and attempt rows with NULL `OFFERING_ID` are excluded; their historical classroom cannot be reconstructed. No backfill or inferred attribution is performed.
+- Offerings with no current enrollment or assessment activity remain visible with zero counts and null rates where denominators are zero.
+- Date intervals are half-open and limited to 366 days. The report is aggregate-only and ADMIN-only; it exposes no learner subjects, names, individual grades, or teacher ranking.
+
+These metrics compare recorded learning outcomes for class-course offerings, not teaching quality. A class with more assessments or a different assessment mix is not directly comparable without cohort and assessment-design normalization.
