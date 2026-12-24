@@ -174,8 +174,7 @@ public class LessonCatalogService {
         if (outbox == null) {
             return;
         }
-        String payload = "{\\"courseId\\":\\""+lesson.getCourseId()+"\\",\\"lessonId\\":\\""
-                + lesson.getId() + "\\"}";
+        String payload = "{}";
         outbox.append("LESSON", lesson.getId(), eventType, payload);
     }
 
