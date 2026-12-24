@@ -61,7 +61,7 @@ The first additive foundation is implemented by application migration V23:
 - `SCHOOL_CLASSROOM_MEMBER_HISTORY` records learner and teacher membership intervals. New membership creates a history row; removal closes the interval before deleting the current-roster row. The migration snapshots current memberships using their original `CREATED_AT`; it does not fabricate intervals for already-deleted memberships.
 - `SCHOOL_CLASSROOM_OFFERING_TEACHERS` records course-specific teacher assignment intervals. Administrators can assign only a teacher who is currently a teacher member of the classroom; ending a classroom teacher membership or closing the offering closes active course-specific assignments.
 - Existing course links are backfilled as active offerings using their recorded assignment timestamp and actor. Existing schedule rows are used only to seed a migration-time snapshot of teacher-to-offering assignments where the teacher is still a current teacher member. Because schedule rows can be edited in place and do not have effective dates, the seed interval starts at migration time; it does not claim the teacher assignment began when the schedule row was first created. Session creators and attendance operators are never used as teacher evidence.
-- New legacy course enrollments and assessment attempts are deliberately not backfilled to an offering. They remain unattributed until a later change captures the offering ID at enrollment/attempt creation time.
+- Existing legacy course enrollments and assessment attempts are deliberately not backfilled to an offering. New writes capture the offering ID at enrollment/attempt creation time.
 
 The APIs are ADMIN-only:
 - `GET /api/v1/admin/classes/{classId}/offerings`
@@ -69,7 +69,7 @@ The APIs are ADMIN-only:
 - `POST /api/v1/admin/offerings/{offeringId}/teachers` with `teacherSubject`
 - `DELETE /api/v1/admin/offerings/{offeringId}/teachers/{assignmentId}`
 
-This is a data-foundation phase, not yet classroom outcome analytics. The next phase must link new enrollments to an offering and propagate that immutable context into assessment attempts before publishing classroom completion or assessment rates.
+This was the initial data-foundation decision. Migration V24 now links new enrollment and assessment-attempt writes to an immutable offering identity. Classroom completion/assessment rates remain deferred until aggregate queries are implemented using this lineage and explicitly exclude legacy NULL-offering rows.
 
 ## Consequences
 
