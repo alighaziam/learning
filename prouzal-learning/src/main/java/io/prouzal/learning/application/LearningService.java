@@ -195,7 +195,7 @@ public class LearningService {
         }
         java.util.Map<String, long[]> totals = new java.util.HashMap<>();
         for (var row : enrollments.summarizeCourseEnrollmentStatus(from, to)) {
-            long[] values = totals.computeIfAbsent(row.getCourseId(), ignored -> new long[5]);
+            long[] values = totals.computeIfAbsent(row.getCourseId(), ignored -> new long[6]);
             values[0] += row.getEnrollmentCount();
             values[4] += row.getNewEnrollmentCount();
             switch (row.getStatus()) {
@@ -205,18 +205,13 @@ public class LearningService {
             }
         }
         for (var row : progress.summarizeCourseProgressActivity(from, to, EnrollmentStatus.CANCELLED)) {
-            long[] values = totals.computeIfAbsent(row.getCourseId(), ignored -> new long[5]);
-            values[5 - 1] = values[5 - 1]; // keep the status/new-enrollment tuple stable
+            long[] values = totals.computeIfAbsent(row.getCourseId(), ignored -> new long[6]);
+            values[5] = row.getEnrollmentCount();
         }
-        java.util.Map<String, Long> activity = progress.summarizeCourseProgressActivity(from, to,
-                        EnrollmentStatus.CANCELLED).stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        LessonProgressRepository.CourseProgressActivity::getCourseId,
-                        LessonProgressRepository.CourseProgressActivity::getEnrollmentCount));
         return totals.entrySet().stream()
                 .map(entry -> new CourseEnrollmentAnalytics(entry.getKey(),
                         entry.getValue()[0], entry.getValue()[1], entry.getValue()[2], entry.getValue()[3],
-                        entry.getValue()[4], activity.getOrDefault(entry.getKey(), 0L)))
+                        entry.getValue()[4], entry.getValue()[5]))
                 .sorted(java.util.Comparator.comparing(CourseEnrollmentAnalytics::courseId))
                 .toList();
     }
