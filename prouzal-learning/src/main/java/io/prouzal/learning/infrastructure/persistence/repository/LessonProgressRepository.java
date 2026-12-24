@@ -10,6 +10,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Collection;
 public interface LessonProgressRepository extends JpaRepository<LessonProgressEntity,String>{
+ interface OfferingProgressActivity { String getOfferingId(); long getEnrollmentCount(); }
+ @Query("select e.offeringId as offeringId, count(distinct p.enrollmentId) as enrollmentCount "
+   + "from LessonProgressEntity p, EnrollmentEntity e "
+   + "where p.enrollmentId = e.id and e.offeringId is not null and p.updatedAt >= :from and p.updatedAt < :to "
+   + "and e.status <> :cancelled group by e.offeringId order by e.offeringId")
+ List<OfferingProgressActivity> summarizeOfferingProgressActivity(@Param("from") Instant from, @Param("to") Instant to,
+       @Param("cancelled") EnrollmentStatus cancelled);
  interface CourseProgressActivity {
   String getCourseId();
   long getEnrollmentCount();
