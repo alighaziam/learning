@@ -1,0 +1,92 @@
+import { HttpClient } from '@angular/common/http';
+import { Component, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+
+interface Classroom { id:string; title:string; gradeCode:string; learnerCount:number; }
+interface ClassCourse { courseId:string; title:string; slug:string; status:string; }
+interface Homework { id:string; courseId:string; title:string; description:string; dueAt:string|null; createdAt:string; }
+interface Submission { id:string; learnerSubject:string; answer:string; submittedAt:string; score:number|null; maxScore:number|null; feedback:string|null; reviewedAt:string|null; reviewedBy:string|null; }
+
+@Component({
+  selector:'pz-teacher-homework',standalone:true,
+  template:`
+    <div class="page-heading"><div><h1>کلاس‌ها و تکالیف من</h1><p>مشاهده تکالیف کلاس‌های تحت مسئولیت و بررسی پاسخ دانش‌آموزان</p></div><button class="btn btn-quiet" [disabled]="loading()" (click)="loadClasses()">بروزرسانی</button></div>
+    @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
+    @if(message()){<p class="notice success" role="status">{{message()}}</p>}
+    @if(loading()){<p role="status">در حال دریافت اطلاعات...</p>}
+    <section class="panel">
+      <h2>کلاس‌های من</h2>
+      @for(room of classrooms();track room.id){
+        <button class="choice" [class.selected]="selectedClass()?.id===room.id" [disabled]="loading()" (click)="selectClass(room)">
+          <strong>{{room.title}}</strong><span>{{room.gradeCode}} · {{room.learnerCount}} دانش‌آموز</span>
+        </button>
+      } @empty { @if(!loading()){<p>کلاسی برای حساب معلم ثبت نشده است.</p>} }
+    </section>
+    @if(selectedClass();as room){
+      <section class="panel">
+        <h2>درس‌های {{room.title}}</h2>
+        @for(course of courses();track course.courseId){
+          <button class="choice" [class.selected]="selectedCourse()?.courseId===course.courseId" [disabled]="loading()" (click)="selectCourse(course)">
+            <strong>{{course.title}}</strong><span>{{course.slug}}</span>
+          </button>
+        } @empty { @if(!loading()){<p>درسی به این کلاس اختصاص داده نشده است.</p>} }
+      </section>
+    }
+    @if(selectedCourse();as course){
+      <section class="panel">
+        <h2>تکالیف درس {{course.title}}</h2>
+        @for(item of homework();track item.id){
+          <button class="choice" [class.selected]="selectedHomework()?.id===item.id" [disabled]="loading()" (click)="selectHomework(item)">
+            <strong>{{item.title}}</strong><span>{{item.dueAt ? ('مهلت: '+(item.dueAt | date:'yyyy/MM/dd HH:mm')) : 'بدون مهلت'}}</span>
+          </button>
+        } @empty { @if(!loading()){<p>برای این درس تکلیفی ثبت نشده است.</p>} }
+      </section>
+    }
+    @if(selectedHomework();as item){
+      <section class="panel">
+        <h2>پاسخ‌های «{{item.title}}»</h2>
+        @for(sub of submissions();track sub.id){
+          <article class="submission">
+            <div class="sub-head"><strong>{{sub.learnerSubject}}</strong><span>{{sub.submittedAt | date:'yyyy/MM/dd HH:mm'}}</span></div>
+            <p class="answer">{{sub.answer}}</p>
+            @if(sub.reviewedAt){<p class="reviewed">نمره قبلی: {{sub.score}} از {{sub.maxScore}} · {{sub.feedback || 'بدون بازخورد'}}</p>}
+            <form class="review-form" (submit)="review(item,sub,+score.value,+maxScore.value,feedback.value);$event.preventDefault()">
+              <label>نمره<input #score type="number" min="0" step="0.01" [value]="sub.score ?? ''" required></label>
+              <label>از<input #maxScore type="number" min="0.01" step="0.01" [value]="sub.maxScore ?? 20" required></label>
+              <label class="feedback">بازخورد<textarea #feedback maxlength="2000" [value]="sub.feedback ?? ''"></textarea></label>
+              <button class="btn btn-primary" [disabled]="loading()">ثبت ارزیابی</button>
+            </form>
+          </article>
+        } @empty { @if(!loading()){<p>هنوز پاسخی برای این تکلیف ثبت نشده است.</p>} }
+      </section>
+    }
+  `,
+  styles:[`
+    .panel{margin-bottom:1rem}.choice{width:100%;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.85rem 1rem;margin:.5rem 0;border:1px solid var(--border,#dbe4ec);border-radius:10px;background:var(--surface,#fff);color:inherit;text-align:right;cursor:pointer}
+    .choice span,.sub-head span{color:var(--muted,#64748b);font-size:.9rem}.choice.selected{border-color:var(--primary,#2563eb);background:var(--surface-muted,#f8fafc)}
+    .submission{border:1px solid var(--border,#dbe4ec);border-radius:12px;padding:1rem;margin:.8rem 0}.sub-head{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+    .answer{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;padding:.8rem;background:var(--surface-muted,#f8fafc);border-radius:8px}.reviewed{color:var(--muted,#64748b)}
+    .review-form{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:.8rem;align-items:end}.review-form label{display:grid;gap:.4rem}.review-form input,.review-form textarea{width:100%;padding:.65rem;border:1px solid #cbd5e1;border-radius:8px;background:var(--surface,#fff);color:inherit}.feedback{grid-column:1/-1}.review-form textarea{min-height:75px}
+    .notice{padding:.8rem 1rem;border-radius:10px}.error{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}
+    @media(max-width:600px){.review-form{grid-template-columns:1fr}.feedback{grid-column:auto}.choice{align-items:flex-start;flex-direction:column}}
+  `]
+})
+export class TeacherHomeworkComponent {
+  private readonly http=inject(HttpClient);
+  readonly classrooms=signal<Classroom[]>([]);
+  readonly courses=signal<ClassCourse[]>([]);
+  readonly homework=signal<Homework[]>([]);
+  readonly submissions=signal<Submission[]>([]);
+  readonly selectedClass=signal<Classroom|null>(null);
+  readonly selectedCourse=signal<ClassCourse|null>(null);
+  readonly selectedHomework=signal<Homework|null>(null);
+  readonly loading=signal(false);
+  readonly error=signal('');
+  readonly message=signal('');
+  constructor(){void this.loadClasses();}
+  async loadClasses():Promise<void>{this.loading.set(true);this.error.set('');try{this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/teacher/classes')));}catch{this.error.set('دریافت کلاس‌های شما ناموفق بود. دسترسی نقش معلم را بررسی کنید.');}finally{this.loading.set(false);}}
+  async selectClass(room:Classroom):Promise<void>{this.selectedClass.set(room);this.selectedCourse.set(null);this.selectedHomework.set(null);this.homework.set([]);this.submissions.set([]);this.loading.set(true);this.error.set('');try{this.courses.set(await firstValueFrom(this.http.get<ClassCourse[]>('/api/v1/teacher/classes/'+encodeURIComponent(room.id)+'/courses')));}catch{this.error.set('دریافت درس‌های کلاس ناموفق بود.');}finally{this.loading.set(false);}}
+  async selectCourse(course:ClassCourse):Promise<void>{this.selectedCourse.set(course);this.selectedHomework.set(null);this.submissions.set([]);this.loading.set(true);this.error.set('');try{this.homework.set(await firstValueFrom(this.http.get<Homework[]>('/api/v1/teacher/courses/'+encodeURIComponent(course.courseId)+'/homework')));}catch{this.error.set('دریافت تکالیف درس ناموفق بود.');}finally{this.loading.set(false);}}
+  async selectHomework(item:Homework):Promise<void>{this.selectedHomework.set(item);this.loading.set(true);this.error.set('');try{this.submissions.set(await firstValueFrom(this.http.get<Submission[]>('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/submissions')));}catch{this.error.set('دریافت پاسخ‌های دانش‌آموزان ناموفق بود.');}finally{this.loading.set(false);}}
+  async review(item:Homework,sub:Submission,score:number,maxScore:number,feedback:string):Promise<void>{if(!Number.isFinite(score)||!Number.isFinite(maxScore)||score<0||maxScore<=0||score>maxScore){this.error.set('نمره باید بین صفر و حداکثر نمره باشد.');return;}this.loading.set(true);this.error.set('');this.message.set('');try{await firstValueFrom(this.http.put('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/submissions/'+encodeURIComponent(sub.id)+'/review',{score,maxScore,feedback:feedback.trim()||null}));await this.selectHomework(item);this.message.set('ارزیابی پاسخ ثبت شد.');}catch{this.error.set('ثبت ارزیابی ناموفق بود؛ ممکن است دانش‌آموز عضو کلاس تحت مسئولیت شما نباشد.');}finally{this.loading.set(false);}}
+}
