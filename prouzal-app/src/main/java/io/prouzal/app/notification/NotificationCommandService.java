@@ -13,6 +13,11 @@ public class NotificationCommandService{
  private final NotificationRepository notifications;private final OutboxService outbox;private final ObjectMapper mapper;
  public NotificationCommandService(NotificationRepository notifications,OutboxService outbox,ObjectMapper mapper){this.notifications=notifications;this.outbox=outbox;this.mapper=mapper;}
  @Transactional
+ public NotificationEntity requestInApp(String recipientSubject,String templateKey,String title,String body,String idempotencyKey){
+  try{return request(recipientSubject,"IN_APP",templateKey,mapper.writeValueAsString(Map.of("title",title,"body",body)),idempotencyKey);}
+  catch(JsonProcessingException ex){throw new IllegalStateException("Unable to serialize in-app notification",ex);}
+ }
+ @Transactional
  public NotificationEntity request(String recipientSubject,String channel,String templateKey,String payload,String idempotencyKey){
   var existing=notifications.findByIdempotencyKey(idempotencyKey);
   if(existing.isPresent())return existing.get();
