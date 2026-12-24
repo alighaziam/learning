@@ -126,7 +126,7 @@ Migration V23 introduces a durable classroom-course offering lifecycle and histo
 - Assigning a course to a classroom opens an offering. Removing the course closes that offering; reassignment creates a new offering identity.
 - Current roster writes also create and close membership-history intervals.
 - Administrators can assign a current classroom teacher to a specific active offering and later end that assignment without deleting its history.
-- Existing course links and current memberships are backfilled from their recorded creation timestamps. Existing schedules seed course-specific teacher assignments only when the scheduled teacher is still a current teacher member.
+- Existing course links and current memberships are backfilled from their recorded creation timestamps. Existing schedules seed a migration-time snapshot of course-specific teacher assignments only when the scheduled teacher is still a current teacher member. Since schedule rows can be edited in place and have no effective dates, this does not assert when that teacher first began teaching the offering.
 - Deleted historical roster rows cannot be reconstructed. Legacy course enrollments and assessment attempts are not assigned to a classroom offering because the old records did not preserve that relationship.
 
 ADMIN endpoints:
