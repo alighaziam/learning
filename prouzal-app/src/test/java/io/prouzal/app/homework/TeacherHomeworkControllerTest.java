@@ -1,6 +1,7 @@
 package io.prouzal.app.homework;
 
 import io.prouzal.catalog.application.CourseCatalogService;
+import io.prouzal.app.notification.NotificationCommandService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,7 +21,8 @@ import static org.mockito.Mockito.*;
 class TeacherHomeworkControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final CourseCatalogService courses = mock(CourseCatalogService.class);
-    private final TeacherHomeworkController controller = new TeacherHomeworkController(jdbc, courses);
+    private final NotificationCommandService notifications = mock(NotificationCommandService.class);
+    private final TeacherHomeworkController controller = new TeacherHomeworkController(jdbc, courses, notifications);
     private final String courseId = UUID.randomUUID().toString();
     private final String homeworkId = UUID.randomUUID().toString();
 
@@ -30,6 +32,7 @@ class TeacherHomeworkControllerTest {
         when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class), eq(courseId), eq("teacher-1")))
                 .thenReturn(1);
         when(jdbc.update(contains("INSERT INTO SCHOOL_HOMEWORK"), any(Object[].class))).thenReturn(1);
+        when(jdbc.queryForList(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(String.class), eq(courseId))).thenReturn(java.util.List.of("learner-1"));
         var request = new TeacherHomeworkController.CreateHomework("  تمرین اول  ", "  شرح تمرین  ", null);
 
         var result = controller.createHomework(courseId, request, authentication("teacher-1"));
@@ -38,6 +41,8 @@ class TeacherHomeworkControllerTest {
         assertThat(result.title()).isEqualTo("تمرین اول");
         assertThat(result.description()).isEqualTo("شرح تمرین");
         verify(jdbc).update(contains("INSERT INTO SCHOOL_HOMEWORK"), any(Object[].class));
+        verify(notifications).requestInApp(eq("learner-1"), eq("homework.created"), eq("تکلیف جدید: تمرین اول"),
+                eq("یک تکلیف جدید برای شما ثبت شده است."), startsWith("homework-created:"));
     }
 
     @Test

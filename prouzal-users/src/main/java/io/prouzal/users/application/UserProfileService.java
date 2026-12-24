@@ -41,6 +41,14 @@ public class UserProfileService {
                 .orElse(true);
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> findEmailBySubject(String subject) {
+        if (subject == null || subject.isBlank()) return java.util.Optional.empty();
+        return userRepository.findByExternalSubject(subject)
+                .filter(user -> user.getStatus() == UserStatus.ACTIVE)
+                .map(UserEntity::getEmail);
+    }
+
     @Transactional
     public UserProfileResponse updateDisplayName(String subject, String displayName) {
         if (displayName == null || displayName.isBlank() || displayName.length() > 160) {

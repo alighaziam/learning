@@ -1,19 +1,57 @@
 # Notification
 
-Notification owns delivery requests and recipient-facing notification state. It supports EMAIL, SMS, IN_APP and PUSH channel identifiers, template keys, JSON payload text, idempotency keys, delivery attempts and retry scheduling.
+The Notification bounded context owns delivery requests and recipient-facing inbox state. Supported channel identifiers are EMAIL, SMS, IN_APP and PUSH. Requests are persisted with a unique idempotency key and published through the transactional outbox.
 
-## Reliability boundary
-Notification records are persisted before delivery. A unique idempotency key prevents duplicate request creation. Delivery workers may claim pending/retryable rows, call a channel adapter, and transition to SENT or FAILED with a next-attempt timestamp. Consumers and adapters must be idempotent because broker delivery is at-least-once.
+## Delivery lifecycle
+
+- New requests start as PENDING.
+- A scheduled worker claims due rows with a pessimistic database lock and moves them to SENDING in a short transaction. This prevents two application instances from claiming the same row.
+- A successful channel adapter moves the row to SENT.
+- Failures move the row to FAILED with exponential retry delay (30 seconds, doubling up to 6 hours). The default maximum is eight attempts.
+- A claim left in SENDING for more than five minutes is recovered for retry. Terminal FAILED rows have no next-attempt timestamp and are not claimed again.
+- The worker polls every five seconds by default; batch size is 20.
+
+A provider call can succeed immediately before the process crashes or the database update fails. For transports without provider-side idempotency (notably SMTP), an occasional duplicate email is therefore possible; delivery is at-least-once, not exactly-once.
+
+## Channel support
+
+### In-app
+
+IN_APP notifications become visible in the recipient's inbox after the delivery worker processes the request. The inbox is scoped to the authenticated OIDC subject and supports server-side pagination, unread filtering, marking one item read, and marking all delivered items read:
+
+- GET /api/v1/me/notifications?page=0&size=20&unreadOnly=false
+- PATCH /api/v1/me/notifications/{id}/read
+- PATCH /api/v1/me/notifications/read-all
+
+The unread count includes delivered SENT records only. A recipient can only read or mark their own notifications.
+
+### Email (SMTP)
+
+SMTP delivery resolves the recipient email from the active user profile; an email address is never accepted from the notification payload. The JSON payload must contain non-empty `subject` and `body` text fields. Example:
+
+```json
+{
+  "subject": "تکلیف جدید",
+  "body": "برای درس ریاضی یک تکلیف جدید ثبت شده است."
+}
+```
+
+Configure SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_AUTH, SMTP_STARTTLS and NOTIFICATION_EMAIL_FROM in the backend process environment. SMTP is intentionally disabled until a provider is configured. Do not commit credentials. The app launched directly from the host does not automatically load .env; export these variables into its process environment.
+
+### SMS and push
+
+SMS and PUSH are accepted as channel identifiers for forward compatibility, but no provider adapter is configured yet. They remain FAILED with bounded retries and are not represented as delivered. A provider-specific adapter, credentials, sender identity and consent policy are required before enabling either channel.
+
+## Message intake and idempotency
+
+The application consumes `notification.requested` from the durable RabbitMQ queue. The consumer validates event headers and payload against the notification row created in the same transaction as the outbox event. It records the broker event ID in `PROCESSED_MESSAGES`; the primary key makes redelivery idempotent. Invalid messages are rejected without requeue and routed to the durable dead-letter queue. Transient database failures can be retried by RabbitMQ.
+
+The consumer confirms durable intake only. Delivery is performed by the database-backed worker, not by the RabbitMQ listener, so provider latency does not hold a broker acknowledgement open.
 
 ## Security and privacy
-Recipient identity is the OIDC subject. Payloads must not contain credentials, payment-card data, or unnecessary personal information. Provider credentials belong in secret management, never in the repository.
 
-## Remaining integration
-The schema and persistence model are the foundation only. A production worker still needs atomic row claiming/locking, retry backoff and dead-letter policy, RabbitMQ topology, transactional outbox publishing, provider adapters, and operational metrics. No notification is claimed as delivered until a provider confirms it.
+Recipient identity is the OIDC subject. Email addresses are resolved from active profiles inside the backend. Payloads must not contain credentials, payment-card data, or unnecessary personal information. Provider credentials belong in secret management. The personal inbox always scopes queries by the authenticated subject; administrative status views remain ADMIN-only. Creating homework from the teacher course page writes an IN_APP notification for each learner enrolled in a classroom assigned to that course. The notification and its outbox event share the homework transaction, and a deterministic per-homework/per-learner idempotency key prevents duplicate requests.
 
+## Operational follow-up
 
-## RabbitMQ consumer and inbox idempotency
-
-The application consumes `notification.requested` from the durable queue. The consumer validates the message headers and payload against the notification row created in the same transaction as the outbox event. It records the broker event ID in `PROCESSED_MESSAGES`; the primary key makes redelivery idempotent. The listener transaction commits before the container acknowledges the delivery. Invalid message headers/payloads are rejected without requeue and routed to the durable dead-letter queue; transient database failures are allowed to be retried by the broker.
-
-This consumer currently confirms durable intake only. It deliberately does **not** mark a notification as SENT or claim that email/SMS/push was delivered. A channel-specific delivery provider and its retry lifecycle are a separate implementation step.
+Provider dashboards, bounce/complaint webhooks, SMS adapter, push adapter, template catalog and delivery metrics are not yet implemented. SMTP delivery should be validated with a real provider and verified sender domain before production use. Configure monitoring for FAILED counts, queue depth, delivery latency and stale SENDING claims.
