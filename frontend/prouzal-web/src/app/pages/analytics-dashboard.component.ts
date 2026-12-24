@@ -1,0 +1,140 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Component, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../core/auth.service';
+
+interface EventMetric { eventType: string; count: number; }
+interface AnalyticsSummary { from: string; to: string; totalEvents: number; eventsByType: EventMetric[]; }
+
+@Component({
+  selector: 'pz-analytics-dashboard',
+  standalone: true,
+  template: `
+    <section class="page-heading" dir="rtl">
+      <div><span class="eyebrow">مدیریت مدرسه / تحلیل داده</span><h1>گزارش‌ها و تحلیل‌ها</h1><p>نمای کلی رویدادهای ثبت‌شده در سامانه، بر اساس بازه زمانی انتخابی</p></div>
+      @if(summary()){<span class="updated">آخرین دریافت: {{loadedAt()}}</span>}
+    </section>
+
+    @if(!auth.isAdmin){
+      <section class="panel access-denied" dir="rtl" role="alert"><h2>دسترسی محدود است</h2><p>گزارش‌های مدیریتی فقط برای نقش مدیر سامانه قابل مشاهده است.</p></section>
+    } @else {
+      <section class="panel filters" dir="rtl" aria-label="فیلتر بازه زمانی">
+        <div class="presets" role="group" aria-label="بازه‌های آماده">
+          <button type="button" class="btn" [class.selected]="preset()==='7'" (click)="selectPreset('7')">۷ روز</button>
+          <button type="button" class="btn" [class.selected]="preset()==='30'" (click)="selectPreset('30')">۳۰ روز</button>
+          <button type="button" class="btn" [class.selected]="preset()==='90'" (click)="selectPreset('90')">۹۰ روز</button>
+        </div>
+        <label>از تاریخ<input type="date" [value]="fromDate()" (change)="fromDate.set($any($event.target).value);preset.set('custom')"></label>
+        <label>تا تاریخ<input type="date" [value]="toDate()" (change)="toDate.set($any($event.target).value);preset.set('custom')"></label>
+        <button type="button" class="btn btn-primary" [disabled]="loading()" (click)="load()">اعمال فیلتر</button>
+      </section>
+
+      @if(error()){<section class="notice error" role="alert" dir="rtl">{{error()}} <button class="btn btn-quiet" [disabled]="loading()" (click)="load()">تلاش دوباره</button></section>}
+      @if(loading()){<section class="panel loading" role="status" dir="rtl"><span class="spinner"></span> در حال دریافت گزارش...</section>}
+
+      @if(summary();as report){
+        <section class="summary-grid" dir="rtl" aria-label="خلاصه گزارش">
+          <article class="panel summary-card total"><span>مجموع رویدادها</span><strong>{{number(report.totalEvents)}}</strong><small>در بازه انتخاب‌شده</small></article>
+          <article class="panel summary-card"><span>انواع رویداد</span><strong>{{number(report.eventsByType.length)}}</strong><small>نوع رویداد یکتا</small></article>
+          <article class="panel summary-card"><span>میانگین روزانه</span><strong>{{number(dailyAverage())}}</strong><small>رویداد در هر روز تقویمی</small></article>
+        </section>
+
+        <section class="panel chart-panel" dir="rtl">
+          <div class="panel-heading"><div><h2>توزیع رویدادها بر اساس نوع</h2><p>تعداد رویدادهای دریافت‌شده در بازه انتخابی</p></div><span class="period">{{fromDate()}} تا {{toDate()}}</span></div>
+          @if(report.eventsByType.length){
+            <div class="bars">
+              @for(metric of sortedMetrics();track metric.eventType){
+                <div class="bar-row">
+                  <div class="bar-label"><strong>{{eventLabel(metric.eventType)}}</strong><span>{{number(metric.count)}}</span></div>
+                  <div class="bar-track" role="progressbar" [attr.aria-valuenow]="metric.count" [attr.aria-valuemin]="0" [attr.aria-valuemax]="report.totalEvents" [attr.aria-label]="eventLabel(metric.eventType)+' '+number(metric.count)">
+                    <span class="bar-fill" [style.width.%]="barWidth(metric.count,report.eventsByType)"></span>
+                  </div>
+                  <small class="bar-code">{{metric.eventType}}</small>
+                </div>
+              }
+            </div>
+          } @else {<div class="empty"><span>◈</span><strong>رویدادی در این بازه ثبت نشده است</strong><p>بازه زمانی دیگری را انتخاب کنید یا پس از ثبت رویدادهای جدید دوباره گزارش بگیرید.</p></div>}
+        </section>
+
+        <section class="panel table-panel" dir="rtl">
+          <div class="panel-heading"><div><h2>جزئیات رویدادها</h2><p>آمار تجمیعی به تفکیک نوع رویداد</p></div><span class="record-count">{{number(report.eventsByType.length)}} ردیف</span></div>
+          @if(report.eventsByType.length){
+            <div class="table-scroll"><table><thead><tr><th>نوع رویداد</th><th>شناسه فنی</th><th>تعداد</th><th>سهم از کل</th></tr></thead><tbody>
+              @for(metric of sortedMetrics();track metric.eventType){
+                <tr><td>{{eventLabel(metric.eventType)}}</td><td><code>{{metric.eventType}}</code></td><td>{{number(metric.count)}}</td><td>{{percentage(metric.count,report.totalEvents)}}</td></tr>
+              }
+            </tbody></table></div>
+          } @else {<p class="empty-inline">داده‌ای برای نمایش وجود ندارد.</p>}
+        </section>
+        <p class="footnote" dir="rtl">این گزارش بر اساس زمان دریافت رویداد در سرویس تحلیل محاسبه می‌شود؛ رویدادها اطلاعات هویتی دانش‌آموزان را در این گزارش ذخیره نمی‌کنند. این نسخه آمار تعداد رویدادها را نشان می‌دهد و معادل گزارش درآمد، نرخ تکمیل دوره یا عملکرد آموزشی نیست.</p>
+      }
+    }
+  `,
+  styles: [`
+    :host{display:block;color:var(--ink,#20243a)}.eyebrow{display:block;color:var(--muted,#8990a5);font-size:10px;margin-bottom:6px}.updated,.period,.record-count{color:var(--muted,#8990a5);font-size:10px}
+    .filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px;padding:16px}.filters label{display:grid;gap:6px;color:#72798e;font-size:10px;min-width:145px}.filters input{height:37px;border:1px solid var(--line,#edf0f5);border-radius:8px;padding:0 10px;background:var(--surface,#fff);color:inherit;min-width:145px}
+    .presets{display:flex;gap:5px}.presets .btn{background:var(--surface,#fff);color:#72798e}.presets .btn.selected{background:#eeeaff;border-color:#d8d1ff;color:#594dc4}
+    .summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}.summary-card{padding:17px 19px;display:grid;gap:7px}.summary-card span{font-size:10px;color:#858b9e}.summary-card strong{font-size:27px;color:#292d42}.summary-card small{font-size:9px;color:#a0a5b3}.summary-card.total{background:linear-gradient(130deg,#f3f0ff,#fff);border-color:#e9e4ff}
+    .chart-panel,.table-panel{margin-bottom:16px;padding:19px}.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.panel-heading h2{font-size:13px;margin:0}.panel-heading p{font-size:9px;color:#a0a5b3;margin:5px 0 0}.bars{display:grid;gap:17px}.bar-row{display:grid;gap:6px}.bar-label{display:flex;justify-content:space-between;gap:12px;font-size:10px}.bar-label span{font-weight:700;color:#4f46b8;font-variant-numeric:tabular-nums}.bar-track{height:10px;background:#f0eff8;border-radius:20px;overflow:hidden}.bar-fill{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#8c80f0,#6256d6);min-width:2px}.bar-code{font-size:9px;color:#9aa0b0;direction:ltr;text-align:right}
+    .table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;padding:12px 13px;border-bottom:1px solid var(--line,#edf0f5);font-size:10px}th{background:#fafafe;color:#9298a9;font-weight:600}td{color:#4b5165}code{font-size:9px;color:#6b63b9;direction:ltr;unicode-bidi:plaintext}.empty{padding:38px 12px;text-align:center;display:grid;justify-items:center;gap:8px;color:#9298a9}.empty>span{font-size:30px;color:#aaa2ef}.empty strong{color:#4a5065;font-size:12px}.empty p,.empty-inline{font-size:10px;margin:0}.footnote{font-size:10px;line-height:1.9;color:#9298a9;padding:0 3px}.notice{padding:12px;border-radius:10px;margin-bottom:14px}.error{background:#fff0f0;color:#a12b35}.access-denied{padding:24px}.access-denied h2{font-size:15px}.loading{padding:20px;text-align:center;color:#9298a9}.spinner{display:inline-block;width:14px;height:14px;border:2px solid #e4e0ff;border-top-color:#6558dc;border-radius:50%;vertical-align:middle;animation:spin .8s linear infinite}.btn{border:1px solid #e9ebf2;border-radius:9px;height:37px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;cursor:pointer;background:#fff;color:#626a80}.btn-primary{background:var(--primary,#6558dc);color:white;border-color:var(--primary,#6558dc)}.btn-quiet{margin-inline-start:8px}.btn:disabled{opacity:.55;cursor:not-allowed}.empty-inline{padding:20px;text-align:center;color:#9298a9}.table-panel .panel-heading{margin-bottom:8px}
+    @keyframes spin{to{transform:rotate(360deg)}}@media(max-width:720px){.summary-grid{grid-template-columns:1fr}.filters{align-items:stretch}.filters label{flex:1}.presets{width:100%}.presets .btn{flex:1}.page-heading{align-items:flex-start;flex-direction:column}.panel-heading{align-items:flex-start;flex-direction:column}}
+  `]
+})
+export class AnalyticsDashboardComponent {
+  readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  readonly fromDate = signal(this.dateDaysAgo(29));
+  readonly toDate = signal(this.today());
+  readonly preset = signal('30');
+  readonly summary = signal<AnalyticsSummary | null>(null);
+  readonly loading = signal(false);
+  readonly error = signal('');
+  readonly loadedAt = signal('');
+  readonly sortedMetrics = computed(() => [...(this.summary()?.eventsByType ?? [])].sort((a,b)=>b.count-a.count || a.eventType.localeCompare(b.eventType)));
+  readonly dailyAverage = computed(() => {
+    const report=this.summary(); if(!report)return 0;
+    const days=Math.max(1,Math.ceil((Date.parse(report.to)-Date.parse(report.from))/86400000));
+    return Math.round(report.totalEvents/days);
+  });
+
+  constructor(){if(this.auth.isAdmin)void this.load();}
+
+  selectPreset(value:'7'|'30'|'90'):void {
+    this.preset.set(value);this.toDate.set(this.today());this.fromDate.set(this.dateDaysAgo(Number(value)-1));void this.load();
+  }
+
+  async load():Promise<void> {
+    if(!this.auth.isAdmin)return;
+    const from=this.fromDate(),to=this.toDate();
+    if(!from||!to||from>to){this.error.set('بازه زمانی معتبر نیست؛ تاریخ شروع باید قبل از تاریخ پایان باشد.');return;}
+    const now=new Date();
+    const toInstant=to===this.today()?now.toISOString():new Date(Date.parse(to+'T00:00:00.000Z')+86400000).toISOString();
+    const fromInstant=new Date(from+'T00:00:00.000Z').toISOString();
+    if(Date.parse(toInstant)<=Date.parse(fromInstant)){this.error.set('بازه زمانی انتخاب‌شده معتبر نیست.');return;}
+    this.loading.set(true);this.error.set('');
+    try{
+      const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
+      const result=await import('rxjs').then(({firstValueFrom})=>firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})));
+      this.summary.set(result);this.loadedAt=new Date().toLocaleTimeString('fa-IR');
+      this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
+    }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
+    finally{this.loading.set(false);}
+  }
+
+  eventLabel(type:string):string {
+    const labels:Record<string,string>={
+      'course.created':'ایجاد دوره','course.updated':'ویرایش دوره','course.published':'انتشار دوره','course.status.changed':'تغییر وضعیت دوره','course.archived':'بایگانی دوره',
+      'lesson.created':'ایجاد درس','lesson.updated':'ویرایش درس','lesson.published':'انتشار درس','lesson.status.changed':'تغییر وضعیت درس','lesson.archived':'بایگانی درس',
+      'enrollment.created':'ثبت‌نام در دوره','enrollment.cancelled':'لغو ثبت‌نام','learning.progress.updated':'ثبت پیشرفت یادگیری','enrollment.completed':'تکمیل دوره',
+      'assessment.created':'ایجاد آزمون','assessment.published':'انتشار آزمون','assessment.archived':'بایگانی آزمون','assessment.attempt.started':'شروع آزمون','assessment.attempt.submitted':'ارسال پاسخ آزمون',
+      'invoice.created':'ایجاد صورتحساب','invoice.issued':'صدور صورتحساب','invoice.voided':'ابطال صورتحساب',
+      'notification.requested':'درخواست ارسال اعلان','online.session.scheduled':'زمان‌بندی کلاس آنلاین','online.session.started':'شروع کلاس آنلاین','online.session.ended':'پایان کلاس آنلاین','online.breakout.created':'ایجاد اتاق گروهی','online.breakout.assignments.updated':'تغییر اعضای اتاق گروهی'
+    };
+    return labels[type]??'رویداد سامانه';
+  }
+
+  barWidth(count:number,metrics:EventMetric[]):number {const max=Math.max(1,...metrics.map(item=>item.count));return Math.max(1,count/max*100);}
+  percentage(count:number,total:number):string{return total?new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(count/total*100)+'٪':'۰٪';}
+  number(value:number):string{return new Intl.NumberFormat('fa-IR').format(value);}
+  today():string{return new Date().toISOString().slice(0,10);}
+  dateDaysAgo(days:number):string{return new Date(Date.now()-days*86400000).toISOString().slice(0,10);}
+}
