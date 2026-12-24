@@ -63,11 +63,14 @@ public class ClassroomOfferingController {
         String assignedBy = subject(authentication);
         String classroomId = activeOfferingClass(offeringId);
         String teacher = request.teacherSubject().trim();
-        Integer member = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS
-                 WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER'
-                """, Integer.class, classroomId, teacher);
-        if (member == null || member == 0) {
+        try {
+            // Lock the roster row so a concurrent membership removal cannot leave a dangling assignment.
+            jdbc.queryForObject("""
+                    SELECT ID FROM SCHOOL_CLASSROOM_MEMBERS
+                     WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER'
+                     FOR UPDATE
+                    """, String.class, classroomId, teacher);
+        } catch (org.springframework.dao.EmptyResultDataAccessException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Teacher must be an active teacher member of the offering classroom");
         }
@@ -113,6 +116,7 @@ public class ClassroomOfferingController {
             return jdbc.queryForObject("""
                     SELECT CLASSROOM_ID FROM SCHOOL_CLASSROOM_OFFERINGS
                      WHERE ID=? AND STATUS='ACTIVE'
+                     FOR UPDATE
                     """, String.class, offeringId);
         } catch (org.springframework.dao.EmptyResultDataAccessException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Active classroom offering not found");
