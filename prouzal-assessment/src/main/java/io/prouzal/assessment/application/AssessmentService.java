@@ -90,7 +90,7 @@ public class AssessmentService {
   if (learnerSubjects.stream().anyMatch(s -> s == null || s.isBlank())
       || courseIds.stream().anyMatch(s -> s == null || s.isBlank())) throw new IllegalArgumentException("Invalid scope");
 
-  var submitted = attempts.findAllByLearnerSubjectInAndStatus(learnerSubjects, AttemptStatus.SUBMITTED);
+  var submitted = attempts.findTeacherGradeAttempts(learnerSubjects, AttemptStatus.SUBMITTED, courseIds);
   if (submitted.isEmpty()) return List.of();
   Map<String, AssessmentAttemptEntity> bestByLearnerAssessment = new HashMap<>();
   for (var attempt : submitted) {
