@@ -94,7 +94,7 @@ public class OnlineClassController {
         Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s" + where, Integer.class, learner);
         List<SessionView> rows = jdbc.query(selectSession() + where + " ORDER BY s.STARTS_AT DESC,s.ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
                 (r,n) -> mapSession(r), learner, page * size, size);
-        return new Page<>(rows, page, size, total == null ? 0 : total);
+        return page(rows, page, size, total == null ? 0 : total);
     }
 
     @PostMapping("/teacher/online-sessions/{sessionId}/start")
