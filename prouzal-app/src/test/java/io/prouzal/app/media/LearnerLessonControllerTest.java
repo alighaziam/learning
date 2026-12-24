@@ -36,18 +36,20 @@ class LearnerLessonControllerTest {
     private final LessonEntity lesson = new LessonEntity(courseId, "Title", "title", "Summary", "Body", 1, Instant.now());
     private final JwtAuthenticationToken learner = new JwtAuthenticationToken(Jwt.withTokenValue("token").header("alg", "none").subject("learner").build());
 
+    private LearnerLessonController controller() {
+        return new LearnerLessonController(enrollments, courses, lessons, new FileSystemLessonMediaStorage(storage.toString()));
+    }
+
     @Test
     void returnsOnlyPublishedLessonsInServerSidePagesForAnEnrolledLearner() {
-        var controller = new LearnerLessonController(enrollments, courses, lessons, storage.toString());
+        var controller = controller();
         lesson.changeStatus(LessonStatus.PUBLISHED, Instant.now());
         when(courses.isPublished(courseId)).thenReturn(true);
         when(enrollments.canAccess("learner", courseId)).thenReturn(true);
         when(lessons.findAll(any(Specification.class), any(PageRequest.class)))
                 .thenReturn(new PageImpl<>(List.of(lesson), PageRequest.of(0, 10,
                         Sort.by(Sort.Direction.ASC, "order").and(Sort.by("id"))), 1));
-
         var result = controller.lessons(courseId, "title", 0, 10, learner);
-
         assertThat(result.items()).hasSize(1);
         assertThat(result.items().getFirst().title()).isEqualTo("Title");
         assertThat(result.totalElements()).isEqualTo(1);
@@ -56,20 +58,19 @@ class LearnerLessonControllerTest {
 
     @Test
     void rejectsInvalidPageSizeAndLearnersWithoutCourseAccess() {
-        var controller = new LearnerLessonController(enrollments, courses, lessons, storage.toString());
+        var controller = controller();
         when(courses.isPublished(courseId)).thenReturn(true);
         when(enrollments.canAccess("learner", courseId)).thenReturn(true);
         assertThatThrownBy(() -> controller.lessons(courseId, null, 0, 101, learner))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(400));
         when(enrollments.canAccess("learner", courseId)).thenReturn(false);
-        assertThatThrownBy(() -> controller.lessons(courseId, null, 0, 20, learner))
-                .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> controller.lessons(courseId, null, 0, 20, learner)).isInstanceOf(ResponseStatusException.class);
     }
 
     @Test
     void onlyEnrolledLearnersCanReadMediaFromPublishedLessons() throws Exception {
-        var controller = new LearnerLessonController(enrollments, courses, lessons, storage.toString());
+        var controller = controller();
         when(courses.isPublished(courseId)).thenReturn(true);
         when(lessons.findByIdAndCourseId(lesson.getId(), courseId)).thenReturn(Optional.of(lesson));
         when(enrollments.canAccess("learner", courseId)).thenReturn(true);
