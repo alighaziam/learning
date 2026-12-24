@@ -80,7 +80,7 @@ public class OnlineClassController {
         validatePage(page, size);
         String term = normalizeSearch(q);
         String where = " WHERE EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')"
-                + (term.isEmpty() ? "" : " AND LOWER(s.TITLE) LIKE ? ESCAPE '\\\\'");
+                + (term.isEmpty() ? "" : " AND LOWER(s.TITLE) LIKE ? ESCAPE '\\'");
         List<Object> args = new ArrayList<>();
         args.add(teacher);
         if (!term.isEmpty()) args.add("%" + escapeLike(term.toLowerCase(Locale.ROOT)) + "%");
@@ -102,7 +102,7 @@ public class OnlineClassController {
         validatePage(page, size);
         String term = normalizeSearch(q);
         String where = " WHERE EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='LEARNER')"
-                + (term.isEmpty() ? "" : " AND LOWER(s.TITLE) LIKE ? ESCAPE '\\\\'");
+                + (term.isEmpty() ? "" : " AND LOWER(s.TITLE) LIKE ? ESCAPE '\\'");
         List<Object> args = new ArrayList<>();
         args.add(learner);
         if (!term.isEmpty()) args.add("%" + escapeLike(term.toLowerCase(Locale.ROOT)) + "%");
