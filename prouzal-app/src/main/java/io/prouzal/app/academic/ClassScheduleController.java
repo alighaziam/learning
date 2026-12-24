@@ -109,10 +109,12 @@ public class ClassScheduleController {
     }
 
     private void lockScheduleScope(String classId, String teacher) {
-        // Serialize schedule writes for a classroom and for a teacher across different classrooms.
+        // Lock every current teacher membership in a stable order so concurrent writes
+        // from different classrooms cannot create overlapping sessions for this teacher.
+        jdbc.query("SELECT ID FROM SCHOOL_CLASSROOM_MEMBERS WHERE USER_SUBJECT=? AND MEMBER_ROLE='TEACHER' ORDER BY CLASSROOM_ID FOR UPDATE",
+                (rs, rowNum) -> rs.getString(1), teacher.trim());
+        // Also serialize writes within the target classroom, including different teachers.
         jdbc.queryForObject("SELECT ID FROM SCHOOL_CLASSROOMS WHERE ID=? FOR UPDATE", String.class, classId);
-        jdbc.queryForObject("SELECT ID FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER' FOR UPDATE",
-                String.class, classId, teacher.trim());
     }
 
     private void ensureNoConflict(String classId, String teacher, int day, int start, int end, String exceptId) {
