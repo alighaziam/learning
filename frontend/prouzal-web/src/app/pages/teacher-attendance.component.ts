@@ -125,7 +125,7 @@ export class TeacherAttendanceComponent {
       const result=await firstValueFrom(this.http.put<AttendanceView>('/api/v1/teacher/classes/'+encodeURIComponent(this.classId())+'/attendance',{
         courseId:this.courseId(),date:this.date(),records:this.learners().map(item=>({learnerSubject:item.learnerSubject,status:item.status,note:item.note.trim()||null}))
       }));
-      this.learners.set(result.learners.map(item=>({learnerSubject:item.learnerSubject,status:item.status??'',note:item.note??''})));
+      this.learners.set(result.learners.map(item=>({learnerSubject:item.learnerSubject,status:item.status??'',note:item.note??'',markedAt:item.markedAt})));
       this.message.set('حضور و غیاب با موفقیت ذخیره شد.');
     }catch{this.error.set('ذخیره حضور و غیاب انجام نشد. دسترسی کلاس و عضویت دانش‌آموزان را بررسی کنید.');}
     finally{this.loading.set(false);}
