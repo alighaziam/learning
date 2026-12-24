@@ -105,3 +105,15 @@ The response combines classroom-native records only:
 The report intentionally does not join current classroom membership to historical attendance or online sessions, does not infer absent learners from non-joining participants, and does not copy course-level completion or assessment rates onto classrooms. It is a descriptive operational comparison, not a classroom or teacher quality ranking. Teacher attribution remains incomplete for a fair teacher-performance score; schedule assignments are recurring slots without historical versioning, and an online-session creator is not necessarily the teacher who delivered it.
 
 The report contains classroom labels and aggregates only; it does not expose learner subjects, names, notes or individual attendance rows.
+
+
+## Teacher operational analytics
+
+The ADMIN-only endpoint `GET /api/v1/admin/analytics/teacher-operations?from=...&to=...` returns aggregate operational indicators by teacher subject:
+
+- Current weekly schedule slot count and minutes are a snapshot of the current recurring timetable. They are intentionally not presented as historical activity for the selected date range because schedule rows do not have effective dates or change history.
+- Online session attendance counts only ended sessions in the selected half-open interval `[from,to)` where the teacher has a participant row with `MEMBER_ROLE='TEACHER'`. The session creator is not treated as proof of delivery.
+- Online connected minutes sum the recorded teacher participant durations for those sessions.
+- Teachers currently assigned to classrooms remain visible even when all reported counts are zero.
+
+The report is descriptive workload/presence information only. It is not a teaching-quality measure, learner-outcome attribution, or teacher ranking. It is ADMIN-only, limited to 366 days, and does not expose learner identities.

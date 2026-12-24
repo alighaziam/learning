@@ -28,6 +28,10 @@ interface ClassroomOperationalSummary {
   participantsMeetingHalfDuration: number; halfDurationRatePercent: number | null;
   averageOnlineParticipationPercent: number | null;
 }
+interface TeacherOperationalSummary {
+  teacherSubject: string; weeklyScheduledSlots: number; weeklyScheduledMinutes: number;
+  onlineSessionsAttended: number; onlineConnectedMinutes: number;
+}
 interface CourseAttendancePerformance {
   courseId: string; courseTitle: string; manualAttendanceSessions: number; manualMarkedRecords: number;
   presentRecords: number; absentRecords: number; lateRecords: number; excusedRecords: number;
@@ -163,6 +167,25 @@ interface CourseAttendancePerformance {
           <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>کلاسی برای گزارش وجود ندارد</strong><p>پس از تعریف کلاس و سال تحصیلی، گزارش این بخش نمایش داده می‌شود.</p></div></section>
         }
 
+        @if(teacherOperations().length){
+          <section class="panel table-panel performance-panel" dir="rtl">
+            <div class="panel-heading"><div><h2>گزارش عملیاتی معلمان</h2><p>بار برنامه هفتگی فعلی و حضور ثبت‌شده در کلاس‌های آنلاین پایان‌یافته</p></div><span class="record-count">{{number(teacherOperations().length)}} معلم</span></div>
+            <div class="table-scroll"><table><thead><tr>
+              <th>شناسه معلم</th><th>جلسات برنامه هفتگی فعلی</th><th>دقایق برنامه هفتگی فعلی</th>
+              <th>جلسات آنلاین با حضور ثبت‌شده</th><th>دقایق اتصال معلم در بازه</th>
+            </tr></thead><tbody>
+              @for(teacher of teacherOperations();track teacher.teacherSubject){
+                <tr><td><code dir="ltr">{{teacher.teacherSubject}}</code></td>
+                  <td>{{number(teacher.weeklyScheduledSlots)}}</td><td>{{number(teacher.weeklyScheduledMinutes)}}</td>
+                  <td>{{number(teacher.onlineSessionsAttended)}}</td><td><strong>{{decimalMinutes(teacher.onlineConnectedMinutes)}}</strong></td></tr>
+              }
+            </tbody></table></div>
+            <p class="metric-note">برنامه هفتگی، snapshot تنظیمات فعلی است و تاریخچه تغییر برنامه را نشان نمی‌دهد؛ بنابراین به بازه انتخابی محدود نیست. دو ستون کلاس آنلاین فقط جلسه پایان‌یافته‌ای را می‌شمارند که برای معلم رکورد مشارکت با نقش TEACHER ثبت شده باشد؛ سازنده جلسه به‌تنهایی به‌عنوان مدرس در نظر گرفته نشده است. این شاخص‌ها حجم برنامه و اتصال ثبت‌شده را توصیف می‌کنند، نه کیفیت تدریس یا عملکرد آموزشی معلم. شناسه فنی معلم برای تفکیک رکوردها نمایش داده می‌شود.</p>
+          </section>
+        } @else if(teacherOperationsLoaded()){
+          <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>داده عملیاتی برای معلمان وجود ندارد</strong><p>پس از تعریف اعضای معلم، برنامه هفتگی یا مشارکت آنلاین ثبت‌شده، گزارش نمایش داده می‌شود.</p></div></section>
+        }
+
         <section class="panel chart-panel" dir="rtl">
           <div class="panel-heading"><div><h2>توزیع رویدادها بر اساس نوع</h2><p>تعداد رویدادهای دریافت‌شده در بازه انتخابی</p></div><span class="period">{{fromDate()}} تا {{toDate()}}</span></div>
           @if(report.eventsByType.length){
@@ -220,6 +243,8 @@ export class AnalyticsDashboardComponent {
   readonly attendancePerformanceLoaded = signal(false);
   readonly classroomOperations = signal<ClassroomOperationalSummary[]>([]);
   readonly classroomOperationsLoaded = signal(false);
+  readonly teacherOperations = signal<TeacherOperationalSummary[]>([]);
+  readonly teacherOperationsLoaded = signal(false);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly loadedAt = signal('');
@@ -247,18 +272,20 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const [result,learning,performance,enrollments,attendance,classrooms]=await Promise.all([
+      const [result,learning,performance,enrollments,attendance,classrooms,teachers]=await Promise.all([
         firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})),
         firstValueFrom(this.http.get<EducationalAnalyticsSummary>('/api/v1/admin/analytics/education',{params})),
         firstValueFrom(this.http.get<CoursePerformance[]>('/api/v1/admin/analytics/assessment-performance',{params})),
         firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params})),
         firstValueFrom(this.http.get<CourseAttendancePerformance[]>('/api/v1/admin/analytics/attendance-performance',{params})),
-        firstValueFrom(this.http.get<ClassroomOperationalSummary[]>('/api/v1/admin/analytics/classroom-operations',{params}))
+        firstValueFrom(this.http.get<ClassroomOperationalSummary[]>('/api/v1/admin/analytics/classroom-operations',{params})),
+        firstValueFrom(this.http.get<TeacherOperationalSummary[]>('/api/v1/admin/analytics/teacher-operations',{params}))
       ]);
       this.summary.set(result);this.education.set(learning);this.coursePerformance.set(performance);this.coursePerformanceLoaded.set(true);
       this.enrollmentPerformance.set(enrollments);this.enrollmentPerformanceLoaded.set(true);
       this.attendancePerformance.set(attendance);this.attendancePerformanceLoaded.set(true);
       this.classroomOperations.set(classrooms);this.classroomOperationsLoaded.set(true);
+      this.teacherOperations.set(teachers);this.teacherOperationsLoaded.set(true);
       this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
     }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
     finally{this.loading.set(false);}
@@ -279,6 +306,7 @@ export class AnalyticsDashboardComponent {
   barWidth(count:number,metrics:EventMetric[]):number {const max=Math.max(1,...metrics.map(item=>item.count));return Math.max(1,count/max*100);}
   percentage(count:number,total:number):string{return total?new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(count/total*100)+'٪':'۰٪';}
   percent(value:number|null):string{return value===null?'—':new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(value)+'٪';}
+  decimalMinutes(value:number):string{return new Intl.NumberFormat('fa-IR',{maximumFractionDigits:1}).format(value);}
   number(value:number):string{return new Intl.NumberFormat('fa-IR').format(value);}
   today():string{return new Date().toISOString().slice(0,10);}
   dateDaysAgo(days:number):string{return new Date(Date.now()-days*86400000).toISOString().slice(0,10);}
