@@ -19,6 +19,7 @@ import { MyProgressComponent } from './pages/my-progress.component';
 import { MyAttendanceComponent } from './pages/my-attendance.component';
 import { OnlineClassComponent } from './pages/online-class.component';
 import { MyNotificationsComponent } from './pages/my-notifications.component';
+import { AnalyticsDashboardComponent } from './pages/analytics-dashboard.component';
 
 const protectedRoutes: Routes = [
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
@@ -44,8 +45,8 @@ const protectedRoutes: Routes = [
   { path: 'enrollments', component: ResourcePageComponent, data: { key: 'enrollments' }, title: 'ثبت‌نام‌ها | پروزال' },
   { path: 'assessments', component: ResourcePageComponent, data: { key: 'assessments' }, title: 'آزمون‌ها | پروزال' },
   { path: 'billing', component: ResourcePageComponent, data: { key: 'billing' }, title: 'مالی | پروزال' },
-  { path: 'analytics', component: ResourcePageComponent, data: { key: 'analytics' }, title: 'گزارش‌ها | پروزال' },
   { path: 'notifications', component: ResourcePageComponent, data: { key: 'notifications' }, title: 'اعلان‌ها | پروزال' },
+  { path: 'analytics', component: AnalyticsDashboardComponent, title: 'گزارش‌ها و تحلیل‌ها | پروزال' },
   { path: '**', redirectTo: '' }
 ];
 
