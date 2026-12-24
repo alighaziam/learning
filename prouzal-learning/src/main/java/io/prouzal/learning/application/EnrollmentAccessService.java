@@ -14,6 +14,14 @@ public class EnrollmentAccessService {
     }
 
     @Transactional(readOnly = true)
+    public java.util.Optional<String> offeringId(String learnerSubject, String courseId) {
+        return enrollments.findByLearnerSubjectAndCourseId(learnerSubject, courseId)
+                .filter(enrollment -> enrollment.getStatus() != EnrollmentStatus.CANCELLED)
+                .map(enrollment -> enrollment.getOfferingId())
+                .filter(java.util.Objects::nonNull);
+    }
+
+    @Transactional(readOnly = true)
     public boolean canAccess(String learnerSubject, String courseId) {
         return enrollments.findByLearnerSubjectAndCourseId(learnerSubject, courseId)
                 .map(enrollment -> enrollment.getStatus() != EnrollmentStatus.CANCELLED)
