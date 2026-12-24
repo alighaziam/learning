@@ -14,6 +14,11 @@ interface CoursePerformance {
   courseId: string; courseTitle: string; assessmentCount: number; bestAttemptCount: number;
   passedAttemptCount: number; averageScorePercent: number | null; passRatePercent: number | null;
 }
+interface CourseEnrollmentPerformance {
+  courseId: string; courseTitle: string; totalEnrollments: number; activeEnrollments: number;
+  completedEnrollments: number; cancelledEnrollments: number; newEnrollmentsInPeriod: number;
+  enrollmentsWithProgressInPeriod: number;
+}
 
 @Component({
   selector: 'pz-analytics-dashboard',
@@ -77,6 +82,23 @@ interface CoursePerformance {
           <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>در این بازه تلاش آزمون ارسال‌شده‌ای وجود ندارد</strong><p>پس از ارسال آزمون‌ها، عملکرد دوره‌ها در این بخش نمایش داده می‌شود.</p></div></section>
         }
 
+        @if(enrollmentPerformance().length){
+          <section class="panel table-panel performance-panel" dir="rtl">
+            <div class="panel-heading"><div><h2>وضعیت ثبت‌نام و مشارکت دوره‌ها</h2><p>موجودی ثبت‌نام‌ها و فعالیت آموزشی در بازه انتخابی</p></div><span class="record-count">{{number(enrollmentPerformance().length)}} دوره</span></div>
+            <div class="table-scroll"><table><thead><tr><th>دوره</th><th>کل ثبت‌نام‌ها</th><th>فعال</th><th>تکمیل‌شده</th><th>لغوشده</th><th>ثبت‌نام اولیه در بازه</th><th>دارای فعالیت در بازه</th></tr></thead><tbody>
+              @for(course of enrollmentPerformance();track course.courseId){
+                <tr><td>{{course.courseTitle}}</td><td><strong>{{number(course.totalEnrollments)}}</strong></td>
+                  <td>{{number(course.activeEnrollments)}}</td><td>{{number(course.completedEnrollments)}}</td>
+                  <td>{{number(course.cancelledEnrollments)}}</td><td>{{number(course.newEnrollmentsInPeriod)}}</td>
+                  <td><span class="pass-rate">{{number(course.enrollmentsWithProgressInPeriod)}}</span></td></tr>
+              }
+            </tbody></table></div>
+            <p class="metric-note">وضعیت ثبت‌نام‌ها موجودی فعلی است و به بازه زمانی محدود نمی‌شود. «ثبت‌نام اولیه در بازه» بر اساس تاریخ ثبت‌نام اصلی محاسبه می‌شود و فعال‌سازی مجدد را شامل نمی‌شود. «دارای فعالیت» تعداد ثبت‌نام‌های غیرلغوشده‌ای است که حداقل یک رکورد پیشرفت درس در بازه انتخابی به‌روزرسانی کرده‌اند؛ این شاخص تعداد افراد یکتا نیست.</p>
+          </section>
+        } @else if(enrollmentPerformanceLoaded()){
+          <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>برای این بازه ثبت‌نامی وجود ندارد</strong><p>پس از ثبت‌نام دانش‌آموزان، وضعیت دوره‌ها در این بخش نمایش داده می‌شود.</p></div></section>
+        }
+
         <section class="panel chart-panel" dir="rtl">
           <div class="panel-heading"><div><h2>توزیع رویدادها بر اساس نوع</h2><p>تعداد رویدادهای دریافت‌شده در بازه انتخابی</p></div><span class="period">{{fromDate()}} تا {{toDate()}}</span></div>
           @if(report.eventsByType.length){
@@ -128,6 +150,8 @@ export class AnalyticsDashboardComponent {
   readonly education = signal<EducationalAnalyticsSummary | null>(null);
   readonly coursePerformance = signal<CoursePerformance[]>([]);
   readonly coursePerformanceLoaded = signal(false);
+  readonly enrollmentPerformance = signal<CourseEnrollmentPerformance[]>([]);
+  readonly enrollmentPerformanceLoaded = signal(false);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly loadedAt = signal('');
@@ -155,12 +179,14 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const [result,learning,performance]=await Promise.all([
+      const [result,learning,performance,enrollments]=await Promise.all([
         firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})),
         firstValueFrom(this.http.get<EducationalAnalyticsSummary>('/api/v1/admin/analytics/education',{params})),
-        firstValueFrom(this.http.get<CoursePerformance[]>('/api/v1/admin/analytics/assessment-performance',{params}))
+        firstValueFrom(this.http.get<CoursePerformance[]>('/api/v1/admin/analytics/assessment-performance',{params})),
+        firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params}))
       ]);
       this.summary.set(result);this.education.set(learning);this.coursePerformance.set(performance);this.coursePerformanceLoaded.set(true);
+      this.enrollmentPerformance.set(enrollments);this.enrollmentPerformanceLoaded.set(true);
       this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
     }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
     finally{this.loading.set(false);}
