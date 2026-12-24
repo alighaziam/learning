@@ -106,7 +106,9 @@ public class OnlineClassController {
         int changed = jdbc.update("UPDATE SCHOOL_ONLINE_SESSIONS SET STATUS='LIVE',UPDATED_AT=SYSTIMESTAMP WHERE ID=? AND STATUS='SCHEDULED' AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=SCHOOL_ONLINE_SESSIONS.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')",
                 sessionId, teacher);
         if (changed == 0) throw new ResponseStatusException(CONFLICT, "Session cannot be started or is not assigned to this teacher");
-        return findSession(sessionId);
+        SessionView session = findSession(sessionId);
+        prepareAutomaticAttendance(session, teacher);
+        return session;
     }
 
     @PostMapping("/teacher/online-sessions/{sessionId}/end")
@@ -118,8 +120,10 @@ public class OnlineClassController {
         int changed = jdbc.update("UPDATE SCHOOL_ONLINE_SESSIONS SET STATUS='ENDED',UPDATED_AT=SYSTIMESTAMP WHERE ID=? AND STATUS='LIVE' AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=SCHOOL_ONLINE_SESSIONS.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')",
                 sessionId, teacher);
         if (changed == 0) throw new ResponseStatusException(CONFLICT, "Session cannot be ended or is not assigned to this teacher");
-        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND LEFT_AT IS NULL", sessionId);
-        return findSession(sessionId);
+        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET DURATION_SECONDS=NVL(DURATION_SECONDS,0)+GREATEST(0,ROUND((CAST(SYSTIMESTAMP AS DATE)-CAST(JOINED_AT AS DATE))*86400)),LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND LEFT_AT IS NULL", sessionId);
+        SessionView session = findSession(sessionId);
+        finalizeAutomaticAttendance(session);
+        return session;
     }
 
     @PostMapping("/online-sessions/{sessionId}/join")
@@ -133,7 +137,7 @@ public class OnlineClassController {
         if (livekitUrl.isBlank() || livekitApiKey.isBlank() || livekitApiSecret.isBlank())
             throw new ResponseStatusException(SERVICE_UNAVAILABLE, "LiveKit is not configured");
         Instant now = Instant.now();
-        jdbc.update("MERGE INTO SCHOOL_ONLINE_PARTICIPANTS p USING (SELECT ? SESSION_ID, ? USER_SUBJECT FROM DUAL) s ON (p.SESSION_ID=s.SESSION_ID AND p.USER_SUBJECT=s.USER_SUBJECT) WHEN MATCHED THEN UPDATE SET p.MEMBER_ROLE=?,p.JOINED_AT=?,p.LEFT_AT=NULL WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT) VALUES (?,?,?,?,?,NULL)",
+        jdbc.update("MERGE INTO SCHOOL_ONLINE_PARTICIPANTS p USING (SELECT ? SESSION_ID, ? USER_SUBJECT FROM DUAL) s ON (p.SESSION_ID=s.SESSION_ID AND p.USER_SUBJECT=s.USER_SUBJECT) WHEN MATCHED THEN UPDATE SET p.MEMBER_ROLE=?,p.JOINED_AT=?,p.LEFT_AT=NULL WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT,DURATION_SECONDS) VALUES (?,?,?,?,?,NULL,0)",
                 sessionId, user, role, Timestamp.from(now), UUID.randomUUID().toString(), sessionId, user, role, Timestamp.from(now));
         return new JoinResponse(livekitUrl, createToken(user, role, session.roomName()), session.roomName(), now.plusSeconds(600));
     }
@@ -143,7 +147,7 @@ public class OnlineClassController {
     public void leave(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
         validateId(sessionId);
         String user = subject(authentication);
-        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND USER_SUBJECT=? AND LEFT_AT IS NULL",
+        jdbc.update("UPDATE SCHOOL_ONLINE_PARTICIPANTS SET DURATION_SECONDS=NVL(DURATION_SECONDS,0)+GREATEST(0,ROUND((CAST(SYSTIMESTAMP AS DATE)-CAST(JOINED_AT AS DATE))*86400)),LEFT_AT=SYSTIMESTAMP WHERE SESSION_ID=? AND USER_SUBJECT=? AND LEFT_AT IS NULL",
                 sessionId, user);
     }
 
@@ -155,9 +159,36 @@ public class OnlineClassController {
         Integer allowed = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s JOIN SCHOOL_CLASSROOM_MEMBERS m ON m.CLASSROOM_ID=s.CLASSROOM_ID WHERE s.ID=? AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER'",
                 Integer.class, sessionId, teacher);
         if (allowed == null || allowed == 0) throw new ResponseStatusException(NOT_FOUND);
-        return jdbc.query("SELECT USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT FROM SCHOOL_ONLINE_PARTICIPANTS WHERE SESSION_ID=? ORDER BY JOINED_AT",
+        return jdbc.query("SELECT USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT,DURATION_SECONDS FROM SCHOOL_ONLINE_PARTICIPANTS WHERE SESSION_ID=? ORDER BY JOINED_AT",
                 (r,n) -> new ParticipantView(r.getString(1), r.getString(2), r.getTimestamp(3).toInstant(),
-                        r.getTimestamp(4) == null ? null : r.getTimestamp(4).toInstant()), sessionId);
+                        r.getTimestamp(4) == null ? null : r.getTimestamp(4).toInstant(), r.getLong(5)), sessionId);
+    }
+
+
+    private void prepareAutomaticAttendance(SessionView session, String teacher) {
+        Integer existing = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ATTENDANCE_SESSIONS WHERE CLASSROOM_ID=? AND COURSE_ID=? AND ATTENDANCE_DATE=TRUNC(CAST(? AS TIMESTAMP))",
+                Integer.class, session.classroomId(), session.courseId(), Timestamp.from(session.startsAt()));
+        if (existing != null && existing > 0) return; // Never overwrite an attendance register already created manually.
+        String attendanceId = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO SCHOOL_ATTENDANCE_SESSIONS (ID,CLASSROOM_ID,COURSE_ID,ATTENDANCE_DATE,CREATED_BY,CREATED_AT,ONLINE_SESSION_ID) VALUES (?,?,?,TRUNC(CAST(? AS TIMESTAMP)),?,SYSTIMESTAMP,?)",
+                attendanceId, session.classroomId(), session.courseId(), Timestamp.from(session.startsAt()), teacher, session.id());
+        List<String> learners = jdbc.queryForList("SELECT USER_SUBJECT FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER'",
+                String.class, session.classroomId());
+        String marker = "ONLINE:" + session.id();
+        for (String learner : learners) {
+            jdbc.update("MERGE INTO SCHOOL_ATTENDANCE_RECORDS r USING (SELECT ? SESSION_ID, ? LEARNER_SUBJECT FROM DUAL) s ON (r.SESSION_ID=s.SESSION_ID AND r.LEARNER_SUBJECT=s.LEARNER_SUBJECT) WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,LEARNER_SUBJECT,STATUS,NOTE,MARKED_BY,MARKED_AT) VALUES (?,s.SESSION_ID,s.LEARNER_SUBJECT,'ABSENT','عدم اتصال به کلاس آنلاین',?,SYSTIMESTAMP)",
+                    attendanceId, learner, UUID.randomUUID().toString(), marker);
+        }
+    }
+
+    private void finalizeAutomaticAttendance(SessionView session) {
+        Integer attendanceCount = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ATTENDANCE_SESSIONS WHERE ONLINE_SESSION_ID=?",
+                Integer.class, session.id());
+        if (attendanceCount == null || attendanceCount == 0) return;
+        long plannedSeconds = Math.max(1, Duration.between(session.startsAt(), session.endsAt()).toSeconds());
+        long minimumSeconds = (long) Math.ceil(plannedSeconds * 0.5d);
+        jdbc.update("UPDATE SCHOOL_ATTENDANCE_RECORDS r SET STATUS='PRESENT',NOTE='حضور خودکار: حداقل نیمی از زمان کلاس',MARKED_AT=SYSTIMESTAMP WHERE r.MARKED_BY=? AND EXISTS (SELECT 1 FROM SCHOOL_ONLINE_PARTICIPANTS p WHERE p.SESSION_ID=? AND p.USER_SUBJECT=r.LEARNER_SUBJECT AND p.DURATION_SECONDS>=?)",
+                "ONLINE:" + session.id(), session.id(), minimumSeconds);
     }
 
     private String createToken(String subject, String role, String room) {
@@ -213,5 +244,5 @@ public class OnlineClassController {
                               String status, Instant startsAt, Instant endsAt, String createdBy, long participantCount) {}
     public record Page<T>(List<T> content, int page, int size, long totalElements) {}
     public record JoinResponse(String serverUrl, String token, String roomName, Instant tokenExpiresAt) {}
-    public record ParticipantView(String userSubject, String role, Instant joinedAt, Instant leftAt) {}
+    public record ParticipantView(String userSubject, String role, Instant joinedAt, Instant leftAt, long durationSeconds) {}
 }
