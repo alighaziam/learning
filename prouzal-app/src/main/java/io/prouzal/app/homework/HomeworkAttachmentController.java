@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
+import java.io.IOException;\nimport java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -45,13 +45,26 @@ public class HomeworkAttachmentController {
         if (exists == null || exists == 0) throw new ResponseStatusException(NOT_FOUND);
         ValidatedFile validated = validateFile(file);
         String id = UUID.randomUUID().toString();
-        jdbc.update("MERGE INTO SCHOOL_HOMEWORK_ATTACHMENTS target USING (SELECT ? HOMEWORK_ID, ? LEARNER_SUBJECT FROM DUAL) source " +
-                        "ON (target.HOMEWORK_ID=source.HOMEWORK_ID AND target.LEARNER_SUBJECT=source.LEARNER_SUBJECT) " +
-                        "WHEN MATCHED THEN UPDATE SET target.FILE_NAME=?,target.CONTENT_TYPE=?,target.FILE_SIZE=?,target.FILE_CONTENT=?,target.UPLOADED_AT=SYSTIMESTAMP " +
-                        "WHEN NOT MATCHED THEN INSERT (ID,HOMEWORK_ID,LEARNER_SUBJECT,FILE_NAME,CONTENT_TYPE,FILE_SIZE,FILE_CONTENT,UPLOADED_AT) " +
-                        "VALUES (?,source.HOMEWORK_ID,source.LEARNER_SUBJECT,?,?,?,?,SYSTIMESTAMP)",
-                homeworkId, learner, validated.fileName(), validated.contentType(), validated.bytes().length, validated.bytes(),
-                id, validated.fileName(), validated.contentType(), validated.bytes().length, validated.bytes());
+        String sql = "MERGE INTO SCHOOL_HOMEWORK_ATTACHMENTS target USING (SELECT ? HOMEWORK_ID, ? LEARNER_SUBJECT FROM DUAL) source " +
+                "ON (target.HOMEWORK_ID=source.HOMEWORK_ID AND target.LEARNER_SUBJECT=source.LEARNER_SUBJECT) " +
+                "WHEN MATCHED THEN UPDATE SET target.FILE_NAME=?,target.CONTENT_TYPE=?,target.FILE_SIZE=?,target.FILE_CONTENT=?,target.UPLOADED_AT=SYSTIMESTAMP " +
+                "WHEN NOT MATCHED THEN INSERT (ID,HOMEWORK_ID,LEARNER_SUBJECT,FILE_NAME,CONTENT_TYPE,FILE_SIZE,FILE_CONTENT,UPLOADED_AT) " +
+                "VALUES (?,source.HOMEWORK_ID,source.LEARNER_SUBJECT,?,?,?,?,SYSTIMESTAMP)";
+        jdbc.update(connection -> {
+            var statement = connection.prepareStatement(sql);
+            statement.setString(1, homeworkId);
+            statement.setString(2, learner);
+            statement.setString(3, validated.fileName());
+            statement.setString(4, validated.contentType());
+            statement.setLong(5, validated.bytes().length);
+            statement.setBinaryStream(6, new ByteArrayInputStream(validated.bytes()), validated.bytes().length);
+            statement.setString(7, id);
+            statement.setString(8, validated.fileName());
+            statement.setString(9, validated.contentType());
+            statement.setLong(10, validated.bytes().length);
+            statement.setBinaryStream(11, new ByteArrayInputStream(validated.bytes()), validated.bytes().length);
+            return statement;
+        });
         return metadata(homeworkId, learner);
     }
 
