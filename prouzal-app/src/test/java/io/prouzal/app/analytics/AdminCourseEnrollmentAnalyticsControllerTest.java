@@ -40,9 +40,28 @@ class AdminCourseEnrollmentAnalyticsControllerTest {
             assertThat(row.cancelledEnrollments()).isEqualTo(8);
             assertThat(row.newEnrollmentsInPeriod()).isEqualTo(10);
             assertThat(row.enrollmentsWithProgressInPeriod()).isEqualTo(22);
+            assertThat(row.completionRatePercent()).isEqualByComparingTo("28.57");
+            assertThat(row.progressActivityRatePercent()).isEqualByComparingTo("52.38");
         });
         verify(learning).courseEnrollmentAnalytics(from, to);
         verify(courses).findSummariesByIds(List.of("course-1"), null);
+    }
+
+
+    @Test
+    void returnsNullRatesWhenCourseHasNoActiveOrCompletedEnrollments() {
+        Instant from = Instant.parse("2026-12-01T00:00:00Z");
+        Instant to = Instant.parse("2026-12-10T00:00:00Z");
+        when(learning.courseEnrollmentAnalytics(from, to)).thenReturn(List.of(
+                new CourseEnrollmentAnalytics("course-2", 4, 0, 0, 4, 0, 0)));
+        when(courses.findSummariesByIds(List.of("course-2"), null)).thenReturn(List.of());
+
+        var result = controller.courseEnrollments(from, to);
+
+        assertThat(result).singleElement().satisfies(row -> {
+            assertThat(row.completionRatePercent()).isNull();
+            assertThat(row.progressActivityRatePercent()).isNull();
+        });
     }
 
     @Test
