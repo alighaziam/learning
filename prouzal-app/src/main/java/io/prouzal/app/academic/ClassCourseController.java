@@ -71,18 +71,20 @@ public class ClassCourseController {
         String closedBy = subject(authentication);
         int removed = jdbc.update("DELETE FROM SCHOOL_CLASSROOM_COURSES WHERE CLASSROOM_ID=? AND COURSE_ID=?", classId, courseId);
         if (removed == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        jdbc.update("""
-                UPDATE SCHOOL_CLASSROOM_OFFERING_TEACHERS
-                   SET ENDED_AT=SYSTIMESTAMP
-                 WHERE ENDED_AT IS NULL
-                   AND OFFERING_ID IN (SELECT ID FROM SCHOOL_CLASSROOM_OFFERINGS
-                                        WHERE CLASSROOM_ID=? AND COURSE_ID=? AND STATUS='ACTIVE')
-                """, classId, courseId);
+        // Close the offering first. Assignment creation locks this row and can no longer
+        // race with course removal to leave an active teacher on a closed offering.
         jdbc.update("""
                 UPDATE SCHOOL_CLASSROOM_OFFERINGS
                    SET STATUS='CLOSED', ENDED_AT=SYSTIMESTAMP, CLOSED_BY=?
                  WHERE CLASSROOM_ID=? AND COURSE_ID=? AND STATUS='ACTIVE'
                 """, closedBy, classId, courseId);
+        jdbc.update("""
+                UPDATE SCHOOL_CLASSROOM_OFFERING_TEACHERS
+                   SET ENDED_AT=SYSTIMESTAMP
+                 WHERE ENDED_AT IS NULL
+                   AND OFFERING_ID IN (SELECT ID FROM SCHOOL_CLASSROOM_OFFERINGS
+                                        WHERE CLASSROOM_ID=? AND COURSE_ID=? AND STATUS='CLOSED')
+                """, classId, courseId);
     }
 
     @GetMapping("/teacher/classes/{classId}/courses")
