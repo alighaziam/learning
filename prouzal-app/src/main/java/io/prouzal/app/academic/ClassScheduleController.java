@@ -37,6 +37,7 @@ public class ClassScheduleController {
         validateId(classId);
         requireClass(classId);
         validateAssignment(classId, request.courseId(), request.teacherSubject());
+        lockScheduleScope(classId, request.teacherSubject());
         int start = minutes(request.startsAt());
         int end = minutes(request.endsAt());
         if (end <= start) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after start time");
@@ -55,6 +56,7 @@ public class ClassScheduleController {
                                 @Valid @RequestBody ScheduleRequest request) {
         validateId(classId); validateId(scheduleId); requireClass(classId);
         validateAssignment(classId, request.courseId(), request.teacherSubject());
+        lockScheduleScope(classId, request.teacherSubject());
         int start = minutes(request.startsAt()), end = minutes(request.endsAt());
         if (end <= start) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End time must be after start time");
         Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASS_SCHEDULES WHERE ID=? AND CLASSROOM_ID=?", Integer.class, scheduleId, classId);
@@ -104,6 +106,13 @@ public class ClassScheduleController {
         if (course == null || course == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Course is not assigned to this classroom");
         Integer member = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER'", Integer.class, classId, teacher.trim());
         if (member == null || member == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Teacher is not assigned to this classroom");
+    }
+
+    private void lockScheduleScope(String classId, String teacher) {
+        // Serialize schedule writes for a classroom and for a teacher across different classrooms.
+        jdbc.queryForObject("SELECT ID FROM SCHOOL_CLASSROOMS WHERE ID=? FOR UPDATE", String.class, classId);
+        jdbc.queryForObject("SELECT ID FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER' FOR UPDATE",
+                String.class, classId, teacher.trim());
     }
 
     private void ensureNoConflict(String classId, String teacher, int day, int start, int end, String exceptId) {
