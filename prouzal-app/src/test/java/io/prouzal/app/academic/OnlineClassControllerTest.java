@@ -3,6 +3,7 @@ package io.prouzal.app.academic;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import io.prouzal.kernel.outbox.OutboxService;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
@@ -61,6 +62,26 @@ class OnlineClassControllerTest {
         assertThat(result.status()).isEqualTo("SCHEDULED");
         assertThat(result.roomName()).startsWith("pz-");
         verify(jdbc).update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class));
+    }
+
+
+    @Test
+    void schedulesSessionAndAppendsMetadataOnlyAnalyticsEvent() {
+        OutboxService outbox = mock(OutboxService.class);
+        OnlineClassController withOutbox = new OnlineClassController(
+                jdbc, new ObjectMapper(), "wss://live.example.test", "api-key", "api-secret", outbox);
+        Instant starts = Instant.now().plusSeconds(3600);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(Integer.class),
+                eq(classId), eq(teacher))).thenReturn(1);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class),
+                eq(classId), eq(courseId))).thenReturn(1);
+        when(jdbc.update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class))).thenReturn(1);
+
+        var result = withOutbox.create(classId,
+                new OnlineClassController.CreateSessionRequest(courseId, "کلاس ریاضی",
+                        starts, starts.plusSeconds(3600)), auth);
+
+        verify(outbox).append("ONLINE_SESSION", result.id(), "online.session.scheduled", "{}");
     }
 
     @Test
