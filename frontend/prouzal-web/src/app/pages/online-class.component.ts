@@ -174,10 +174,10 @@ export class OnlineClassComponent implements OnDestroy {
       room.on(livekit.RoomEvent.TrackSubscribed,(track,publication,participant)=>this.attachRemoteTrack(track,participant.identity));
       room.on(livekit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(element=>element.remove()));
       room.on(livekit.RoomEvent.ParticipantDisconnected,participant=>this.removeParticipant(participant.identity));
-      room.on(livekit.RoomEvent.Reconnecting,()=>this.connectionStatus.set('اتصال ناپایدار است؛ تلاش برای اتصال مجدد...'));
-      room.on(livekit.RoomEvent.Reconnected,()=>{this.connectionStatus.set('اتصال برقرار است');this.message.set('اتصال کلاس بازیابی شد.');void this.publishRoomData({type:'whiteboard_request'});});
+      room.on(livekit.RoomEvent.Reconnecting,()=>{this.stopHeartbeat();this.connectionStatus.set('اتصال ناپایدار است؛ تلاش برای اتصال مجدد...');});
+      room.on(livekit.RoomEvent.Reconnected,()=>{this.startHeartbeat(item.id);this.connectionStatus.set('اتصال برقرار است');this.message.set('اتصال کلاس بازیابی شد.');void this.publishRoomData({type:'whiteboard_request'});});
       room.on(livekit.RoomEvent.ConnectionQualityChanged,(quality,participant)=>{if(participant.identity===room.localParticipant.identity)this.connectionStatus.set('کیفیت اتصال: '+String(quality));});
-      room.on(livekit.RoomEvent.Disconnected,()=>{this.connectionStatus.set('ارتباط قطع شد؛ برای ورود دوباره اقدام کنید.');this.inRoom.set(false);});
+      room.on(livekit.RoomEvent.Disconnected,()=>{if(this.intentionalDisconnect)return;this.stopHeartbeat();this.connectionStatus.set('ارتباط قطع شد؛ برای ورود دوباره اقدام کنید.');this.inRoom.set(false);this.room=null;this.activeSession.set(null);void firstValueFrom(this.http.post('/api/v1/online-sessions/'+item.id+'/leave',{})).finally(()=>void this.load());});
 
       room.on(livekit.RoomEvent.DataReceived,(payload,participant)=>this.handleData(payload,participant?.identity??'هم‌کلاسی'));
       await room.connect(access.serverUrl,access.token);
@@ -269,7 +269,7 @@ export class OnlineClassComponent implements OnDestroy {
   }
   private stopHeartbeat():void{if(this.heartbeatTimer!==null){clearInterval(this.heartbeatTimer);this.heartbeatTimer=null;}}
   private async disconnectRoom(notify:boolean):Promise<void>{
-    const item=this.activeSession();this.stopHeartbeat();try{this.room?.disconnect();}catch{}this.room=null;
+    const item=this.activeSession();this.stopHeartbeat();try{this.intentionalDisconnect=true;await this.room?.disconnect();}catch{}finally{this.intentionalDisconnect=false;}this.room=null;
     this.localVideo?.nativeElement?.pause();if(this.localVideo?.nativeElement)this.localVideo.nativeElement.srcObject=null;
     this.remoteVideos?.nativeElement?.querySelectorAll('video,audio').forEach(element=>element.remove());
     if(notify&&item){try{await firstValueFrom(this.http.post('/api/v1/online-sessions/'+item.id+'/leave',{}));}catch{}}
