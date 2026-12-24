@@ -118,6 +118,68 @@ class LearningRepositoryIntegrationTest {
     }
 
     @Test
+    void aggregatesCourseEnrollmentStatusAndInitialEnrollmentDateWithoutLearnerIdentifiers() {
+        Instant from = Instant.parse("2026-01-10T00:00:00Z");
+        Instant to = Instant.parse("2026-01-20T00:00:00Z");
+        var active = enrollments.save(new EnrollmentEntity("learner-a", "course-alpha",
+                Instant.parse("2026-01-12T00:00:00Z")));
+        var completed = new EnrollmentEntity("learner-b", "course-alpha",
+                Instant.parse("2026-01-05T00:00:00Z"));
+        completed.complete(Instant.parse("2026-01-18T00:00:00Z"));
+        enrollments.save(completed);
+        var cancelled = new EnrollmentEntity("learner-c", "course-alpha",
+                Instant.parse("2026-01-14T00:00:00Z"));
+        cancelled.cancel(Instant.parse("2026-01-15T00:00:00Z"));
+        enrollments.save(cancelled);
+        enrollments.save(new EnrollmentEntity("learner-d", "course-beta",
+                Instant.parse("2026-01-13T00:00:00Z")));
+
+        var rows = enrollments.summarizeCourseEnrollmentStatus(from, to);
+
+        assertThat(rows).filteredOn(row -> row.getCourseId().equals("course-alpha")).hasSize(3);
+        assertThat(rows).filteredOn(row -> row.getCourseId().equals("course-alpha"))
+                .filteredOn(row -> row.getStatus() == EnrollmentStatus.ACTIVE)
+                .singleElement().satisfies(row -> {
+                    assertThat(row.getEnrollmentCount()).isEqualTo(1);
+                    assertThat(row.getNewEnrollmentCount()).isEqualTo(1);
+                });
+        assertThat(rows).filteredOn(row -> row.getCourseId().equals("course-alpha"))
+                .filteredOn(row -> row.getStatus() == EnrollmentStatus.COMPLETED)
+                .singleElement().satisfies(row -> {
+                    assertThat(row.getEnrollmentCount()).isEqualTo(1);
+                    assertThat(row.getNewEnrollmentCount()).isZero();
+                });
+        assertThat(rows).filteredOn(row -> row.getCourseId().equals("course-alpha"))
+                .filteredOn(row -> row.getStatus() == EnrollmentStatus.CANCELLED)
+                .singleElement().satisfies(row -> {
+                    assertThat(row.getEnrollmentCount()).isEqualTo(1);
+                    assertThat(row.getNewEnrollmentCount()).isEqualTo(1);
+                });
+    }
+
+    @Test
+    void aggregatesDistinctEnrollmentsWithProgressUpdatedDuringInterval() {
+        Instant from = Instant.parse("2026-01-10T00:00:00Z");
+        Instant to = Instant.parse("2026-01-20T00:00:00Z");
+        var first = enrollments.save(new EnrollmentEntity("learner-a", "course-alpha", from));
+        var second = enrollments.save(new EnrollmentEntity("learner-b", "course-alpha", from));
+        var cancelled = new EnrollmentEntity("learner-c", "course-alpha", from);
+        cancelled.cancel(from.plusSeconds(1));
+        enrollments.save(cancelled);
+        progress.save(new LessonProgressEntity(first.getId(), "lesson-1", 10, false, from.plusSeconds(5)));
+        progress.save(new LessonProgressEntity(first.getId(), "lesson-2", 20, true, from.plusSeconds(10)));
+        progress.save(new LessonProgressEntity(second.getId(), "lesson-1", 30, true, from.plusSeconds(15)));
+        progress.save(new LessonProgressEntity(cancelled.getId(), "lesson-1", 40, true, from.plusSeconds(20)));
+
+        var rows = progress.summarizeCourseProgressActivity(from, to, EnrollmentStatus.CANCELLED);
+
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.getCourseId()).isEqualTo("course-alpha");
+            assertThat(row.getEnrollmentCount()).isEqualTo(2);
+        });
+    }
+
+    @Test
     void treatsSearchWildcardsAsLiteralCharacters() {
         Instant now = Instant.parse("2026-01-01T00:00:00Z");
         enrollments.save(new EnrollmentEntity("learner-a", "course_alpha", now));
