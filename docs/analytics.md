@@ -13,11 +13,12 @@ Transactional outbox producers currently emit metadata events for:
 - Assessment creation, publication, archival, attempt start and submission.
 - Invoice creation, issue and void.
 - Notification requests, including in-app homework notifications.
+- Online classroom session scheduling, start and end, plus breakout room creation and assignment changes.
 
 The outbox row is written in the same database transaction as its business change. The publisher forwards event metadata through RabbitMQ; the Analytics consumer records only metadata and receive time. Duplicate broker deliveries are idempotent by event ID.
 
 ## Scope and limitations
 
-This is event-volume reporting, not yet revenue, engagement, completion funnels, learner-level outcomes or course performance analytics. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Online classroom presence and attendance are not yet included in analytics events.
+This is event-volume reporting, not yet revenue, engagement, completion funnels, learner-level outcomes or course performance analytics. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats, learner-level attendance outcomes, and manual attendance edits are not included in analytics events. Session lifecycle and breakout-room configuration events are included.
 
 Retention, partitioning, rollups, dashboards and operational monitoring are required before high-volume production use. Avoid adding payloads containing learner personal data to the analytics read model.
