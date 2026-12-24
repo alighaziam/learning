@@ -86,9 +86,10 @@ export class MyLessonsComponent implements OnDestroy {
   openCourse(enrollment: Enrollment): void {
     ++this.requestId; this.clearMedia(); this.courseId.set(enrollment.courseId); this.enrollmentId.set(enrollment.id);
     this.selected.set(null); this.lessons.set([]); this.media.set([]); this.progress.set({}); this.lessonQuery.set(''); this.loading.set(true); this.error.set('');
-    this.http.get<LessonProgress[]>('/api/v1/me/learning/enrollments/' + encodeURIComponent(enrollment.id) + '/progress').subscribe({
-      next: rows => {const mapped: Record<string, LessonProgress> = {}; for (const row of rows) mapped[row.lessonId] = row; this.progress.set(mapped);},
-      error: () => this.error.set('دریافت وضعیت پیشرفت درس‌ها ناموفق بود.')
+    const selectedEnrollmentId = enrollment.id;
+    this.http.get<LessonProgress[]>('/api/v1/me/learning/enrollments/' + encodeURIComponent(selectedEnrollmentId) + '/progress').subscribe({
+      next: rows => {if (this.enrollmentId() !== selectedEnrollmentId) return; const mapped: Record<string, LessonProgress> = {}; for (const row of rows) mapped[row.lessonId] = row; this.progress.set(mapped);},
+      error: () => {if (this.enrollmentId() === selectedEnrollmentId) this.error.set('دریافت وضعیت پیشرفت درس‌ها ناموفق بود.');}
     });
     this.loadLessons(0);
   }
