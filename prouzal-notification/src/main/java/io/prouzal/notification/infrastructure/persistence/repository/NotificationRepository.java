@@ -15,8 +15,8 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
  Optional<NotificationEntity> findByIdAndRecipientSubject(String id,String recipientSubject);
  Optional<NotificationEntity> findByIdempotencyKey(String idempotencyKey);
  Page<NotificationEntity> findByRecipientSubjectOrderByCreatedAtDesc(String subject, Pageable pageable);
- Page<NotificationEntity> findByRecipientSubjectAndStatusNotOrderByCreatedAtDesc(String subject, NotificationStatus status, Pageable pageable);
- long countByRecipientSubjectAndStatusNot(String subject, NotificationStatus status);
+ Page<NotificationEntity> findByRecipientSubjectAndStatusOrderByCreatedAtDesc(String subject, NotificationStatus status, Pageable pageable);
+ long countByRecipientSubjectAndStatus(String subject, NotificationStatus status);
 
  @Lock(LockModeType.PESSIMISTIC_WRITE)
  @Query("select n from NotificationEntity n where n.status in :statuses and (n.nextAttemptAt is null or n.nextAttemptAt <= :now) order by n.createdAt asc")
