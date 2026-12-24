@@ -29,8 +29,13 @@ These map to `prouzal.livekit.url`, `prouzal.livekit.api-key`, and `prouzal.live
 - `POST /api/v1/online-sessions/{sessionId}/join`
 - `POST /api/v1/online-sessions/{sessionId}/leave`
 - `GET /api/v1/teacher/online-sessions/{sessionId}/participants`
+- `GET /api/v1/teacher/online-sessions/{sessionId}/learners`
+- `GET /api/v1/teacher/online-sessions/{sessionId}/breakouts`
+- `POST /api/v1/teacher/online-sessions/{sessionId}/breakouts`
+- `PUT /api/v1/teacher/online-sessions/{sessionId}/breakouts/{breakoutId}/members`
+- `POST /api/v1/online-sessions/{sessionId}/join?breakoutId={breakoutId}` (optional for teachers; learner room is resolved from the server-side assignment)
 
 ## Current boundaries and follow-up
 This slice provides scheduling, role-scoped room access, browser audio/video, microphone/camera controls, real-time room chat, a shared freehand whiteboard, participant presence, and automatic attendance based on accumulated connection duration. The shared whiteboard supports freehand strokes, undo, synchronized snapshots for reconnecting participants, and PNG export. Session lists provide database-backed title search and pagination; teachers choose from their assigned classes and published course assignments by display name. LiveKit reconnect events and connection quality are surfaced in the room UI.
 
-Recording and playback are intentionally gated until school-approved retention, deletion, parental/learner consent, and access policies are defined. Parent observer access is also gated until the parent-to-learner relationship model is approved. Breakout rooms and server-enforced chat moderation remain separate enhancements; chat currently uses the authenticated LiveKit room data channel and is not a moderated/persisted messaging service.
+Recording and playback are intentionally gated until school-approved retention, deletion, parental/learner consent, and access policies are defined. Parent observer access is also gated until the parent-to-learner relationship model is approved. Teachers can create breakout rooms, assign classroom learners to one room per session, inspect assignments, and join a selected room; learner join tokens are routed to their server-assigned breakout room. Teachers can delete individual chat messages or clear the in-room chat using teacher-identity-verified LiveKit control messages. Chat history remains transient and is not persisted; message moderation is limited to delete/clear (no mute, report queue, or retention/audit history).
