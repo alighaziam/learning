@@ -19,8 +19,8 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
  long countByRecipientSubjectAndStatus(String subject, NotificationStatus status);
 
  @Lock(LockModeType.PESSIMISTIC_WRITE)
- @Query("select n from NotificationEntity n where n.status in :statuses and (n.nextAttemptAt is null or n.nextAttemptAt <= :now) order by n.createdAt asc")
- List<NotificationEntity> lockDue(@Param("now") Instant now, @Param("statuses") List<NotificationStatus> statuses, Pageable pageable);
+ @Query("select n from NotificationEntity n where (n.status = io.prouzal.notification.domain.model.NotificationStatus.PENDING and n.nextAttemptAt is null) or (n.status = io.prouzal.notification.domain.model.NotificationStatus.FAILED and n.nextAttemptAt is not null and n.nextAttemptAt <= :now) order by n.createdAt asc")
+ List<NotificationEntity> lockDue(@Param("now") Instant now, Pageable pageable);
 
  @Modifying
  @Query("update NotificationEntity n set n.status=io.prouzal.notification.domain.model.NotificationStatus.FAILED, n.nextAttemptAt=:now, n.claimedAt=null, n.lastError='Delivery claim expired', n.version=n.version+1 where n.status=io.prouzal.notification.domain.model.NotificationStatus.SENDING and n.claimedAt < :cutoff")
