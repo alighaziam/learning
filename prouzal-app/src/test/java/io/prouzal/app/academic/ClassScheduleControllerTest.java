@@ -33,6 +33,7 @@ class ClassScheduleControllerTest {
         when(jdbc.queryForObject(contains("SCHOOL_CLASSROOMS"), eq(Integer.class), eq(classId))).thenReturn(1);
         when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class), eq(classId), eq(courseId))).thenReturn(1);
         when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(Integer.class), eq(classId), eq(teacher))).thenReturn(1);
+        when(jdbc.queryForList(contains("ORDER BY CLASSROOM_ID FOR UPDATE"), eq(String.class), eq(teacher))).thenReturn(java.util.List.of(classId));
         when(jdbc.queryForObject(contains("SCHOOL_CLASS_SCHEDULES"), eq(Integer.class),
                 eq(1), eq(600), eq(540), eq(classId), eq(teacher))).thenReturn(0);
         when(jdbc.update(contains("INSERT INTO SCHOOL_CLASS_SCHEDULES"), any(Object[].class))).thenReturn(1);
