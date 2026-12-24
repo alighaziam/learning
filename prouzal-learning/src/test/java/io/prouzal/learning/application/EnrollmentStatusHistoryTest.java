@@ -48,6 +48,55 @@ class EnrollmentStatusHistoryTest {
                 && row.getEffectiveAt().equals(NOW)));
     }
 
+
+    @Test
+    void recordsReactivationAsAnotherActiveTransition() {
+        var enrollments = mock(EnrollmentRepository.class);
+        var progress = mock(LessonProgressRepository.class);
+        var learner = mock(CurrentLearner.class);
+        var courses = mock(PublishedCourseLookup.class);
+        var lessons = mock(PublishedLessonLookup.class);
+        var history = mock(EnrollmentStatusHistoryRepository.class);
+        var enrollment = new EnrollmentEntity("learner-1", "course-1", NOW.minusSeconds(60));
+        enrollment.cancel(NOW.minusSeconds(30));
+        when(learner.subject()).thenReturn("learner-1");
+        when(courses.isPublished("course-1")).thenReturn(true);
+        when(enrollments.findByLearnerSubjectAndCourseIdAndOfferingIdIsNull("learner-1", "course-1"))
+                .thenReturn(Optional.of(enrollment));
+        var service = new LearningService(enrollments, progress, learner, courses, lessons,
+                Clock.fixed(NOW, ZoneOffset.UTC), null, null, history);
+
+        service.enroll("course-1");
+
+        assertThat(enrollment.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
+        verify(history).save(argThat(row -> row.getStatus() == EnrollmentStatus.ACTIVE
+                && row.getEffectiveAt().equals(NOW)));
+    }
+
+    @Test
+    void mapsDailyTransitionProjectionToPrivacySafeTrendDto() {
+        var enrollments = mock(EnrollmentRepository.class);
+        var progress = mock(LessonProgressRepository.class);
+        var learner = mock(CurrentLearner.class);
+        var courses = mock(PublishedCourseLookup.class);
+        var lessons = mock(PublishedLessonLookup.class);
+        var history = mock(EnrollmentStatusHistoryRepository.class);
+        var projection = mock(EnrollmentStatusHistoryRepository.DailyStatusTransition.class);
+        when(projection.getEventDate()).thenReturn("2026-03-10");
+        when(projection.getActivatedCount()).thenReturn(5L);
+        when(projection.getCompletedCount()).thenReturn(2L);
+        when(projection.getCancelledCount()).thenReturn(1L);
+        when(history.summarizeDailyTransitions(NOW.minusSeconds(3600), NOW)).thenReturn(java.util.List.of(projection));
+        var service = new LearningService(enrollments, progress, learner, courses, lessons,
+                Clock.fixed(NOW, ZoneOffset.UTC), null, null, history);
+
+        var result = service.enrollmentStatusTrends(NOW.minusSeconds(3600), NOW);
+
+        assertThat(result).containsExactly(new io.prouzal.learning.api.dto.EnrollmentStatusTrend(
+                java.time.LocalDate.parse("2026-03-10"), 5, 2, 1));
+        verify(history).summarizeDailyTransitions(NOW.minusSeconds(3600), NOW);
+    }
+
     @Test
     void recordsCancellationOnlyWhenStatusActuallyChanges() {
         var enrollments = mock(EnrollmentRepository.class);
