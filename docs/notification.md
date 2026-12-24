@@ -50,7 +50,7 @@ The consumer confirms durable intake only. Delivery is performed by the database
 
 ## Security and privacy
 
-Recipient identity is the OIDC subject. Email addresses are resolved from active profiles inside the backend. Payloads must not contain credentials, payment-card data, or unnecessary personal information. Provider credentials belong in secret management. The personal inbox always scopes queries by the authenticated subject; administrative status views remain ADMIN-only.
+Recipient identity is the OIDC subject. Email addresses are resolved from active profiles inside the backend. Payloads must not contain credentials, payment-card data, or unnecessary personal information. Provider credentials belong in secret management. The personal inbox always scopes queries by the authenticated subject; administrative status views remain ADMIN-only. Creating homework from the teacher course page writes an IN_APP notification for each learner enrolled in a classroom assigned to that course. The notification and its outbox event share the homework transaction, and a deterministic per-homework/per-learner idempotency key prevents duplicate requests.
 
 ## Operational follow-up
 
