@@ -22,5 +22,6 @@ public interface EnrollmentRepository extends JpaRepository<EnrollmentEntity,Str
 Optional<EnrollmentEntity> findByLearnerSubjectAndCourseIdAndOfferingId(String learnerSubject,String courseId,String offeringId);
 Optional<EnrollmentEntity> findByLearnerSubjectAndCourseIdAndOfferingIdIsNull(String learnerSubject,String courseId);
 boolean existsByLearnerSubjectAndCourseIdAndStatusNot(String learnerSubject,String courseId,EnrollmentStatus status);
+boolean existsByLearnerSubjectAndCourseIdAndOfferingIdAndStatusNot(String learnerSubject,String courseId,String offeringId,EnrollmentStatus status);
 List<EnrollmentEntity> findAllByLearnerSubjectAndCourseIdAndStatusNotAndOfferingIdIsNotNull(String learnerSubject,String courseId,EnrollmentStatus status);
 Optional<EnrollmentEntity> findByIdAndLearnerSubject(String id,String learnerSubject);org.springframework.data.domain.Page<EnrollmentEntity> findByLearnerSubject(String learnerSubject,org.springframework.data.domain.Pageable pageable);}
