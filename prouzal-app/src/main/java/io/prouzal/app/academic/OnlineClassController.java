@@ -161,6 +161,16 @@ public class OnlineClassController {
         return List.copyOf(result);
     }
 
+    @GetMapping("/teacher/online-sessions/{sessionId}/learners")
+    @PreAuthorize("hasRole('TEACHER')")
+    public List<String> learners(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+        String teacher = subject(authentication);
+        validateId(sessionId);
+        SessionView session = requireTeacherSession(sessionId, teacher);
+        return jdbc.queryForList("SELECT USER_SUBJECT FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER' ORDER BY USER_SUBJECT",
+                String.class, session.classroomId());
+    }
+
     @PostMapping("/teacher/online-sessions/{sessionId}/breakouts")
     @PreAuthorize("hasRole('TEACHER')")
     @ResponseStatus(CREATED)
