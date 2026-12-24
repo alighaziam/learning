@@ -32,7 +32,7 @@ import { AuthService } from '../core/auth.service';
           @if(auth.isAdmin){<a routerLink="/notifications" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">⚙</span><span>مدیریت اعلان‌ها</span></a>}
           <div class="nav-caption">عملکرد کسب‌وکار</div>
           <a routerLink="/billing" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">◈</span><span>امور مالی</span></a>
-          <a routerLink="/analytics" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">▥</span><span>گزارش‌ها و آمار</span></a>
+          @if(auth.isAdmin){<a routerLink="/analytics" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">▥</span><span>گزارش‌ها و آمار</span></a>}
         </nav>
         <div class="sidebar-bottom"><div class="profile-row"><div class="avatar">مد</div><div class="profile-meta"><strong>مدیر سیستم</strong><small>فضای مدیریت پروزال</small></div><button type="button" class="profile-logout" aria-label="خروج از حساب" title="خروج از حساب" (click)="logout()">↪</button></div></div>
       </aside>
