@@ -1,6 +1,7 @@
 package io.prouzal.app.homework;
 
 import io.prouzal.catalog.application.CourseCatalogService;
+import io.prouzal.app.notification.NotificationCommandService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -26,10 +27,12 @@ import java.util.UUID;
 public class TeacherHomeworkController {
     private final JdbcTemplate jdbc;
     private final CourseCatalogService courses;
+    private final NotificationCommandService notifications;
 
-    public TeacherHomeworkController(JdbcTemplate jdbc, CourseCatalogService courses) {
+    public TeacherHomeworkController(JdbcTemplate jdbc, CourseCatalogService courses, NotificationCommandService notifications) {
         this.jdbc = jdbc;
         this.courses = courses;
+        this.notifications = notifications;
     }
 
     @PostMapping("/courses/{courseId}/homework")
@@ -51,6 +54,14 @@ public class TeacherHomeworkController {
         String description = request.description().trim();
         jdbc.update("INSERT INTO SCHOOL_HOMEWORK (ID,COURSE_ID,TITLE,DESCRIPTION,CREATED_AT,DUE_AT) VALUES (?,?,?,?,SYSTIMESTAMP,?)",
                 id, courseId, title, description, request.dueAt() == null ? null : java.sql.Timestamp.from(request.dueAt()));
+        List<String> learners = jdbc.queryForList("SELECT DISTINCT lm.USER_SUBJECT FROM SCHOOL_CLASSROOM_COURSES cc "
+                + "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID "
+                + "WHERE cc.COURSE_ID=? AND lm.MEMBER_ROLE='LEARNER'", String.class, courseId);
+        for (String learner : learners) {
+            String key = "homework-created:" + id + ":" + UUID.nameUUIDFromBytes((id + ":" + learner).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            notifications.requestInApp(learner, "homework.created", "تکلیف جدید: " + title,
+                    "یک تکلیف جدید برای شما ثبت شده است.", key);
+        }
         return new HomeworkSummary(id, courseId, title, description, request.dueAt(), Instant.now());
     }
     @GetMapping("/courses/{courseId}/homework")
