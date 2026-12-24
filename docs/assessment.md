@@ -33,4 +33,4 @@ Assessment owns quiz definitions, question options, learner attempts, submitted 
 
 Learners may list their eligible active class offerings for a course using `GET /api/v1/me/learning/offerings?courseId={courseId}`, then create an enrollment with the selected `offeringId` using `POST /api/v1/me/learning/enrollments`.
 
-The server verifies the active offering, course match and current learner membership. The enrollment stores that immutable offering ID; subsequent assessment attempts copy it at start. Existing enrollments and attempts remain unattributed (NULL) and are not backfilled. An existing enrollment cannot be moved to another offering.
+The server verifies the active offering, course match and current learner membership. The enrollment stores that immutable offering ID; subsequent assessment attempts copy it at start. Existing enrollments and attempts remain unattributed (NULL) and are not backfilled. A separate enrollment row is created for each learner/course/offering tuple; legacy NULL-offering rows remain unchanged. When a learner has multiple active class offerings for a course, the assessment start request must specify the selected `offeringId`.
