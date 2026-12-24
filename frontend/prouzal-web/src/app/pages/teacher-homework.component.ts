@@ -8,6 +8,7 @@ interface ClassCourse { courseId:string; title:string; slug:string; status:strin
 interface Homework { id:string; courseId:string; title:string; description:string; dueAt:string|null; createdAt:string; }
 interface Submission { id:string; learnerSubject:string; answer:string; submittedAt:string; score:number|null; maxScore:number|null; feedback:string|null; reviewedAt:string|null; reviewedBy:string|null; }
 interface PageResult<T> { items:T[]; page:number; size:number; totalElements:number; }
+interface AttachmentMetadata { id:string; homeworkId:string; learnerSubject:string; fileName:string; contentType:string; fileSize:number; uploadedAt:string; }
 
 @Component({
   selector:'pz-teacher-homework',standalone:true,imports:[DatePipe],
@@ -62,7 +63,7 @@ interface PageResult<T> { items:T[]; page:number; size:number; totalElements:num
         @for(sub of submissions();track sub.id;let index=$index){
           <article class="submission">
             <div class="sub-head"><strong>{{submissionPage()*submissionSize()+index+1}}. {{sub.learnerSubject}}</strong><span>{{sub.submittedAt | date:'yyyy/MM/dd HH:mm'}}</span></div>
-            <p class="answer">{{sub.answer}}</p>
+            <p class="answer">{{sub.answer}}</p>@if(attachments()[sub.learnerSubject];as attachment){<p class="reviewed">فایل پیوست: {{attachment.fileName}} · {{formatSize(attachment.fileSize)}} <button type="button" class="btn btn-quiet" [disabled]="loading()" (click)="downloadAttachment(item,sub)">دریافت فایل</button></p>}
             @if(sub.reviewedAt){<p class="reviewed">نمره قبلی: {{sub.score}} از {{sub.maxScore}} · {{sub.feedback || 'بدون بازخورد'}}</p>}
             <form class="review-form" (submit)="review(item,sub,+score.value,+maxScore.value,feedback.value);$event.preventDefault()">
               <label>نمره<input #score type="number" min="0" step="0.01" [value]="sub.score ?? ''" required></label>
@@ -92,6 +93,7 @@ export class TeacherHomeworkComponent {
   readonly courses=signal<ClassCourse[]>([]);
   readonly homework=signal<Homework[]>([]);
   readonly submissions=signal<Submission[]>([]);
+  readonly attachments=signal<Record<string,AttachmentMetadata>>({});
   readonly pageSizes=[5,10,15,20,100];
   readonly homeworkPage=signal(0); readonly homeworkSize=signal(20); readonly homeworkTotal=signal(0);
   readonly submissionPage=signal(0); readonly submissionSize=signal(20); readonly submissionTotal=signal(0);
@@ -128,6 +130,8 @@ export class TeacherHomeworkComponent {
     finally{this.loading.set(false);}
   }
   async selectHomework(item:Homework):Promise<void>{this.selectedHomework.set(item);await this.loadSubmissions(0);}
-  async loadSubmissions(page:number):Promise<void>{const classroom=this.selectedClass(),item=this.selectedHomework();if(!classroom||!item)return;this.submissions.set([]);this.submissionTotal.set(0);this.submissionPage.set(page);this.loading.set(true);this.error.set('');try{const result=await firstValueFrom(this.http.get<PageResult<Submission>>('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/submissions',{params:{classId:classroom.id,page,size:this.submissionSize()}}));this.submissions.set(result.items);this.submissionTotal.set(result.totalElements);}catch{this.error.set('دریافت پاسخ‌های دانش‌آموزان ناموفق بود.');}finally{this.loading.set(false);}}
+  async loadSubmissions(page:number):Promise<void>{const classroom=this.selectedClass(),item=this.selectedHomework();if(!classroom||!item)return;this.submissions.set([]);this.submissionTotal.set(0);this.submissionPage.set(page);this.loading.set(true);this.error.set('');try{const result=await firstValueFrom(this.http.get<PageResult<Submission>>('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/submissions',{params:{classId:classroom.id,page,size:this.submissionSize()}}));this.submissions.set(result.items);this.submissionTotal.set(result.totalElements);const files=await firstValueFrom(this.http.get<AttachmentMetadata[]>('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/attachments',{params:{classId:classroom.id}}));this.attachments.set(Object.fromEntries(files.map(file=>[file.learnerSubject,file])));}catch{this.error.set('دریافت پاسخ‌های دانش‌آموزان ناموفق بود.');}finally{this.loading.set(false);}}
+  formatSize(bytes:number):string{return (bytes/1024/1024).toFixed(2)+' مگابایت';}
+  async downloadAttachment(item:Homework,sub:Submission):Promise<void>{const room=this.selectedClass();if(!room)return;this.loading.set(true);this.error.set('');try{const blob=await firstValueFrom(this.http.get('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/submissions/'+encodeURIComponent(sub.id)+'/attachment',{params:{classId:room.id},responseType:'blob'}));const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=this.attachments()[sub.learnerSubject]?.fileName??'homework-attachment';link.click();URL.revokeObjectURL(url);}catch{this.error.set('دریافت فایل دانش‌آموز ناموفق بود.');}finally{this.loading.set(false);}}
   async review(item:Homework,sub:Submission,score:number,maxScore:number,feedback:string):Promise<void>{if(!Number.isFinite(score)||!Number.isFinite(maxScore)||score<0||maxScore<=0||score>maxScore){this.error.set('نمره باید بین صفر و حداکثر نمره باشد.');return;}this.loading.set(true);this.error.set('');this.message.set('');try{await firstValueFrom(this.http.put('/api/v1/teacher/homework/'+encodeURIComponent(item.id)+'/submissions/'+encodeURIComponent(sub.id)+'/review',{score,maxScore,feedback:feedback.trim()||null}));await this.loadSubmissions(this.submissionPage());this.message.set('ارزیابی پاسخ ثبت شد.');}catch{this.error.set('ثبت ارزیابی ناموفق بود؛ ممکن است دانش‌آموز عضو کلاس تحت مسئولیت شما نباشد.');}finally{this.loading.set(false);}}
 }
