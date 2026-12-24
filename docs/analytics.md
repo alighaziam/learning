@@ -91,3 +91,17 @@ The endpoint does not claim a whole-class attendance rate, does not count learne
 These indicators are operational event aggregates and course-level best-attempt assessment summaries, not complete learning-outcome analytics. The current model cannot truthfully calculate historical enrollment status snapshots, unique learner counts, cohort completion rates, learner-level rankings, teacher quality rankings, or revenue. The course-enrollment report now includes current-state completion and period activity ratios, but these must not be interpreted as historical or cohort conversion rates. The course enrollment endpoint provides current status distribution, a current-state completion ratio and interval activity ratio, but not a historical status snapshot or cohort conversion rate. Invoice events do not mean that money was collected: payment checkout, trusted provider settlement and paid-invoice events are not enabled. Detailed participant presence heartbeats and manual attendance edits are not included in the generic event read model; attendance performance is instead calculated directly from the attendance and online-session operational records.
 
 Retention, partitioning, rollups and operational monitoring are required before high-volume production use. Avoid adding payloads containing learner personal data to the analytics read model.
+
+
+## Classroom operational comparison
+
+`GET /api/v1/admin/analytics/classroom-operations?from={from}&to={to}` returns one row per configured classroom (including classrooms with no activity) with its classroom title, grade code and academic-year title. It is an ADMIN-only report and accepts the same half-open interval `[from,to)`, maximum 366 days and future-date guard as the other operational reports.
+
+The response combines classroom-native records only:
+- Manual attendance registers and marked records grouped by `CLASSROOM_ID`. Only registers with no `ONLINE_SESSION_ID` are counted; automation-marked `ONLINE:%` records are excluded. Status counts are separate for PRESENT, ABSENT, LATE and EXCUSED.
+- Ended online sessions grouped by `CLASSROOM_ID`, using session start time for interval membership. Learner participant rows are counted separately from teacher rows.
+- Half-duration participation is the number of recorded learner participant rows whose confirmed duration is at least half the scheduled session duration. The percentage denominator is learners who joined, not the full classroom roster. Average participation is the average participant duration divided by scheduled session duration, capped at 100%.
+
+The report intentionally does not join current classroom membership to historical attendance or online sessions, does not infer absent learners from non-joining participants, and does not copy course-level completion or assessment rates onto classrooms. It is a descriptive operational comparison, not a classroom or teacher quality ranking. Teacher attribution remains incomplete for a fair teacher-performance score; schedule assignments are recurring slots without historical versioning, and an online-session creator is not necessarily the teacher who delivered it.
+
+The report contains classroom labels and aggregates only; it does not expose learner subjects, names, notes or individual attendance rows.
