@@ -31,7 +31,7 @@ class EnrollmentFlowTest {
         enrollment.cancel(now.minusSeconds(10));
         when(learner.subject()).thenReturn("learner");
         when(courses.isPublished("course")).thenReturn(true);
-        when(enrollments.findByLearnerSubjectAndCourseId("learner", "course"))
+        when(enrollments.findByLearnerSubjectAndCourseIdAndOfferingIdIsNull("learner", "course"))
                 .thenReturn(Optional.of(enrollment));
         var service = new LearningService(enrollments, progress, learner, courses, lessons,
                 Clock.fixed(now, ZoneOffset.UTC));
