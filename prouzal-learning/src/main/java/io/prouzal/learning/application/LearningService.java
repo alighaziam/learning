@@ -9,6 +9,7 @@ import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.learning.infrastructure.persistence.entity.EnrollmentEntity;
 import io.prouzal.learning.infrastructure.persistence.entity.LessonProgressEntity;
 import io.prouzal.learning.infrastructure.persistence.repository.EnrollmentRepository;
+import io.prouzal.learning.infrastructure.persistence.repository.EnrollmentStatusHistoryRepository;
 import io.prouzal.learning.infrastructure.persistence.repository.LessonProgressRepository;
 import io.prouzal.learning.infrastructure.persistence.specification.EnrollmentSpecifications;
 import io.prouzal.kernel.outbox.OutboxService;
@@ -35,6 +36,7 @@ public class LearningService {
     private final Clock clock;
     private final OutboxService outbox;
     private final ClassroomOfferingAccess classroomOfferings;
+    private final EnrollmentStatusHistoryRepository statusHistory;
 
     @Autowired
     public LearningService(EnrollmentRepository enrollments,
@@ -43,8 +45,9 @@ public class LearningService {
                            PublishedCourseLookup courses,
                            PublishedLessonLookup lessons,
                            OutboxService outbox,
-                           ClassroomOfferingAccess classroomOfferings) {
-        this(enrollments, progress, learner, courses, lessons, Clock.systemUTC(), outbox, classroomOfferings);
+                           ClassroomOfferingAccess classroomOfferings,
+                           EnrollmentStatusHistoryRepository statusHistory) {
+        this(enrollments, progress, learner, courses, lessons, Clock.systemUTC(), outbox, classroomOfferings, statusHistory);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -53,7 +56,7 @@ public class LearningService {
                     PublishedCourseLookup courses,
                     PublishedLessonLookup lessons,
                     Clock clock) {
-        this(enrollments, progress, learner, courses, lessons, clock, null, null);
+        this(enrollments, progress, learner, courses, lessons, clock, null, null, null);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -63,7 +66,7 @@ public class LearningService {
                     PublishedLessonLookup lessons,
                     Clock clock,
                     OutboxService outbox) {
-        this(enrollments, progress, learner, courses, lessons, clock, outbox, null);
+        this(enrollments, progress, learner, courses, lessons, clock, outbox, null, null);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -74,6 +77,18 @@ public class LearningService {
                     Clock clock,
                     OutboxService outbox,
                     ClassroomOfferingAccess classroomOfferings) {
+        this(enrollments, progress, learner, courses, lessons, clock, outbox, classroomOfferings, null);
+    }
+
+    LearningService(EnrollmentRepository enrollments,
+                    LessonProgressRepository progress,
+                    CurrentLearner learner,
+                    PublishedCourseLookup courses,
+                    PublishedLessonLookup lessons,
+                    Clock clock,
+                    OutboxService outbox,
+                    ClassroomOfferingAccess classroomOfferings,
+                    EnrollmentStatusHistoryRepository statusHistory) {
         this.enrollments = enrollments;
         this.progress = progress;
         this.learner = learner;
@@ -82,6 +97,7 @@ public class LearningService {
         this.clock = clock;
         this.outbox = outbox;
         this.classroomOfferings = classroomOfferings;
+        this.statusHistory = statusHistory;
     }
 
     @Transactional
@@ -110,13 +126,17 @@ public class LearningService {
         if (existing.isPresent()) {
             var enrollment = existing.get();
             if (enrollment.getStatus() == EnrollmentStatus.CANCELLED) {
-                enrollment.reactivate(clock.instant());
+                Instant now = clock.instant();
+                enrollment.reactivate(now);
                 enrollments.save(enrollment);
+                recordStatusHistory(enrollment, now);
                 recordEvent(enrollment, "enrollment.created", null);
             }
             return response(enrollment);
         }
-        EnrollmentEntity created = enrollments.save(new EnrollmentEntity(subject, courseId, offeringId, clock.instant()));
+        Instant now = clock.instant();
+        EnrollmentEntity created = enrollments.save(new EnrollmentEntity(subject, courseId, offeringId, now));
+        recordStatusHistory(created, now);
         recordEvent(created, "enrollment.created", null);
         return response(created);
     }
@@ -152,9 +172,14 @@ public class LearningService {
         if (enrollment.getStatus() == EnrollmentStatus.COMPLETED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Completed enrollment cannot be cancelled");
         }
-        enrollment.cancel(clock.instant());
-        enrollments.save(enrollment);
-        recordEvent(enrollment, "enrollment.cancelled", null);
+        EnrollmentStatus previousStatus = enrollment.getStatus();
+        Instant now = clock.instant();
+        enrollment.cancel(now);
+        if (previousStatus != enrollment.getStatus()) {
+            enrollments.save(enrollment);
+            recordStatusHistory(enrollment, now);
+            recordEvent(enrollment, "enrollment.cancelled", null);
+        }
         return response(enrollment);
     }
 
@@ -194,6 +219,9 @@ public class LearningService {
 
         enrollments.save(enrollment);
         recordEvent(enrollment, "lesson.progress.recorded", request.lessonId());
+        if (previousStatus != enrollment.getStatus()) {
+            recordStatusHistory(enrollment, now);
+        }
         if (previousStatus != EnrollmentStatus.COMPLETED
                 && enrollment.getStatus() == EnrollmentStatus.COMPLETED) {
             recordEvent(enrollment, "enrollment.completed", request.lessonId());
@@ -272,6 +300,35 @@ public class LearningService {
                         entry.getValue()[1], entry.getValue()[2], entry.getValue()[3]))
                 .sorted(java.util.Comparator.comparing(OfferingEnrollmentAnalytics::offeringId))
                 .toList();
+    }
+
+
+    /**
+     * Historical transitions are recorded transactionally with the enrollment mutation.
+     * Legacy rows are intentionally not backfilled because their intermediate states and
+     * transition timestamps cannot be reconstructed from ENROLLED_AT / UPDATED_AT.
+     */
+    @Transactional(readOnly = true)
+    public java.util.List<EnrollmentStatusTrend> enrollmentStatusTrends(java.time.Instant from,
+                                                                         java.time.Instant to) {
+        if (from == null || to == null || !from.isBefore(to)) {
+            throw new IllegalArgumentException("The from instant must be before the to instant");
+        }
+        if (statusHistory == null) {
+            throw new IllegalStateException("Enrollment status history is not configured");
+        }
+        return statusHistory.summarizeDailyTransitions(from, to).stream()
+                .map(row -> new EnrollmentStatusTrend(java.time.LocalDate.parse(row.getEventDate()),
+                        row.getActivatedCount(), row.getCompletedCount(), row.getCancelledCount()))
+                .toList();
+    }
+
+    private void recordStatusHistory(EnrollmentEntity enrollment, java.time.Instant effectiveAt) {
+        if (statusHistory != null) {
+            statusHistory.save(new io.prouzal.learning.infrastructure.persistence.entity.EnrollmentStatusHistoryEntity(
+                    enrollment.getId(), enrollment.getCourseId(), enrollment.getOfferingId(),
+                    enrollment.getStatus(), effectiveAt));
+        }
     }
 
     private String normalizeOfferingId(String value) {
