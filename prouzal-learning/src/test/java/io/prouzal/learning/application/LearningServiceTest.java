@@ -48,8 +48,8 @@ class LearningServiceTest {
         service = new LearningService(enrollments, progress, learner, courses, lessons,
                 Clock.fixed(NOW, ZoneOffset.UTC));
         enrollment = new EnrollmentEntity(LEARNER, COURSE, NOW);
-        when(learner.subject()).thenReturn(LEARNER);
-        when(enrollments.findByIdAndLearnerSubject(ENROLLMENT_ID, LEARNER))
+        lenient().when(learner.subject()).thenReturn(LEARNER);
+        lenient().when(enrollments.findByIdAndLearnerSubject(ENROLLMENT_ID, LEARNER))
                 .thenReturn(Optional.of(enrollment));
     }
 
