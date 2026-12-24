@@ -69,7 +69,7 @@ public class LearnerGradebookController {
         }
 
         String courseFilter = matchingCourseIds == null ? ""
-                : " AND e.COURSE_ID IN (" + placeholders(matchingCourseIds.size()) + ")";
+                : " AND (" + inPredicate("e.COURSE_ID", matchingCourseIds.size()) + ")";
         List<Object> countArgs = new ArrayList<>();
         countArgs.add(subject);
         if (matchingCourseIds != null) countArgs.addAll(matchingCourseIds);
@@ -145,6 +145,14 @@ public class LearnerGradebookController {
 
         int totalPages = (int) Math.ceil((double) totalElements / size);
         return new GradebookPage(items, page, size, totalElements, totalPages);
+    }
+
+    private String inPredicate(String column, int valueCount) {
+        List<String> groups = new ArrayList<>();
+        for (int remaining = valueCount; remaining > 0; remaining -= ORACLE_IN_LIMIT) {
+            groups.add(column + " IN (" + placeholders(Math.min(remaining, ORACLE_IN_LIMIT)) + ")");
+        }
+        return String.join(" OR ", groups);
     }
 
     private String placeholders(int count) {
