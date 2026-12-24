@@ -4,6 +4,7 @@ import io.prouzal.content.application.LessonCatalogService;
 import io.prouzal.learning.application.port.PublishedLessonLookup;
 import org.springframework.stereotype.Component;
 
+import java.util.Map;
 import java.util.Set;
 
 @Component
@@ -22,5 +23,10 @@ public class ContentPublishedLessonLookup implements PublishedLessonLookup {
     @Override
     public Set<String> publishedLessonIds(String courseId) {
         return lessons.publishedLessonIds(courseId);
+    }
+
+    @Override
+    public Map<String, Set<String>> publishedLessonIds(Set<String> courseIds) {
+        return lessons.publishedLessonIds(courseIds);
     }
 }
