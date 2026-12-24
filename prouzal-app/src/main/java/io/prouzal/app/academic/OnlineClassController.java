@@ -195,7 +195,7 @@ public class OnlineClassController {
         try {
             long now = Instant.now().getEpochSecond();
             Map<String,Object> header = Map.of("alg", "HS256", "typ", "JWT");
-            Map<String,Object> video = Map.of("roomJoin", true, "room", room, "canPublish", "TEACHER".equals(role),
+            Map<String,Object> video = Map.of("roomJoin", true, "room", room, "canPublish", true,
                     "canSubscribe", true, "canPublishData", true);
             Map<String,Object> claims = Map.of("iss", livekitApiKey, "sub", subject, "name", subject,
                     "nbf", now - 5, "iat", now, "exp", now + 600, "video", video);
