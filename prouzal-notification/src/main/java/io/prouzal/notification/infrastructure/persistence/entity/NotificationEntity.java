@@ -41,7 +41,7 @@ public class NotificationEntity {
   if(status!=NotificationStatus.SENDING&&status!=NotificationStatus.PENDING&&status!=NotificationStatus.FAILED)throw new IllegalStateException("Notification is not sendable");
   status=NotificationStatus.SENT;sentAt=now;nextAttemptAt=null;claimedAt=null;lastError=null;
  }
- public void markFailed(String error,Instant retryAt,Instant now){
+ public void markFailed(String error,Instant retryAt){
   if(status!=NotificationStatus.SENDING&&status!=NotificationStatus.PENDING&&status!=NotificationStatus.FAILED)throw new IllegalStateException("Notification is not retryable");
   attempts++;lastError=error==null?"Delivery failed":error.substring(0,Math.min(error.length(),1000));
   nextAttemptAt=retryAt;claimedAt=null;status=NotificationStatus.FAILED;
