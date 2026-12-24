@@ -122,7 +122,8 @@ export class OnlineClassComponent implements OnDestroy {
     try{
       const access=await firstValueFrom(this.http.post<JoinResponse>('/api/v1/online-sessions/'+item.id+'/join',{}));
       const livekit=await import('livekit-client');
-      const room=new livekit.Room({adaptiveStream:true,dynacast:true});this.room=room;this.activeSession.set(item);this.inRoom.set(true);\n      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      const room=new livekit.Room({adaptiveStream:true,dynacast:true});this.room=room;this.activeSession.set(item);this.inRoom.set(true);
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
       room.on(livekit.RoomEvent.TrackSubscribed,(track,publication,participant)=>this.attachRemoteTrack(track,participant.identity));
       room.on(livekit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(element=>element.remove()));
       room.on(livekit.RoomEvent.ParticipantDisconnected,participant=>this.removeParticipant(participant.identity));
@@ -195,7 +196,8 @@ export class OnlineClassComponent implements OnDestroy {
   async clearWhiteboard():Promise<void>{this.clearCanvasLocal();try{await this.publishRoomData({type:'clear'});}catch{this.error.set('پاک‌کردن تخته برای دیگران ارسال نشد.');}}
 
   async toggleMic():Promise<void>{if(!this.room)return;const next=!this.micOn();await this.room.localParticipant.setMicrophoneEnabled(next);this.micOn.set(next);}
-  async toggleCamera():Promise<void>{if(!this.room)return;const next=!this.cameraOn();await this.room.localParticipant.setCameraEnabled(next);this.cameraOn.set(next);}\n  async toggleScreenShare():Promise<void>{if(!this.room)return;const next=!this.shareOn();try{await this.room.localParticipant.setScreenShareEnabled(next);this.shareOn.set(next);}catch{this.error.set('اشتراک صفحه در این مرورگر یا دستگاه در دسترس نیست.');}}
+  async toggleCamera():Promise<void>{if(!this.room)return;const next=!this.cameraOn();await this.room.localParticipant.setCameraEnabled(next);this.cameraOn.set(next);}
+  async toggleScreenShare():Promise<void>{if(!this.room)return;const next=!this.shareOn();try{await this.room.localParticipant.setScreenShareEnabled(next);this.shareOn.set(next);}catch{this.error.set('اشتراک صفحه در این مرورگر یا دستگاه در دسترس نیست.');}}
   async leave():Promise<void>{await this.disconnectRoom(true);this.message.set('از کلاس خارج شدید.');}
   async endSession():Promise<void>{const item=this.activeSession();if(!item)return;this.busyRoom.set(true);try{await firstValueFrom(this.http.post('/api/v1/teacher/online-sessions/'+item.id+'/end',{}));await this.disconnectRoom(true);this.message.set('جلسه برای همه پایان یافت.');await this.load();}catch{this.error.set('پایان جلسه ناموفق بود.');}finally{this.busyRoom.set(false);}}
   private async disconnectRoom(notify:boolean):Promise<void>{
