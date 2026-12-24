@@ -43,6 +43,7 @@ interface JoinResponse { serverUrl:string; token:string; roomName:string; tokenE
           <div class="controls">
             <button class="control" [class.off]="!micOn()" (click)="toggleMic()" [disabled]="busyRoom()">🎙 {{micOn()?'میکروفن روشن':'میکروفن خاموش'}}</button>
             <button class="control" [class.off]="!cameraOn()" (click)="toggleCamera()" [disabled]="busyRoom()">📷 {{cameraOn()?'دوربین روشن':'دوربین خاموش'}}</button>
+            <button class="control" [class.off]="shareOn()" (click)="toggleScreenShare()" [disabled]="busyRoom()">🖥 {{shareOn()?'توقف اشتراک صفحه':'اشتراک صفحه'}}</button>
             <button class="control leave" (click)="leave()">خروج از کلاس</button>
             @if(auth.hasRole('TEACHER')){<button class="control end" (click)="endSession()">پایان جلسه برای همه</button>}
           </div>
@@ -93,7 +94,7 @@ export class OnlineClassComponent implements OnDestroy {
   readonly classId=signal('');readonly courseId=signal('');readonly title=signal('');readonly startsAt=signal('');readonly endsAt=signal('');
   readonly loading=signal(false);readonly error=signal('');readonly message=signal('');readonly inRoom=signal(false);
   readonly activeSession=signal<OnlineSession|null>(null);readonly participants=signal<{userSubject:string;role:string;joinedAt:string;leftAt:string|null}[]>([]);
-  readonly micOn=signal(true);readonly cameraOn=signal(true);readonly busyRoom=signal(false);
+  readonly micOn=signal(true);readonly cameraOn=signal(true);readonly shareOn=signal(false);readonly busyRoom=signal(false);
   readonly activeTool=signal<'chat'|'whiteboard'>('chat');readonly chatDraft=signal('');
   readonly chatMessages=signal<{id:string;sender:string;text:string;sentAt:string}[]>([]);
   private drawing=false;private strokePoints:{x:number;y:number}[]=[];
@@ -121,7 +122,7 @@ export class OnlineClassComponent implements OnDestroy {
     try{
       const access=await firstValueFrom(this.http.post<JoinResponse>('/api/v1/online-sessions/'+item.id+'/join',{}));
       const livekit=await import('livekit-client');
-      const room=new livekit.Room({adaptiveStream:true,dynacast:true});this.room=room;this.activeSession.set(item);
+      const room=new livekit.Room({adaptiveStream:true,dynacast:true});this.room=room;this.activeSession.set(item);this.inRoom.set(true);\n      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
       room.on(livekit.RoomEvent.TrackSubscribed,(track,publication,participant)=>this.attachRemoteTrack(track,participant.identity));
       room.on(livekit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(element=>element.remove()));
       room.on(livekit.RoomEvent.ParticipantDisconnected,participant=>this.removeParticipant(participant.identity));
@@ -130,7 +131,7 @@ export class OnlineClassComponent implements OnDestroy {
       await room.connect(access.serverUrl,access.token);
       await room.localParticipant.setMicrophoneEnabled(true);
       await room.localParticipant.setCameraEnabled(true);
-      this.micOn.set(true);this.cameraOn.set(true);this.inRoom.set(true);
+      this.micOn.set(true);this.cameraOn.set(true);
       for(const publication of room.localParticipant.videoTrackPublications.values()){if(publication.track&&this.localVideo?.nativeElement)publication.track.attach(this.localVideo.nativeElement);}
       for(const publication of room.localParticipant.audioTrackPublications.values()){if(publication.track){const audio=publication.track.attach();document.body.appendChild(audio);}}
       this.message.set('به کلاس آنلاین متصل شدید.');
@@ -194,7 +195,7 @@ export class OnlineClassComponent implements OnDestroy {
   async clearWhiteboard():Promise<void>{this.clearCanvasLocal();try{await this.publishRoomData({type:'clear'});}catch{this.error.set('پاک‌کردن تخته برای دیگران ارسال نشد.');}}
 
   async toggleMic():Promise<void>{if(!this.room)return;const next=!this.micOn();await this.room.localParticipant.setMicrophoneEnabled(next);this.micOn.set(next);}
-  async toggleCamera():Promise<void>{if(!this.room)return;const next=!this.cameraOn();await this.room.localParticipant.setCameraEnabled(next);this.cameraOn.set(next);}
+  async toggleCamera():Promise<void>{if(!this.room)return;const next=!this.cameraOn();await this.room.localParticipant.setCameraEnabled(next);this.cameraOn.set(next);}\n  async toggleScreenShare():Promise<void>{if(!this.room)return;const next=!this.shareOn();try{await this.room.localParticipant.setScreenShareEnabled(next);this.shareOn.set(next);}catch{this.error.set('اشتراک صفحه در این مرورگر یا دستگاه در دسترس نیست.');}}
   async leave():Promise<void>{await this.disconnectRoom(true);this.message.set('از کلاس خارج شدید.');}
   async endSession():Promise<void>{const item=this.activeSession();if(!item)return;this.busyRoom.set(true);try{await firstValueFrom(this.http.post('/api/v1/teacher/online-sessions/'+item.id+'/end',{}));await this.disconnectRoom(true);this.message.set('جلسه برای همه پایان یافت.');await this.load();}catch{this.error.set('پایان جلسه ناموفق بود.');}finally{this.busyRoom.set(false);}}
   private async disconnectRoom(notify:boolean):Promise<void>{
@@ -202,7 +203,7 @@ export class OnlineClassComponent implements OnDestroy {
     this.localVideo?.nativeElement?.pause();if(this.localVideo?.nativeElement)this.localVideo.nativeElement.srcObject=null;
     this.remoteVideos?.nativeElement?.querySelectorAll('video,audio').forEach(element=>element.remove());
     if(notify&&item){try{await firstValueFrom(this.http.post('/api/v1/online-sessions/'+item.id+'/leave',{}));}catch{}}
-    this.inRoom.set(false);this.activeSession.set(null);this.micOn.set(false);this.cameraOn.set(false);
+    this.inRoom.set(false);this.activeSession.set(null);this.micOn.set(false);this.cameraOn.set(false);this.shareOn.set(false);
   }
   async showParticipants(item:OnlineSession):Promise<void>{try{this.participants.set(await firstValueFrom(this.http.get<{userSubject:string;role:string;joinedAt:string;leftAt:string|null}[]>('/api/v1/teacher/online-sessions/'+item.id+'/participants')));}catch{this.error.set('دریافت گزارش حضور ناموفق بود.');}}
   statusLabel(status:string):string{return status==='LIVE'?'در حال برگزاری':status==='ENDED'?'پایان‌یافته':'برنامه‌ریزی‌شده';}
