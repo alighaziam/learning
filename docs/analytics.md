@@ -147,7 +147,7 @@ Migration V24 adds nullable `OFFERING_ID` to `LEARNING_ENROLLMENTS` and `ASSESSM
 - Enrollment identity is unique per learner, course and offering. A class-specific enrollment can coexist with an older NULL-offering enrollment; the legacy row remains unchanged. Re-enrollment in the same offering reactivates its own row.
 - Assessment attempts copy the enrollment's offering ID at attempt creation. If the learner has more than one active class offering for the course, the start-attempt request must include the selected `offeringId`; otherwise the server returns a conflict rather than guessing.
 - Existing rows stay NULL and must be excluded from classroom-level outcome denominators. Their historical classroom cannot be reconstructed reliably.
-- The current phase captures lineage only; it does not yet publish class completion or assessment outcome metrics.
+- Classroom outcome metrics are published by the following section; legacy NULL-offering rows remain excluded.
 
 
 ## Classroom learning outcome analytics
