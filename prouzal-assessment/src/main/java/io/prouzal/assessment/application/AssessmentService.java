@@ -31,6 +31,27 @@ public class AssessmentService {
  AssessmentService(AssessmentRepository a,AssessmentQuestionRepository q,AssessmentOptionRepository o,AssessmentAttemptRepository t,AssessmentAnswerRepository an,CurrentLearner l,PublishedCourseLookup c,EnrollmentAccess enrollments,Clock clock,OutboxService outbox){assessments=a;questions=q;options=o;attempts=t;answers=an;learner=l;courses=c;this.enrollments=enrollments;this.clock=clock;this.outbox=outbox;}
 
  /**
+  * Course-level assessment outcomes for administrators. Assessment owns the attempt
+  * selection, scoring and aggregation; no learner identifier is returned.
+  */
+ @Transactional(readOnly=true)
+ public List<CourseAssessmentPerformanceSummary> coursePerformanceSummaries(java.time.Instant from, java.time.Instant to) {
+  if (from == null || to == null || !from.isBefore(to)) {
+   throw new IllegalArgumentException("The from instant must be before the to instant");
+  }
+  return attempts.summarizeCoursePerformance(from, to).stream().map(row -> {
+   long count = row.getBestAttemptCount();
+   long passed = row.getPassedAttemptCount();
+   java.math.BigDecimal passRate = count == 0 ? null
+     : java.math.BigDecimal.valueOf(passed).multiply(java.math.BigDecimal.valueOf(100))
+       .divide(java.math.BigDecimal.valueOf(count), 2, java.math.RoundingMode.HALF_UP);
+   return new CourseAssessmentPerformanceSummary(row.getCourseId(), row.getAssessmentCount(),
+     count, passed, row.getAverageScorePercent() == null ? null
+       : row.getAverageScorePercent().setScale(2, java.math.RoundingMode.HALF_UP), passRate);
+  }).toList();
+ }
+
+ /**
   * Returns best submitted assessment results grouped by course for a learner.
   * Best attempt selection is owned by Assessment: highest percentage, then latest
   * submission timestamp, then stable attempt ID.
