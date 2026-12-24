@@ -1,5 +1,6 @@
 package io.prouzal.app.learning;
 
+import io.prouzal.catalog.application.CourseCatalogService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -15,28 +16,45 @@ import static org.mockito.Mockito.*;
 
 class LearnerGradebookControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final LearnerGradebookController controller = new LearnerGradebookController(jdbc);
+    private final CourseCatalogService catalog = mock(CourseCatalogService.class);
+    private final LearnerGradebookController controller = new LearnerGradebookController(jdbc, catalog);
 
     @Test
     void returnsAnEmptyPageForTheAuthenticatedLearnerOnly() {
         when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
-        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
 
         var result = controller.getGradebook(null, 0, 10, authentication("learner-123"));
 
         assertEquals(0, result.totalElements());
         assertEquals(0, result.totalPages());
         assertTrue(result.items().isEmpty());
-        verify(jdbc).queryForObject(contains("LEARNER_SUBJECT=?"), eq(Long.class), eq("learner-123"));
-        verify(jdbc).query(argThat(sql -> sql.contains("a.LEARNER_SUBJECT=?")
-                && sql.contains("e.LEARNER_SUBJECT=?")), any(RowMapper.class), any(Object[].class));
+        verify(jdbc).queryForObject(argThat(sql -> sql.contains("LEARNER_SUBJECT=?")
+                && sql.contains("STATUS<>'CANCELLED'") && !sql.contains("CATALOG_COURSES")),
+                eq(Long.class), eq("learner-123"));
+        verifyNoInteractions(catalog);
     }
 
     @Test
-    void rejectsMissingJwtIdentityWithoutQueryingDatabase() {
+    void delegatesCourseTitleSearchToCatalogAndKeepsLearningSqlOwned() {
+        when(jdbc.queryForList(contains("SELECT COURSE_ID FROM LEARNING_ENROLLMENTS"),
+                eq(String.class), any(Object[].class))).thenReturn(List.of("course-1"));
+        when(catalog.findSummariesByIds(List.of("course-1"), "%_")).thenReturn(List.of());
+
+        var result = controller.getGradebook("%_", 0, 10, authentication("learner-123"));
+
+        assertEquals(0, result.totalElements());
+        assertTrue(result.items().isEmpty());
+        verify(jdbc).queryForList(argThat(sql -> sql.contains("LEARNER_SUBJECT=?")
+                && !sql.contains("CATALOG_COURSES")), eq(String.class), eq("learner-123"));
+        verify(catalog).findSummariesByIds(List.of("course-1"), "%_");
+        verify(jdbc, never()).queryForObject(anyString(), eq(Long.class), any(Object[].class));
+    }
+
+    @Test
+    void rejectsMissingJwtIdentityWithoutQueryingDependencies() {
         assertEquals(401, assertThrows(ResponseStatusException.class,
                 () -> controller.getGradebook(null, 0, 10, null)).getStatusCode().value());
-        verifyNoInteractions(jdbc);
+        verifyNoInteractions(jdbc, catalog);
     }
 
     @Test
@@ -45,20 +63,7 @@ class LearnerGradebookControllerTest {
                 () -> controller.getGradebook(null, -1, 10, authentication("learner-123"))).getStatusCode().value());
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> controller.getGradebook("x".repeat(101), 0, 10, authentication("learner-123"))).getStatusCode().value());
-        verifyNoInteractions(jdbc);
-    }
-
-    @Test
-    void treatsLikeWildcardsAsLiteralSearchCharacters() {
-        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
-        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
-
-        controller.getGradebook("%_", 0, 10, authentication("learner-123"));
-
-        verify(jdbc).queryForObject(contains("ESCAPE '\\'"), eq(Long.class),
-                eq("learner-123"), eq("%\\%\\_%"));
-        verify(jdbc).query(argThat(sql -> sql.contains("WHERE LOWER(mc.TITLE) LIKE LOWER(?) ESCAPE '\\'")),
-                any(RowMapper.class), any(Object[].class));
+        verifyNoInteractions(jdbc, catalog);
     }
 
     private JwtAuthenticationToken authentication(String subject) {
