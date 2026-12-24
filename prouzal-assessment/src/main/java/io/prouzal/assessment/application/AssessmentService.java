@@ -79,6 +79,55 @@ public class AssessmentService {
   }).toList();
  }
 
+ /**
+  * Assessment-owned grade aggregates for a bounded, already-authorized teacher roster.
+  * The caller supplies only learner and course IDs it has independently authorized.
+  */
+ @Transactional(readOnly=true)
+ public List<TeacherAssessmentGradeSummary> teacherGradeSummaries(List<String> learnerSubjects, List<String> courseIds) {
+  if (learnerSubjects == null || learnerSubjects.isEmpty() || courseIds == null || courseIds.isEmpty()) return List.of();
+  if (learnerSubjects.size() > 500 || courseIds.size() > 500) throw new IllegalArgumentException("Roster or course scope is too large");
+  if (learnerSubjects.stream().anyMatch(s -> s == null || s.isBlank())
+      || courseIds.stream().anyMatch(s -> s == null || s.isBlank())) throw new IllegalArgumentException("Invalid scope");
+
+  var submitted = attempts.findAllByLearnerSubjectInAndStatus(learnerSubjects, AttemptStatus.SUBMITTED);
+  if (submitted.isEmpty()) return List.of();
+  Map<String, AssessmentAttemptEntity> bestByLearnerAssessment = new HashMap<>();
+  for (var attempt : submitted) {
+   String key = attempt.getLearnerSubject() + "\u0000" + attempt.getAssessmentId();
+   bestByLearnerAssessment.merge(key, attempt, (left, right) -> {
+    int score = Integer.compare(left.getScorePercent(), right.getScorePercent());
+    if (score != 0) return score > 0 ? left : right;
+    int submittedAt = Comparator.nullsFirst(Comparator.<java.time.Instant>naturalOrder())
+      .compare(left.getSubmittedAt(), right.getSubmittedAt());
+    if (submittedAt != 0) return submittedAt > 0 ? left : right;
+    return left.getId().compareTo(right.getId()) >= 0 ? left : right;
+   });
+  }
+  var assessmentIds = bestByLearnerAssessment.values().stream()
+    .map(AssessmentAttemptEntity::getAssessmentId).collect(java.util.stream.Collectors.toSet());
+  Map<String, String> courseByAssessment = new HashMap<>();
+  for (var assessment : assessments.findAllById(assessmentIds)) {
+   if (courseIds.contains(assessment.getCourseId())) courseByAssessment.put(assessment.getId(), assessment.getCourseId());
+  }
+  Map<String, long[]> totals = new LinkedHashMap<>();
+  for (var attempt : bestByLearnerAssessment.values()) {
+   String courseId = courseByAssessment.get(attempt.getAssessmentId());
+   if (courseId == null) continue;
+   String key = attempt.getLearnerSubject() + "\u0000" + courseId;
+   long[] values = totals.computeIfAbsent(key, ignored -> new long[]{0,0,0});
+   values[0]++; values[1] += attempt.getEarnedPoints(); values[2] += attempt.getTotalPoints();
+  }
+  return totals.entrySet().stream().map(entry -> {
+   String[] key = entry.getKey().split("\u0000", 2);
+   long[] values = entry.getValue();
+   java.math.BigDecimal percentage = values[2] > 0
+     ? java.math.BigDecimal.valueOf(values[1]).multiply(java.math.BigDecimal.valueOf(100))
+       .divide(java.math.BigDecimal.valueOf(values[2]), 2, java.math.RoundingMode.HALF_UP) : null;
+   return new TeacherAssessmentGradeSummary(key[0], key[1], values[0], values[1], values[2], percentage);
+  }).toList();
+ }
+
  @Transactional(readOnly=true) public AssessmentPageResponse search(String q,AssessmentStatus status,int page,int size,String sort,Sort.Direction direction){validatePage(page,size);if(!ASSESSMENT_SORTS.contains(sort))bad("Unsupported sort field");var p=assessments.findAll(AssessmentSpecifications.matching(q).and(AssessmentSpecifications.hasStatus(status)),PageRequest.of(page,size,Sort.by(direction,sort).and(Sort.by("id"))));return new AssessmentPageResponse(p.getContent().stream().map(this::assessmentResponse).toList(),p.getNumber(),p.getSize(),p.getTotalElements(),p.getTotalPages());}
  @Transactional(readOnly=true) public AssessmentResponse get(String id){return assessmentResponse(assessment(id));}
  @Transactional public AssessmentResponse create(String courseId,AssessmentRequest r){if(!courses.isPublished(courseId))throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Published course not found");var e=assessments.save(new AssessmentEntity(courseId,r.title().trim(),normalize(r.description()),r.passingScorePercent(),r.maxAttempts(),clock.instant()));recordEvent("ASSESSMENT",e.getId(),"assessment.created");return assessmentResponse(e);}
