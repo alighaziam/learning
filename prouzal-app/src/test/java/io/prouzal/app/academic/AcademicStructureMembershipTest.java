@@ -17,28 +17,28 @@ class AcademicStructureMembershipTest {
 
     @Test
     void locksClassBeforeCountingLearnersAndInsertingMember() {
-        when(jdbc.queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("class-id"))).thenReturn(30);
-        when(jdbc.queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("class-id"))).thenReturn(29);
+        when(jdbc.queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"))).thenReturn(30);
+        when(jdbc.queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"))).thenReturn(29);
         when(jdbc.update(anyString(), any(Object.class), any(Object.class), any(Object.class), any(Object.class), any(Object.class))).thenReturn(1);
 
-        var member = controller.addMember("class-id",
+        var member = controller.addMember("11111111-1111-4111-8111-111111111111",
                 new AcademicStructureController.AddMember("user-subject", "LEARNER"));
 
-        assertThat(member.classroomId()).isEqualTo("class-id");
+        assertThat(member.classroomId()).isEqualTo("11111111-1111-4111-8111-111111111111");
         assertThat(member.userSubject()).isEqualTo("user-subject");
         assertThat(member.role()).isEqualTo("LEARNER");
         var order = inOrder(jdbc);
-        order.verify(jdbc).queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("class-id"));
-        order.verify(jdbc).queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("class-id"));
+        order.verify(jdbc).queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"));
+        order.verify(jdbc).queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"));
         order.verify(jdbc).update(anyString(), any(Object.class), any(Object.class), any(Object.class), any(Object.class), any(Object.class));
     }
 
     @Test
     void rejectsLearnerWhenClassCapacityIsReachedWithoutInserting() {
-        when(jdbc.queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("class-id"))).thenReturn(30);
-        when(jdbc.queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("class-id"))).thenReturn(30);
+        when(jdbc.queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"))).thenReturn(30);
+        when(jdbc.queryForObject(contains("COUNT(*)"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"))).thenReturn(30);
 
-        assertThatThrownBy(() -> controller.addMember("class-id",
+        assertThatThrownBy(() -> controller.addMember("11111111-1111-4111-8111-111111111111",
                 new AcademicStructureController.AddMember("user-subject", "LEARNER")))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
@@ -48,10 +48,10 @@ class AcademicStructureMembershipTest {
 
     @Test
     void returnsNotFoundWhenClassDoesNotExist() {
-        when(jdbc.queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("missing-class")))
+        when(jdbc.queryForObject(contains("FOR UPDATE"), eq(Integer.class), eq("22222222-2222-4222-8222-222222222222")))
                 .thenThrow(new EmptyResultDataAccessException(1));
 
-        assertThatThrownBy(() -> controller.addMember("missing-class",
+        assertThatThrownBy(() -> controller.addMember("22222222-2222-4222-8222-222222222222",
                 new AcademicStructureController.AddMember("user-subject", "TEACHER")))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
