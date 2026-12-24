@@ -28,10 +28,10 @@ class TeacherClassroomAccessTest {
 
     @Test
     void teacherLearnerRosterRequiresTeacherMembership() {
-        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class), eq("class-id"), eq("teacher-subject")))
+        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class), eq("11111111-1111-4111-8111-111111111111"), eq("teacher-subject")))
                 .thenReturn(0);
 
-        assertThatThrownBy(() -> controller.teacherLearners("class-id", authentication("teacher-subject")))
+        assertThatThrownBy(() -> controller.teacherLearners("11111111-1111-4111-8111-111111111111", authentication("teacher-subject")))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
 
