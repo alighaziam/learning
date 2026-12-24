@@ -7,7 +7,7 @@ interface Classroom { id:string; title:string; gradeCode:string; learnerCount:nu
 interface ClassCourse { courseId:string; title:string; slug:string; status:string; }
 interface AttendanceEntry { learnerSubject:string; status:string|null; note:string|null; markedAt:string|null; }
 interface AttendanceView { sessionId:string|null; classroomId:string; courseId:string; date:string; learners:AttendanceEntry[]; }
-interface AttendanceFormEntry { learnerSubject:string; status:string; note:string; }
+interface AttendanceFormEntry { learnerSubject:string; status:string; note:string; markedAt:string|null; }
 
 @Component({
   selector:'pz-teacher-attendance',standalone:true,imports:[DatePipe],
@@ -107,7 +107,7 @@ export class TeacherAttendanceComponent {
     this.loading.set(true);this.error.set('');this.message.set('');
     try{
       const result=await firstValueFrom(this.http.get<AttendanceView>('/api/v1/teacher/classes/'+encodeURIComponent(classId)+'/attendance',{params:{courseId,date}}));
-      this.learners.set(result.learners.map(item=>({learnerSubject:item.learnerSubject,status:item.status??'',note:item.note??''})));
+      this.learners.set(result.learners.map(item=>({learnerSubject:item.learnerSubject,status:item.status??'',note:item.note??'',markedAt:item.markedAt})));
     }catch{this.error.set('دریافت اطلاعات حضور و غیاب ناموفق بود.');}
     finally{this.loading.set(false);}
   }
@@ -123,7 +123,7 @@ export class TeacherAttendanceComponent {
     this.loading.set(true);this.error.set('');this.message.set('');
     try{
       const result=await firstValueFrom(this.http.put<AttendanceView>('/api/v1/teacher/classes/'+encodeURIComponent(this.classId())+'/attendance',{
-        courseId:this.courseId(),date:this.date(),records:this.learners().map(item=>({...item,note:item.note.trim()||null}))
+        courseId:this.courseId(),date:this.date(),records:this.learners().map(item=>({learnerSubject:item.learnerSubject,status:item.status,note:item.note.trim()||null}))
       }));
       this.learners.set(result.learners.map(item=>({learnerSubject:item.learnerSubject,status:item.status??'',note:item.note??''})));
       this.message.set('حضور و غیاب با موفقیت ذخیره شد.');
