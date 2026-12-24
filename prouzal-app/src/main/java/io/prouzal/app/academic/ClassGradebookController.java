@@ -43,10 +43,10 @@ public class ClassGradebookController {
         }
 
         String term = q == null ? "" : q.trim();
-        String where = " FROM SCHOOL_CLASSROOM_MEMBERS lm WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER' " +
-                "AND (? IS NULL OR LOWER(lm.USER_SUBJECT) LIKE LOWER(?))";
-        Long total = jdbc.queryForObject("SELECT COUNT(*)" + where, Long.class,
-                classId, term.isEmpty() ? null : term, term.isEmpty() ? null : "%" + term + "%");
+        String searchClause = term.isEmpty() ? "" : " AND LOWER(lm.USER_SUBJECT) LIKE LOWER(?)";
+        Long total = term.isEmpty()
+                ? jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS lm WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'", Long.class, classId)
+                : jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS lm WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'" + searchClause, Long.class, classId, "%" + term + "%");
 
         String sql = "SELECT lm.USER_SUBJECT," +
                 "COUNT(DISTINCT s.ID) SUBMISSION_COUNT," +
@@ -57,16 +57,18 @@ public class ClassGradebookController {
                 "LEFT JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.CLASSROOM_ID=lm.CLASSROOM_ID " +
                 "LEFT JOIN SCHOOL_HOMEWORK h ON h.COURSE_ID=cc.COURSE_ID " +
                 "LEFT JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=h.ID AND s.LEARNER_SUBJECT=lm.USER_SUBJECT " +
-                "WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER' " +
-                "AND (? IS NULL OR LOWER(lm.USER_SUBJECT) LIKE LOWER(?)) " +
-                "GROUP BY lm.USER_SUBJECT ORDER BY lm.USER_SUBJECT " +
+                "WHERE lm.CLASSROOM_ID=? AND lm.MEMBER_ROLE='LEARNER'" + searchClause +
+                " GROUP BY lm.USER_SUBJECT ORDER BY lm.USER_SUBJECT " +
                 "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+        List<Object> parameters = new java.util.ArrayList<>();
+        parameters.add(classId);
+        if (!term.isEmpty()) parameters.add("%" + term + "%");
+        parameters.add((long) page * size);
+        parameters.add(size);
         List<GradebookRow> rows = jdbc.query(sql, (rs, row) -> new GradebookRow(
                 rs.getString("USER_SUBJECT"), rs.getLong("SUBMISSION_COUNT"),
                 rs.getLong("GRADED_COUNT"), rs.getBigDecimal("EARNED_SCORE"),
-                rs.getBigDecimal("MAX_SCORE"), rs.getBigDecimal("PERCENTAGE")),
-                classId, term.isEmpty() ? null : term, term.isEmpty() ? null : "%" + term + "%",
-                (long) page * size, size);
+                rs.getBigDecimal("MAX_SCORE"), rs.getBigDecimal("PERCENTAGE")), parameters.toArray());
         return new GradebookPage(rows, page, size, total == null ? 0 : total);
     }
 
