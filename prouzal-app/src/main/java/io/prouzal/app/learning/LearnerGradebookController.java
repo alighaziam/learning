@@ -2,6 +2,8 @@ package io.prouzal.app.learning;
 
 import io.prouzal.catalog.api.dto.CourseResponse;
 import io.prouzal.catalog.application.CourseCatalogService;
+import io.prouzal.assessment.application.AssessmentService;
+import io.prouzal.assessment.api.dto.LearnerGradeSummary;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -27,10 +29,12 @@ public class LearnerGradebookController {
 
     private final JdbcTemplate jdbc;
     private final CourseCatalogService catalog;
+    private final AssessmentService assessmentService;
 
-    public LearnerGradebookController(JdbcTemplate jdbc, CourseCatalogService catalog) {
+    public LearnerGradebookController(JdbcTemplate jdbc, CourseCatalogService catalog, AssessmentService assessmentService) {
         this.jdbc = jdbc;
         this.catalog = catalog;
+        this.assessmentService = assessmentService;
     }
 
     @GetMapping
@@ -49,6 +53,9 @@ public class LearnerGradebookController {
         if (term.length() > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search term must not exceed 100 characters");
         }
+
+        Map<String, LearnerGradeSummary> assessmentSummaries = assessmentService.learnerGradeSummaries(subject).stream()
+                .collect(java.util.stream.Collectors.toMap(LearnerGradeSummary::courseId, summary -> summary));
 
         List<String> matchingCourseIds = null;
         Map<String, String> courseTitles = new LinkedHashMap<>();
@@ -96,22 +103,12 @@ public class LearnerGradebookController {
                 + " SUM(CASE WHEN s.SCORE IS NOT NULL AND s.MAX_SCORE IS NOT NULL THEN s.MAX_SCORE ELSE 0 END),2) END PERCENTAGE"
                 + " FROM SCHOOL_HOMEWORK h LEFT JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=h.ID AND s.LEARNER_SUBJECT=?"
                 + " GROUP BY h.COURSE_ID"
-                + "), ranked_attempts AS ("
-                + " SELECT ass.COURSE_ID,a.ASSESSMENT_ID,a.EARNED_POINTS,a.TOTAL_POINTS,"
-                + " ROW_NUMBER() OVER (PARTITION BY a.ASSESSMENT_ID ORDER BY a.SCORE_PERCENT DESC,a.SUBMITTED_AT DESC,a.ID DESC) RN"
-                + " FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID"
-                + " WHERE a.LEARNER_SUBJECT=? AND a.STATUS='SUBMITTED'"
-                + "), assessment_stats AS ("
-                + " SELECT COURSE_ID,COUNT(*) ASSESSMENT_COUNT,SUM(EARNED_POINTS) EARNED_POINTS,SUM(TOTAL_POINTS) TOTAL_POINTS,"
-                + " CASE WHEN SUM(TOTAL_POINTS)>0 THEN ROUND(SUM(EARNED_POINTS)*100/SUM(TOTAL_POINTS),2) END PERCENTAGE"
-                + " FROM ranked_attempts WHERE RN=1 GROUP BY COURSE_ID"
-                + ") SELECT mc.COURSE_ID,mc.ENROLLMENT_STATUS,mc.UPDATED_AT,"
+                + ") SELECT mc.COURSE_IDSELECT mc.COURSE_ID,mc.ENROLLMENT_STATUS,mc.UPDATED_AT,"
                 + " NVL(hs.SUBMISSION_COUNT,0) SUBMISSION_COUNT,NVL(hs.GRADED_COUNT,0) GRADED_COUNT,"
                 + " NVL(hs.EARNED_SCORE,0) EARNED_SCORE,NVL(hs.MAX_SCORE,0) MAX_SCORE,hs.PERCENTAGE,"
-                + " NVL(ast.ASSESSMENT_COUNT,0) ASSESSMENT_COUNT,NVL(ast.EARNED_POINTS,0) ASSESSMENT_EARNED_POINTS,"
-                + " NVL(ast.TOTAL_POINTS,0) ASSESSMENT_TOTAL_POINTS,ast.PERCENTAGE ASSESSMENT_PERCENTAGE"
+                + " 0 ASSESSMENT_COUNT,0 AS ASSESSMENT_EARNED_POINTS,"
+                + " 0 AS ASSESSMENT_TOTAL_POINTS,CAST(NULL AS NUMBER(5,2)) AS ASSESSMENT_PERCENTAGE"
                 + " FROM my_courses mc LEFT JOIN homework_stats hs ON hs.COURSE_ID=mc.COURSE_ID"
-                + " LEFT JOIN assessment_stats ast ON ast.COURSE_ID=mc.COURSE_ID"
                 + " ORDER BY mc.UPDATED_AT DESC,mc.COURSE_ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
 
         List<Object> parameters = new ArrayList<>();
@@ -136,12 +133,16 @@ public class LearnerGradebookController {
             catalog.findSummariesByIds(pageCourseIds, "")
                     .forEach(course -> courseTitles.put(course.id(), course.title()));
         }
-        List<CourseGrade> items = rawItems.stream().map(item -> new CourseGrade(
-                item.courseId(), courseTitles.getOrDefault(item.courseId(), item.courseId()),
-                item.enrollmentStatus(), item.homeworkSubmissionCount(), item.homeworkGradedCount(),
-                item.homeworkEarnedScore(), item.homeworkMaxScore(), item.homeworkPercentage(),
-                item.assessmentCount(), item.assessmentEarnedPoints(), item.assessmentTotalPoints(),
-                item.assessmentPercentage(), item.updatedAt())).toList();
+        List<CourseGrade> items = rawItems.stream().map(item -> {
+            LearnerGradeSummary assessment = assessmentSummaries.get(item.courseId());
+            return new CourseGrade(item.courseId(), courseTitles.getOrDefault(item.courseId(), item.courseId()),
+                    item.enrollmentStatus(), item.homeworkSubmissionCount(), item.homeworkGradedCount(),
+                    item.homeworkEarnedScore(), item.homeworkMaxScore(), item.homeworkPercentage(),
+                    assessment == null ? 0 : assessment.assessmentCount(),
+                    assessment == null ? 0 : assessment.earnedPoints(),
+                    assessment == null ? 0 : assessment.totalPoints(),
+                    assessment == null ? null : assessment.percentage(), item.updatedAt());
+        }).toList();
 
         int totalPages = (int) Math.ceil((double) totalElements / size);
         return new GradebookPage(items, page, size, totalElements, totalPages);
