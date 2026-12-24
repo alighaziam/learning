@@ -74,26 +74,44 @@ public class OnlineClassController {
     @GetMapping("/teacher/online-sessions")
     @PreAuthorize("hasRole('TEACHER')")
     public Page<SessionView> teacherSessions(JwtAuthenticationToken authentication,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String q) {
         String teacher = subject(authentication);
         validatePage(page, size);
-        String where = " WHERE EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')";
-        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s" + where, Integer.class, teacher);
+        String term = normalizeSearch(q);
+        String where = " WHERE EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')"
+                + (term.isEmpty() ? "" : " AND LOWER(s.TITLE) LIKE ? ESCAPE '\\\\'");
+        List<Object> args = new ArrayList<>();
+        args.add(teacher);
+        if (!term.isEmpty()) args.add("%" + escapeLike(term.toLowerCase(Locale.ROOT)) + "%");
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s" + where, Integer.class, args.toArray());
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add((long) page * size);
+        pageArgs.add(size);
         List<SessionView> rows = jdbc.query(selectSession() + where + " ORDER BY s.STARTS_AT DESC,s.ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
-                (r,n) -> mapSession(r), teacher, page * size, size);
+                (r,n) -> mapSession(r), pageArgs.toArray());
         return page(rows, page, size, total == null ? 0 : total);
     }
 
     @GetMapping("/me/online-sessions")
     @PreAuthorize("hasRole('LEARNER')")
     public Page<SessionView> learnerSessions(JwtAuthenticationToken authentication,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String q) {
         String learner = subject(authentication);
         validatePage(page, size);
-        String where = " WHERE EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='LEARNER')";
-        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s" + where, Integer.class, learner);
+        String term = normalizeSearch(q);
+        String where = " WHERE EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='LEARNER')"
+                + (term.isEmpty() ? "" : " AND LOWER(s.TITLE) LIKE ? ESCAPE '\\\\'");
+        List<Object> args = new ArrayList<>();
+        args.add(learner);
+        if (!term.isEmpty()) args.add("%" + escapeLike(term.toLowerCase(Locale.ROOT)) + "%");
+        Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s" + where, Integer.class, args.toArray());
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add((long) page * size);
+        pageArgs.add(size);
         List<SessionView> rows = jdbc.query(selectSession() + where + " ORDER BY s.STARTS_AT DESC,s.ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
-                (r,n) -> mapSession(r), learner, page * size, size);
+                (r,n) -> mapSession(r), pageArgs.toArray());
         return page(rows, page, size, total == null ? 0 : total);
     }
 
@@ -236,6 +254,15 @@ public class OnlineClassController {
         return value;
     }
     private void validateId(String value) { try { UUID.fromString(value); } catch (RuntimeException ex) { throw new ResponseStatusException(NOT_FOUND); } }
+    private String normalizeSearch(String value) {
+        String term = value == null ? "" : value.trim();
+        if (term.length() > 100) throw new ResponseStatusException(BAD_REQUEST, "Search term must not exceed 100 characters");
+        return term;
+    }
+    private String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
     private void validatePage(int page, int size) { if (page < 0 || page > 1_000_000 || size < 1 || size > MAX_PAGE_SIZE) throw new ResponseStatusException(BAD_REQUEST, "Invalid page or size"); }
 
     public record CreateSessionRequest(@NotBlank String courseId, @NotBlank @Size(max=180) String title,
