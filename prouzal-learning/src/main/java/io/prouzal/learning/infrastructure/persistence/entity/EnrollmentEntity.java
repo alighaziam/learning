@@ -3,7 +3,7 @@ import io.prouzal.learning.domain.model.EnrollmentStatus;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
-@Entity @Table(name="LEARNING_ENROLLMENTS", uniqueConstraints=@UniqueConstraint(name="UK_LEARNING_ENROLLMENT_USER_COURSE",columnNames={"LEARNER_SUBJECT","COURSE_ID"}))
+@Entity @Table(name="LEARNING_ENROLLMENTS")
 public class EnrollmentEntity {
  @Id @Column(name="ID",length=36,nullable=false,updatable=false) private String id;
  @Column(name="LEARNER_SUBJECT",length=255,nullable=false,updatable=false) private String learnerSubject;
