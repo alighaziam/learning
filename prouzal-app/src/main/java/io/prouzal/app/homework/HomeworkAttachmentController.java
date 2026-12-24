@@ -117,6 +117,23 @@ public class HomeworkAttachmentController {
         return download(homeworkId, learner);
     }
 
+    @GetMapping("/teacher/homework/{homeworkId}/attachments")
+    @PreAuthorize("hasRole('TEACHER')")
+    public java.util.List<AttachmentMetadata> metadataForTeacherHomework(@PathVariable String homeworkId,
+                                                                         @RequestParam String classId,
+                                                                         JwtAuthenticationToken authentication) {
+        validateId(homeworkId);
+        validateId(classId);
+        String teacher = subject(authentication);
+        return jdbc.query("SELECT a.ID,a.HOMEWORK_ID,a.LEARNER_SUBJECT,a.FILE_NAME,a.CONTENT_TYPE,a.FILE_SIZE,a.UPLOADED_AT " +
+                        "FROM SCHOOL_HOMEWORK_ATTACHMENTS a JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=a.HOMEWORK_ID AND s.LEARNER_SUBJECT=a.LEARNER_SUBJECT " +
+                        "JOIN SCHOOL_HOMEWORK h ON h.ID=s.HOMEWORK_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=h.COURSE_ID " +
+                        "JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
+                        "WHERE a.HOMEWORK_ID=? AND cc.CLASSROOM_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' ORDER BY a.UPLOADED_AT DESC",
+                (row, n) -> new AttachmentMetadata(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
+                        row.getString(5), row.getLong(6), row.getTimestamp(7).toInstant()), homeworkId, classId, teacher);
+    }
+
     @GetMapping("/teacher/homework/{homeworkId}/submissions/{submissionId}/attachment/metadata")
     @PreAuthorize("hasRole('TEACHER')")
     public AttachmentMetadata metadataForTeacher(@PathVariable String homeworkId, @PathVariable String submissionId,
