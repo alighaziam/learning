@@ -37,11 +37,11 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
      * course-level metrics only; learner subjects never leave this repository.
      */
     @Query(value = """
-            SELECT ranked.COURSE_ID AS courseId,
-                   COUNT(DISTINCT ranked.ASSESSMENT_ID) AS assessmentCount,
-                   COUNT(*) AS bestAttemptCount,
-                   SUM(CASE WHEN ranked.SCORE_PERCENT >= ranked.PASSING_SCORE_PERCENT THEN 1 ELSE 0 END) AS passedAttemptCount,
-                   AVG(ranked.SCORE_PERCENT) AS averageScorePercent
+            SELECT ranked.COURSE_ID AS "courseId",
+                   COUNT(DISTINCT ranked.ASSESSMENT_ID) AS "assessmentCount",
+                   COUNT(*) AS "bestAttemptCount",
+                   SUM(CASE WHEN ranked.SCORE_PERCENT >= ranked.PASSING_SCORE_PERCENT THEN 1 ELSE 0 END) AS "passedAttemptCount",
+                   AVG(ranked.SCORE_PERCENT) AS "averageScorePercent"
               FROM (
                     SELECT ass.COURSE_ID,
                            a.ASSESSMENT_ID,
