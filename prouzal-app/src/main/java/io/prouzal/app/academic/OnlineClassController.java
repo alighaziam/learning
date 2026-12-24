@@ -81,7 +81,7 @@ public class OnlineClassController {
         Integer total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_SESSIONS s" + where, Integer.class, teacher);
         List<SessionView> rows = jdbc.query(selectSession() + where + " ORDER BY s.STARTS_AT DESC,s.ID OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
                 (r,n) -> mapSession(r), teacher, page * size, size);
-        return new Page<>(rows, page, size, total == null ? 0 : total);
+        return page(rows, page, size, total == null ? 0 : total);
     }
 
     @GetMapping("/me/online-sessions")
@@ -137,7 +137,7 @@ public class OnlineClassController {
         if (livekitUrl.isBlank() || livekitApiKey.isBlank() || livekitApiSecret.isBlank())
             throw new ResponseStatusException(SERVICE_UNAVAILABLE, "LiveKit is not configured");
         Instant now = Instant.now();
-        jdbc.update("MERGE INTO SCHOOL_ONLINE_PARTICIPANTS p USING (SELECT ? SESSION_ID, ? USER_SUBJECT FROM DUAL) s ON (p.SESSION_ID=s.SESSION_ID AND p.USER_SUBJECT=s.USER_SUBJECT) WHEN MATCHED THEN UPDATE SET p.MEMBER_ROLE=?,p.JOINED_AT=?,p.LEFT_AT=NULL WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT,DURATION_SECONDS) VALUES (?,?,?,?,?,NULL,0)",
+        jdbc.update("MERGE INTO SCHOOL_ONLINE_PARTICIPANTS p USING (SELECT ? SESSION_ID, ? USER_SUBJECT FROM DUAL) s ON (p.SESSION_ID=s.SESSION_ID AND p.USER_SUBJECT=s.USER_SUBJECT) WHEN MATCHED THEN UPDATE SET p.DURATION_SECONDS=NVL(p.DURATION_SECONDS,0)+CASE WHEN p.LEFT_AT IS NULL THEN GREATEST(0,ROUND((CAST(SYSTIMESTAMP AS DATE)-CAST(p.JOINED_AT AS DATE))*86400)) ELSE 0 END,p.MEMBER_ROLE=?,p.JOINED_AT=?,p.LEFT_AT=NULL WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT,DURATION_SECONDS) VALUES (?,?,?,?,?,NULL,0)",
                 sessionId, user, role, Timestamp.from(now), UUID.randomUUID().toString(), sessionId, user, role, Timestamp.from(now));
         return new JoinResponse(livekitUrl, createToken(user, role, session.roomName()), session.roomName(), now.plusSeconds(600));
     }
@@ -236,13 +236,13 @@ public class OnlineClassController {
         return value;
     }
     private void validateId(String value) { try { UUID.fromString(value); } catch (RuntimeException ex) { throw new ResponseStatusException(NOT_FOUND); } }
-    private void validatePage(int page, int size) { if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new ResponseStatusException(BAD_REQUEST, "Invalid page or size"); }
+    private void validatePage(int page, int size) { if (page < 0 || page > 1_000_000 || size < 1 || size > MAX_PAGE_SIZE) throw new ResponseStatusException(BAD_REQUEST, "Invalid page or size"); }
 
     public record CreateSessionRequest(@NotBlank String courseId, @NotBlank @Size(max=180) String title,
                                        @NotNull Instant startsAt, @NotNull Instant endsAt) {}
     public record SessionView(String id, String classroomId, String courseId, String title, String roomName,
                               String status, Instant startsAt, Instant endsAt, String createdBy, long participantCount) {}
-    public record Page<T>(List<T> content, int page, int size, long totalElements) {}
+    private <T> Page<T> page(List<T> content, int page, int size, long total) {\n        long pages = total == 0 ? 0 : (total + size - 1) / size;\n        return new Page<>(content, page, size, total, pages, page == 0, page + 1 >= pages);\n    }\n    public record Page<T>(List<T> content, int page, int size, long totalElements, long totalPages, boolean first, boolean last) {}
     public record JoinResponse(String serverUrl, String token, String roomName, Instant tokenExpiresAt) {}
     public record ParticipantView(String userSubject, String role, Instant joinedAt, Instant leftAt, long durationSeconds) {}
 }
