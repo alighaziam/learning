@@ -37,7 +37,7 @@ class OnlineClassControllerTest {
 
     @Test
     void rejectsInvalidPaginationBeforeDatabaseAccess() {
-        assertThatThrownBy(() -> controller.teacherSessions(auth, 0, 101))
+        assertThatThrownBy(() -> controller.teacherSessions(auth, 0, 101, null))
                 .isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(jdbc);
     }
@@ -92,4 +92,44 @@ class OnlineClassControllerTest {
                 .isInstanceOf(ResponseStatusException.class);
         verify(jdbc, never()).update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class));
     }
+    @Test
+    void rejectsOverlongSessionSearchBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> controller.teacherSessions(auth, 0, 20, "x".repeat(101)))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsOverlongLearnerSearchBeforeDatabaseAccess() {
+        JwtAuthenticationToken learnerAuth = new JwtAuthenticationToken(
+                Jwt.withTokenValue("token").header("alg", "none").subject("learner-123")
+                        .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(3600)).build());
+        assertThatThrownBy(() -> controller.learnerSessions(learnerAuth, 0, 20, "x".repeat(101)))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsInvalidBreakoutSessionIdBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> controller.createBreakout("invalid",
+                new OnlineClassController.BreakoutRequest("گروه یک"), auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsInvalidBreakoutIdBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> controller.assignBreakoutMembers(classId, "invalid",
+                new OnlineClassController.BreakoutMembersRequest(java.util.List.of("learner-1")), auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void rejectsInvalidJoinSessionIdBeforeDatabaseAccess() {
+        assertThatThrownBy(() -> controller.join("invalid", null, auth))
+                .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(jdbc);
+    }
+
 }
