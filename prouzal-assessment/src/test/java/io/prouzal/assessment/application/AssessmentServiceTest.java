@@ -73,7 +73,7 @@ class AssessmentServiceTest {
   bAttempt.submit(6,10,60,true,NOW.minusSeconds(20));
   var otherCourse=new AssessmentAttemptEntity(assessmentB.getId(),learnerA,NOW.minusSeconds(50));
   otherCourse.submit(10,10,100,true,NOW.minusSeconds(10));
-  when(attempts.findAllByLearnerSubjectInAndStatus(List.of(learnerA,learnerB),AttemptStatus.SUBMITTED))
+  when(attempts.findTeacherGradeAttempts(List.of(learnerA,learnerB),AttemptStatus.SUBMITTED,List.of("course-1")))
     .thenReturn(List.of(aLow,aBest,bAttempt,otherCourse));
   when(assessments.findAllById(any(Iterable.class))).thenReturn(List.of(assessmentA,assessmentB));
 
