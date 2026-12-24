@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { DatePipe, HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -8,7 +8,7 @@ interface Homework { id:string; courseId:string; title:string; description:strin
 interface Submission { id:string; learnerSubject:string; answer:string; submittedAt:string; score:number|null; maxScore:number|null; feedback:string|null; reviewedAt:string|null; reviewedBy:string|null; }
 
 @Component({
-  selector:'pz-teacher-homework',standalone:true,
+  selector:'pz-teacher-homework',standalone:true,imports:[DatePipe],
   template:`
     <div class="page-heading"><div><h1>کلاس‌ها و تکالیف من</h1><p>مشاهده تکالیف کلاس‌های تحت مسئولیت و بررسی پاسخ دانش‌آموزان</p></div><button class="btn btn-quiet" [disabled]="loading()" (click)="loadClasses()">بروزرسانی</button></div>
     @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
