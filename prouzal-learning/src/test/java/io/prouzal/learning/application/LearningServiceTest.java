@@ -187,23 +187,24 @@ class LearningServiceTest {
     }
 
     @Test
-    void doesNotRetroactivelyReassignExistingEnrollmentToAnotherOffering() {
+    void createsSeparateOfferingEnrollmentWithoutRewritingLegacyEnrollment() {
         String originalOffering = UUID.randomUUID().toString();
         String newOffering = UUID.randomUUID().toString();
-        var existing = new EnrollmentEntity(LEARNER, COURSE, originalOffering, NOW);
+        var legacyEnrollment = new EnrollmentEntity(LEARNER, COURSE, NOW);
         when(courses.isPublished(COURSE)).thenReturn(true);
-        when(enrollments.findByLearnerSubjectAndCourseId(LEARNER, COURSE)).thenReturn(Optional.of(existing));
+        when(enrollments.findByLearnerSubjectAndCourseIdAndOfferingId(LEARNER, COURSE, newOffering))
+                .thenReturn(Optional.empty());
         var offeringAccess = mock(ClassroomOfferingAccess.class);
         when(offeringAccess.canEnroll(LEARNER, COURSE, newOffering)).thenReturn(true);
+        when(enrollments.save(any(EnrollmentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         var offeringService = new LearningService(enrollments, progress, learner, courses, lessons,
                 Clock.fixed(NOW, ZoneOffset.UTC), null, offeringAccess);
 
-        assertThatThrownBy(() -> offeringService.enroll(COURSE, newOffering))
-                .isInstanceOf(ResponseStatusException.class)
-                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
-                        .isEqualTo(HttpStatus.CONFLICT));
-        assertThat(existing.getOfferingId()).isEqualTo(originalOffering);
-        verify(enrollments, never()).save(any(EnrollmentEntity.class));
+        var result = offeringService.enroll(COURSE, newOffering);
+
+        assertThat(result.offeringId()).isEqualTo(newOffering);
+        assertThat(legacyEnrollment.getOfferingId()).isNull();
+        verify(enrollments).save(argThat(saved -> newOffering.equals(saved.getOfferingId())));
     }
 
     private void stubProgressWrite(String lessonId) {
