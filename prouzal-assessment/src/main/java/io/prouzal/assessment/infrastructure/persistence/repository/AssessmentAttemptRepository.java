@@ -11,4 +11,5 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
  long countByLearnerSubjectAndAssessmentId(String learnerSubject,String assessmentId);
  Page<AssessmentAttemptEntity> findAllByLearnerSubject(String learnerSubject,Pageable pageable);
  List<AssessmentAttemptEntity> findAllByLearnerSubjectAndStatus(String learnerSubject, AttemptStatus status);
+ List<AssessmentAttemptEntity> findAllByLearnerSubjectInAndStatus(List<String> learnerSubjects, AttemptStatus status);
 }
