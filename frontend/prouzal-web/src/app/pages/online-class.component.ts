@@ -84,9 +84,9 @@ interface JoinResponse { serverUrl:string; token:string; roomName:string; tokenE
             <section class="breakout-manager">
               <header><div><h3>گروه‌های کوچک: {{breakoutSession()?.title}}</h3><p>دانش‌آموزان را بین اتاق‌های فرعی تقسیم کنید؛ هر دانش‌آموز فقط به گروه اختصاص‌یافته دسترسی دارد.</p></div><button class="control" (click)="breakoutSession.set(null)">بستن</button></header>
               <div class="breakout-create"><input maxlength="120" placeholder="نام گروه جدید" [value]="breakoutTitle()" (input)="breakoutTitle.set($any($event.target).value)"><button class="btn btn-primary" (click)="createBreakout()" [disabled]="!breakoutTitle().trim()">ایجاد گروه</button></div>
-              <div class="breakout-groups">@for(group of breakoutGroups();track group.id){<article><div><strong>{{group.title}}</strong><small>{{group.learnerSubjects.length}} دانش‌آموز</small></div><button class="control" (click)="assignLearners(group)">اعمال انتخاب‌ها</button><button class="control" (click)="join(breakoutSession()!,group.id)">ورود به گروه</button></article>}@empty{<p class="muted">هنوز گروهی ساخته نشده است.</p>}</div>
-              <h4>فهرست دانش‌آموزان کلاس</h4>
-              <div class="breakout-roster">@for(learner of classLearners();track learner){<label><input type="checkbox" [checked]="selectedLearners().includes(learner)" (change)="toggleLearner(learner,$any($event.target).checked)"><span>{{learner}}</span></label>}@empty{<p class="muted">دانش‌آموزی در این کلاس ثبت نشده است.</p>}</div>
+              <div class="breakout-groups">@for(group of breakoutGroups();track group.id){<article><div><strong>{{group.title}}</strong><small>{{group.learnerSubjects.length}} دانش‌آموز</small></div><button class="control" (click)="editBreakout(group)">ویرایش اعضا</button><button class="control" (click)="join(breakoutSession()!,group.id)">ورود به گروه</button></article>}@empty{<p class="muted">هنوز گروهی ساخته نشده است.</p>}</div>
+              <h4>فهرست دانش‌آموزان کلاس</h4><p class="muted">{{selectedBreakoutId()?'گروه انتخاب‌شده را با اعضای زیر به‌روزرسانی کنید.':'ابتدا گروهی را برای ویرایش انتخاب کنید.'}}</p>
+              <div class="breakout-roster">@for(learner of classLearners();track learner){<label><input type="checkbox" [checked]="selectedLearners().includes(learner)" (change)="toggleLearner(learner,$any($event.target).checked)"><span>{{learner}}</span></label>}@empty{<p class="muted">دانش‌آموزی در این کلاس ثبت نشده است.</p>}</div><button class="btn btn-primary" (click)="saveBreakoutMembers()" [disabled]="!selectedBreakoutId()">ذخیره اعضای گروه انتخاب‌شده</button>
             </section>
           }
           <footer class="pagination"><button class="btn btn-quiet" [disabled]="page()===0 || loading()" (click)="changePage(page()-1)">قبلی</button><span>صفحه {{page()+1}} · {{total()}} جلسه</span><button class="btn btn-quiet" [disabled]="(page()+1)*20>=total() || loading()" (click)="changePage(page()+1)">بعدی</button></footer>
@@ -111,7 +111,7 @@ export class OnlineClassComponent implements OnDestroy {
   readonly activeSession=signal<OnlineSession|null>(null);readonly participants=signal<{userSubject:string;role:string;joinedAt:string;leftAt:string|null;durationSeconds:number}[]>([]);
   readonly searchTerm=signal('');private appliedSearch='';
   readonly breakoutSession=signal<OnlineSession|null>(null);readonly breakoutGroups=signal<BreakoutRoom[]>([]);
-  readonly classLearners=signal<string[]>([]);readonly breakoutTitle=signal('');readonly selectedLearners=signal<string[]>([]);
+  readonly classLearners=signal<string[]>([]);readonly breakoutTitle=signal('');readonly selectedLearners=signal<string[]>([]);readonly selectedBreakoutId=signal<string|null>(null);
   readonly connectionStatus=signal('در حال آماده‌سازی اتصال');
   readonly whiteboardStrokes=signal<{x:number;y:number}[][]>([]);
   readonly micOn=signal(true);readonly cameraOn=signal(true);readonly shareOn=signal(false);readonly busyRoom=signal(false);
@@ -146,7 +146,7 @@ export class OnlineClassComponent implements OnDestroy {
   }
   async start(item:OnlineSession):Promise<void>{this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/teacher/online-sessions/'+item.id+'/start',{}));this.message.set('جلسه شروع شد.');await this.load();}catch{this.error.set('شروع جلسه ناموفق بود.');}finally{this.loading.set(false);}}
   async loadBreakouts(item:OnlineSession):Promise<void>{
-    this.breakoutSession.set(item);this.selectedLearners.set([]);
+    this.breakoutSession.set(item);this.selectedLearners.set([]);this.selectedBreakoutId.set(null);
     try{const [groups,learners]=await Promise.all([
       firstValueFrom(this.http.get<BreakoutRoom[]>('/api/v1/teacher/online-sessions/'+item.id+'/breakouts')),
       firstValueFrom(this.http.get<string[]>('/api/v1/teacher/online-sessions/'+item.id+'/learners'))
@@ -159,9 +159,10 @@ export class OnlineClassComponent implements OnDestroy {
     catch{this.error.set('ایجاد گروه فرعی ناموفق بود؛ نام گروه ممکن است تکراری باشد.');}
   }
   toggleLearner(subject:string,checked:boolean):void{this.selectedLearners.update(items=>checked?[...new Set([...items,subject])]:items.filter(item=>item!==subject));}
-  async assignLearners(group:BreakoutRoom):Promise<void>{
-    const item=this.breakoutSession();if(!item)return;
-    try{await firstValueFrom(this.http.put('/api/v1/teacher/online-sessions/'+item.id+'/breakouts/'+group.id+'/members',{learnerSubjects:this.selectedLearners()}));await this.loadBreakouts(item);this.message.set('تقسیم‌بندی دانش‌آموزان ذخیره شد.');}
+  editBreakout(group:BreakoutRoom):void{this.selectedBreakoutId.set(group.id);this.selectedLearners.set([...group.learnerSubjects]);}
+  async saveBreakoutMembers():Promise<void>{
+    const item=this.breakoutSession(),groupId=this.selectedBreakoutId();if(!item||!groupId)return;
+    try{await firstValueFrom(this.http.put('/api/v1/teacher/online-sessions/'+item.id+'/breakouts/'+groupId+'/members',{learnerSubjects:this.selectedLearners()}));await this.loadBreakouts(item);this.message.set('تقسیم‌بندی دانش‌آموزان ذخیره شد.');}
     catch{this.error.set('ذخیره اعضای گروه ناموفق بود.');}
   }
   async join(item:OnlineSession,breakoutId?:string):Promise<void>{
