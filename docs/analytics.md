@@ -117,3 +117,22 @@ The ADMIN-only endpoint `GET /api/v1/admin/analytics/teacher-operations?from=...
 - Teachers currently assigned to classrooms remain visible even when all reported counts are zero.
 
 The report is descriptive workload/presence information only. It is not a teaching-quality measure, learner-outcome attribution, or teacher ranking. It is ADMIN-only, limited to 366 days, and does not expose learner identities.
+
+
+## Historical classroom offering foundation
+
+Migration V23 introduces a durable classroom-course offering lifecycle and historical membership/teacher-assignment intervals.
+
+- Assigning a course to a classroom opens an offering. Removing the course closes that offering; reassignment creates a new offering identity.
+- Current roster writes also create and close membership-history intervals.
+- Administrators can assign a current classroom teacher to a specific active offering and later end that assignment without deleting its history.
+- Existing course links and current memberships are backfilled from their recorded creation timestamps. Existing schedules seed course-specific teacher assignments only when the scheduled teacher is still a current teacher member.
+- Deleted historical roster rows cannot be reconstructed. Legacy course enrollments and assessment attempts are not assigned to a classroom offering because the old records did not preserve that relationship.
+
+ADMIN endpoints:
+- `GET /api/v1/admin/classes/{classId}/offerings`
+- `GET /api/v1/admin/offerings/{offeringId}/teachers`
+- `POST /api/v1/admin/offerings/{offeringId}/teachers`
+- `DELETE /api/v1/admin/offerings/{offeringId}/teachers/{assignmentId}`
+
+This phase does not yet expose classroom completion or assessment rates. Those metrics remain deferred until new enrollment and attempt writes capture the offering identity at the time they occur.
