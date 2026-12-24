@@ -169,7 +169,7 @@ export class OnlineClassComponent implements OnDestroy {
     try{
       const access=await firstValueFrom(this.http.post<JoinResponse>('/api/v1/online-sessions/'+item.id+'/join',{},breakoutId?{params:{breakoutId}}:{}));
       const livekit=await import('livekit-client');
-      const room=new livekit.Room({adaptiveStream:true,dynacast:true});this.room=room;this.activeSession.set(item);this.inRoom.set(true);
+      this.intentionalDisconnect=false;const room=new livekit.Room({adaptiveStream:true,dynacast:true});this.room=room;this.activeSession.set(item);this.inRoom.set(true);
       await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
       room.on(livekit.RoomEvent.TrackSubscribed,(track,publication,participant)=>this.attachRemoteTrack(track,participant.identity));
       room.on(livekit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(element=>element.remove()));
@@ -269,7 +269,7 @@ export class OnlineClassComponent implements OnDestroy {
   }
   private stopHeartbeat():void{if(this.heartbeatTimer!==null){clearInterval(this.heartbeatTimer);this.heartbeatTimer=null;}}
   private async disconnectRoom(notify:boolean):Promise<void>{
-    const item=this.activeSession();this.stopHeartbeat();try{this.intentionalDisconnect=true;await this.room?.disconnect();}catch{}finally{this.intentionalDisconnect=false;}this.room=null;
+    const item=this.activeSession();this.stopHeartbeat();try{this.intentionalDisconnect=true;await this.room?.disconnect();}catch{}this.room=null;
     this.localVideo?.nativeElement?.pause();if(this.localVideo?.nativeElement)this.localVideo.nativeElement.srcObject=null;
     this.remoteVideos?.nativeElement?.querySelectorAll('video,audio').forEach(element=>element.remove());
     if(notify&&item){try{await firstValueFrom(this.http.post('/api/v1/online-sessions/'+item.id+'/leave',{}));}catch{}}
