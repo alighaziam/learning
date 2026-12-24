@@ -19,6 +19,12 @@ interface CourseEnrollmentPerformance {
   completedEnrollments: number; cancelledEnrollments: number; newEnrollmentsInPeriod: number;
   enrollmentsWithProgressInPeriod: number;
 }
+interface CourseAttendancePerformance {
+  courseId: string; courseTitle: string; manualAttendanceSessions: number; manualMarkedRecords: number;
+  presentRecords: number; absentRecords: number; lateRecords: number; excusedRecords: number;
+  completedOnlineSessions: number; onlineLearnerParticipants: number; participantsMeetingHalfDuration: number;
+  halfDurationRatePercent: number | null; averageOnlineParticipationPercent: number | null;
+}
 
 @Component({
   selector: 'pz-analytics-dashboard',
@@ -99,6 +105,29 @@ interface CourseEnrollmentPerformance {
           <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>برای این بازه ثبت‌نامی وجود ندارد</strong><p>پس از ثبت‌نام دانش‌آموزان، وضعیت دوره‌ها در این بخش نمایش داده می‌شود.</p></div></section>
         }
 
+        @if(attendancePerformance().length){
+          <section class="panel table-panel performance-panel" dir="rtl">
+            <div class="panel-heading"><div><h2>گزارش حضور و غیاب کلاس‌ها</h2><p>تفکیک حضور ثبت‌شده دستی از مشارکت واقعی در کلاس آنلاین پایان‌یافته</p></div><span class="record-count">{{number(attendancePerformance().length)}} دوره</span></div>
+            <div class="table-scroll"><table><thead><tr>
+              <th>دوره</th><th>جلسات حضور و غیاب دستی</th><th>حاضر</th><th>غایب</th><th>با تأخیر</th><th>موجه</th>
+              <th>کلاس آنلاین پایان‌یافته</th><th>شرکت‌کنندگان آنلاین</th><th>حضور حداقل نصف زمان</th><th>میانگین مشارکت</th>
+            </tr></thead><tbody>
+              @for(course of attendancePerformance();track course.courseId){
+                <tr><td>{{course.courseTitle}}</td><td>{{number(course.manualAttendanceSessions)}}</td>
+                  <td>{{number(course.presentRecords)}}</td><td>{{number(course.absentRecords)}}</td>
+                  <td>{{number(course.lateRecords)}}</td><td>{{number(course.excusedRecords)}}</td>
+                  <td>{{number(course.completedOnlineSessions)}}</td><td>{{number(course.onlineLearnerParticipants)}}</td>
+                  <td><strong>{{number(course.participantsMeetingHalfDuration)}}</strong>
+                    <small class="metric-sub">{{percent(course.halfDurationRatePercent)}}</small></td>
+                  <td>{{percent(course.averageOnlineParticipationPercent)}}</td></tr>
+              }
+            </tbody></table></div>
+            <p class="metric-note">آمار دستی فقط برگه‌های حضور و غیاب غیرمتصل به کلاس آنلاین را می‌شمارد. آمار آنلاین فقط جلسات پایان‌یافته و شرکت‌کنندگان با نقش دانش‌آموز را در نظر می‌گیرد. «حضور حداقل نصف زمان» تعداد شرکت‌کنندگانی است که دست‌کم ۵۰٪ مدت برنامه‌ریزی‌شده جلسه متصل بوده‌اند؛ درصد آن فقط نسبت به شرکت‌کنندگانی محاسبه می‌شود که وارد کلاس شده‌اند، نه کل دانش‌آموزان ثبت‌نام‌شده. میانگین مشارکت نیز میانگین مدت اتصال شرکت‌کنندگان نسبت به زمان برنامه‌ریزی‌شده است و سقف آن ۱۰۰٪ است. این داده‌ها نرخ حضور کل کلاس یا غیبت دانش‌آموزانی که اصلاً متصل نشده‌اند را نشان نمی‌دهند.</p>
+          </section>
+        } @else if(attendancePerformanceLoaded()){
+          <section class="panel table-panel performance-panel" dir="rtl"><div class="empty"><strong>در این بازه سابقه حضور و غیابی وجود ندارد</strong><p>پس از ثبت برگه‌های حضور و غیاب یا پایان کلاس‌های آنلاین، گزارش نمایش داده می‌شود.</p></div></section>
+        }
+
         <section class="panel chart-panel" dir="rtl">
           <div class="panel-heading"><div><h2>توزیع رویدادها بر اساس نوع</h2><p>تعداد رویدادهای دریافت‌شده در بازه انتخابی</p></div><span class="period">{{fromDate()}} تا {{toDate()}}</span></div>
           @if(report.eventsByType.length){
@@ -136,7 +165,7 @@ interface CourseEnrollmentPerformance {
     .presets{display:flex;gap:5px}.presets .btn{background:var(--surface,#fff);color:#72798e}.presets .btn.selected{background:#eeeaff;border-color:#d8d1ff;color:#594dc4}
     .summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:16px}.education-section{margin:18px 0}.section-heading{margin:0 0 12px}.section-heading h2{font-size:14px;margin:0}.section-heading p{font-size:10px;color:#9298a9;margin:5px 0}.education-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.summary-card{padding:17px 19px;display:grid;gap:7px}.summary-card span{font-size:10px;color:#858b9e}.summary-card strong{font-size:27px;color:#292d42}.summary-card small{font-size:9px;color:#a0a5b3}.summary-card.total{background:linear-gradient(130deg,#f3f0ff,#fff);border-color:#e9e4ff}
     .chart-panel,.table-panel{margin-bottom:16px;padding:19px}.panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.panel-heading h2{font-size:13px;margin:0}.panel-heading p{font-size:9px;color:#a0a5b3;margin:5px 0 0}.bars{display:grid;gap:17px}.bar-row{display:grid;gap:6px}.bar-label{display:flex;justify-content:space-between;gap:12px;font-size:10px}.bar-label span{font-weight:700;color:#4f46b8;font-variant-numeric:tabular-nums}.bar-track{height:10px;background:#f0eff8;border-radius:20px;overflow:hidden}.bar-fill{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#8c80f0,#6256d6);min-width:2px}.bar-code{font-size:9px;color:#9aa0b0;direction:ltr;text-align:right}
-    .table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;padding:12px 13px;border-bottom:1px solid var(--line,#edf0f5);font-size:10px}th{background:#fafafe;color:#9298a9;font-weight:600}td{color:#4b5165}code{font-size:9px;color:#6b63b9;direction:ltr;unicode-bidi:plaintext}.empty{padding:38px 12px;text-align:center;display:grid;justify-items:center;gap:8px;color:#9298a9}.empty>span{font-size:30px;color:#aaa2ef}.empty strong{color:#4a5065;font-size:12px}.empty p,.empty-inline{font-size:10px;margin:0}.footnote{font-size:10px;line-height:1.9;color:#9298a9;padding:0 3px}.notice{padding:12px;border-radius:10px;margin-bottom:14px}.error{background:#fff0f0;color:#a12b35}.access-denied{padding:24px}.access-denied h2{font-size:15px}.loading{padding:20px;text-align:center;color:#9298a9}.spinner{display:inline-block;width:14px;height:14px;border:2px solid #e4e0ff;border-top-color:#6558dc;border-radius:50%;vertical-align:middle;animation:spin .8s linear infinite}.btn{border:1px solid #e9ebf2;border-radius:9px;height:37px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;cursor:pointer;background:#fff;color:#626a80}.btn-primary{background:var(--primary,#6558dc);color:white;border-color:var(--primary,#6558dc)}.btn-quiet{margin-inline-start:8px}.btn:disabled{opacity:.55;cursor:not-allowed}.empty-inline{padding:20px;text-align:center;color:#9298a9}.table-panel .panel-heading{margin-bottom:8px}.performance-panel{margin-top:16px}.pass-rate{font-weight:700;color:#277a55}.metric-note{font-size:10px;line-height:1.9;color:#9298a9;margin:12px 0 0}
+    .table-scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:right;padding:12px 13px;border-bottom:1px solid var(--line,#edf0f5);font-size:10px}th{background:#fafafe;color:#9298a9;font-weight:600}td{color:#4b5165}code{font-size:9px;color:#6b63b9;direction:ltr;unicode-bidi:plaintext}.empty{padding:38px 12px;text-align:center;display:grid;justify-items:center;gap:8px;color:#9298a9}.empty>span{font-size:30px;color:#aaa2ef}.empty strong{color:#4a5065;font-size:12px}.empty p,.empty-inline{font-size:10px;margin:0}.footnote{font-size:10px;line-height:1.9;color:#9298a9;padding:0 3px}.notice{padding:12px;border-radius:10px;margin-bottom:14px}.error{background:#fff0f0;color:#a12b35}.access-denied{padding:24px}.access-denied h2{font-size:15px}.loading{padding:20px;text-align:center;color:#9298a9}.spinner{display:inline-block;width:14px;height:14px;border:2px solid #e4e0ff;border-top-color:#6558dc;border-radius:50%;vertical-align:middle;animation:spin .8s linear infinite}.btn{border:1px solid #e9ebf2;border-radius:9px;height:37px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;cursor:pointer;background:#fff;color:#626a80}.btn-primary{background:var(--primary,#6558dc);color:white;border-color:var(--primary,#6558dc)}.btn-quiet{margin-inline-start:8px}.btn:disabled{opacity:.55;cursor:not-allowed}.empty-inline{padding:20px;text-align:center;color:#9298a9}.table-panel .panel-heading{margin-bottom:8px}.performance-panel{margin-top:16px}.pass-rate{font-weight:700;color:#277a55}.metric-note{font-size:10px;line-height:1.9;color:#9298a9;margin:12px 0 0}.metric-sub{display:block;color:#9298a9;font-size:10px}
     @keyframes spin{to{transform:rotate(360deg)}}@media(max-width:720px){.summary-grid,.education-grid{grid-template-columns:1fr}.filters{align-items:stretch}.filters label{flex:1}.presets{width:100%}.presets .btn{flex:1}.page-heading{align-items:flex-start;flex-direction:column}.panel-heading{align-items:flex-start;flex-direction:column}}
   `]
 })
@@ -152,6 +181,8 @@ export class AnalyticsDashboardComponent {
   readonly coursePerformanceLoaded = signal(false);
   readonly enrollmentPerformance = signal<CourseEnrollmentPerformance[]>([]);
   readonly enrollmentPerformanceLoaded = signal(false);
+  readonly attendancePerformance = signal<CourseAttendancePerformance[]>([]);
+  readonly attendancePerformanceLoaded = signal(false);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly loadedAt = signal('');
@@ -179,14 +210,16 @@ export class AnalyticsDashboardComponent {
     this.loading.set(true);this.error.set('');
     try{
       const params=new HttpParams().set('from',fromInstant).set('to',toInstant);
-      const [result,learning,performance,enrollments]=await Promise.all([
+      const [result,learning,performance,enrollments,attendance]=await Promise.all([
         firstValueFrom(this.http.get<AnalyticsSummary>('/api/v1/admin/analytics/events',{params})),
         firstValueFrom(this.http.get<EducationalAnalyticsSummary>('/api/v1/admin/analytics/education',{params})),
         firstValueFrom(this.http.get<CoursePerformance[]>('/api/v1/admin/analytics/assessment-performance',{params})),
-        firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params}))
+        firstValueFrom(this.http.get<CourseEnrollmentPerformance[]>('/api/v1/admin/analytics/course-enrollments',{params})),
+        firstValueFrom(this.http.get<CourseAttendancePerformance[]>('/api/v1/admin/analytics/attendance-performance',{params}))
       ]);
       this.summary.set(result);this.education.set(learning);this.coursePerformance.set(performance);this.coursePerformanceLoaded.set(true);
       this.enrollmentPerformance.set(enrollments);this.enrollmentPerformanceLoaded.set(true);
+      this.attendancePerformance.set(attendance);this.attendancePerformanceLoaded.set(true);
       this.loadedAt.set(new Date().toLocaleTimeString('fa-IR'));
     }catch{this.error.set('دریافت گزارش ناموفق بود. اتصال سرویس تحلیل و دسترسی مدیر سامانه را بررسی کنید.');}
     finally{this.loading.set(false);}
