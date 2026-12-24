@@ -37,6 +37,30 @@ class AssessmentServiceTest {
  private AssessmentService service;
  @BeforeEach void setUp(){service=new AssessmentService(assessments,questions,options,attempts,answers,learner,courses,enrollments,Clock.fixed(NOW,ZoneOffset.UTC));}
 
+ @Test void exposesBestSubmittedAttemptPerAssessmentGroupedByCourse(){
+  String subject="learner-summary";
+  var firstAssessment=new AssessmentEntity("course-1","Assessment A",null,60,3,NOW);
+  var secondAssessment=new AssessmentEntity("course-1","Assessment B",null,60,3,NOW);
+  var lower=new AssessmentAttemptEntity(firstAssessment.getId(),subject,NOW.minusSeconds(120));
+  lower.submit(5,10,50,false,NOW.minusSeconds(60));
+  var best=new AssessmentAttemptEntity(firstAssessment.getId(),subject,NOW.minusSeconds(90));
+  best.submit(8,10,80,true,NOW.minusSeconds(30));
+  var other=new AssessmentAttemptEntity(secondAssessment.getId(),subject,NOW.minusSeconds(80));
+  other.submit(6,10,60,true,NOW.minusSeconds(20));
+  when(attempts.findAllByLearnerSubjectAndStatus(subject,AttemptStatus.SUBMITTED))
+    .thenReturn(List.of(lower,best,other));
+  when(assessments.findAllById(any(Iterable.class))).thenReturn(List.of(firstAssessment,secondAssessment));
+
+  var result=service.learnerGradeSummaries(subject);
+
+  assertThat(result).hasSize(1);
+  assertThat(result.get(0).courseId()).isEqualTo("course-1");
+  assertThat(result.get(0).assessmentCount()).isEqualTo(2);
+  assertThat(result.get(0).earnedPoints()).isEqualTo(14);
+  assertThat(result.get(0).totalPoints()).isEqualTo(20);
+  assertThat(result.get(0).percentage()).isEqualByComparingTo("70.00");
+ }
+
  @Test void gradesOnlyExactCorrectOptionSetsAndPersistsPassDecision(){
   String assessmentId="assessment-1",attemptId="attempt-1",subject="learner-subject";
   var assessment=new AssessmentEntity("course-1","Java Basics",null,70,3,NOW);assessment.publish(NOW);
