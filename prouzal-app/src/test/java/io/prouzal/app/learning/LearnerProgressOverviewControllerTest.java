@@ -1,5 +1,7 @@
 package io.prouzal.app.learning;
 
+import io.prouzal.catalog.application.CourseCatalogService;
+import io.prouzal.learning.application.port.PublishedLessonLookup;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -15,11 +17,13 @@ import static org.mockito.Mockito.*;
 
 class LearnerProgressOverviewControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final LearnerProgressOverviewController controller = new LearnerProgressOverviewController(jdbc);
+    private final CourseCatalogService catalog = mock(CourseCatalogService.class);
+    private final PublishedLessonLookup publishedLessons = mock(PublishedLessonLookup.class);
+    private final LearnerProgressOverviewController controller =
+            new LearnerProgressOverviewController(jdbc, catalog, publishedLessons);
 
     @Test
-    void scopesProgressQueryToAuthenticatedLearnerAndReturnsEmptyPage() {
-        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
+    void scopesEnrollmentQueryToAuthenticatedLearnerAndReturnsEmptyPage() {
         when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
 
         var result = controller.getProgress(null, 0, 10, authentication("learner-123"));
@@ -27,17 +31,18 @@ class LearnerProgressOverviewControllerTest {
         assertEquals(0, result.totalElements());
         assertEquals(0, result.totalPages());
         assertTrue(result.items().isEmpty());
-        verify(jdbc).queryForObject(contains("e.LEARNER_SUBJECT=?"), eq(Long.class), eq("learner-123"));
-        verify(jdbc).query(argThat(sql -> sql.contains("e.LEARNER_SUBJECT=?")
-                && sql.contains("p.ENROLLMENT_ID=e.ID")
-                && sql.contains("l.STATUS='PUBLISHED'")), any(RowMapper.class), any(Object[].class));
+        verify(jdbc).query(argThat(sql -> sql.contains("FROM LEARNING_ENROLLMENTS")
+                && sql.contains("LEARNER_SUBJECT=?")
+                && !sql.contains("CONTENT_LESSONS")
+                && !sql.contains("CATALOG_COURSES")), any(RowMapper.class), eq("learner-123"));
+        verifyNoInteractions(catalog, publishedLessons);
     }
 
     @Test
     void rejectsMissingIdentityWithoutDatabaseAccess() {
         assertEquals(401, assertThrows(ResponseStatusException.class,
                 () -> controller.getProgress(null, 0, 10, null)).getStatusCode().value());
-        verifyNoInteractions(jdbc);
+        verifyNoInteractions(jdbc, catalog, publishedLessons);
     }
 
     @Test
@@ -46,7 +51,7 @@ class LearnerProgressOverviewControllerTest {
                 () -> controller.getProgress(null, -1, 10, authentication("learner-123"))).getStatusCode().value());
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> controller.getProgress("x".repeat(101), 0, 10, authentication("learner-123"))).getStatusCode().value());
-        verifyNoInteractions(jdbc);
+        verifyNoInteractions(jdbc, catalog, publishedLessons);
     }
 
     private JwtAuthenticationToken authentication(String subject) {
