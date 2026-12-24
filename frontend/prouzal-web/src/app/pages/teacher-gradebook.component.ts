@@ -3,7 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 interface Classroom { id:string; title:string; gradeCode:string; learnerCount:number; }
-interface GradeRow { learnerSubject:string; submissionCount:number; gradedCount:number; earnedScore:number; maxScore:number; percentage:number|null; }
+interface GradeRow { learnerSubject:string; submissionCount:number; gradedCount:number; earnedScore:number; maxScore:number; percentage:number|null; assessmentCount:number; assessmentEarnedPoints:number; assessmentTotalPoints:number; assessmentPercentage:number|null; }
 interface GradePage { items:GradeRow[]; page:number; size:number; totalElements:number; }
 
 @Component({
@@ -28,15 +28,15 @@ interface GradePage { items:GradeRow[]; page:number; size:number; totalElements:
         <div class="summary"><span>تعداد دانش‌آموزان: <strong>{{total()}}</strong></span><span>صفحه {{page()+1}}</span></div>
         @if(loading()){<p role="status">در حال دریافت دفتر نمرات...</p>}
         <div class="table-wrap"><table>
-          <thead><tr><th>دانش‌آموز</th><th>تکالیف ارسال‌شده</th><th>ارزیابی‌شده</th><th>نمره کسب‌شده</th><th>حداکثر نمره</th><th>درصد</th></tr></thead>
+          <thead><tr><th>دانش‌آموز</th><th>تکالیف ارسال‌شده</th><th>ارزیابی‌شده</th><th>نمره کسب‌شده</th><th>حداکثر نمره</th><th>درصد تکالیف</th><th>آزمون‌های انجام‌شده</th><th>نمره آزمون‌ها</th><th>درصد آزمون‌ها</th></tr></thead>
           <tbody>
             @for(row of rows();track row.learnerSubject){
-              <tr><td dir="ltr">{{row.learnerSubject}}</td><td>{{row.submissionCount}}</td><td>{{row.gradedCount}}</td><td>{{row.earnedScore}}</td><td>{{row.maxScore}}</td><td>{{row.percentage===null?'—':row.percentage+'٪'}}</td></tr>
-            } @empty { @if(!loading()){<tr><td colspan="6" class="empty">دانش‌آموزی برای نمایش وجود ندارد.</td></tr>} }
+              <tr><td dir="ltr">{{row.learnerSubject}}</td><td>{{row.submissionCount}}</td><td>{{row.gradedCount}}</td><td>{{row.earnedScore}}</td><td>{{row.maxScore}}</td><td>{{row.percentage===null?'—':row.percentage+'٪'}}</td><td>{{row.assessmentCount}}</td><td>{{row.assessmentEarnedPoints}} / {{row.assessmentTotalPoints}}</td><td>{{row.assessmentPercentage===null?'—':row.assessmentPercentage+'٪'}}</td></tr>
+            } @empty { @if(!loading()){<tr><td colspan="10" class="empty">دانش‌آموزی برای نمایش وجود ندارد.</td></tr>} }
           </tbody>
         </table></div>
         <div class="pagination"><button class="btn btn-quiet" [disabled]="loading() || page()===0" (click)="load(page()-1)">صفحه قبل</button><span>نمایش {{rows().length}} از {{total()}}</span><button class="btn btn-quiet" [disabled]="loading() || (page()+1)*size()>=total()" (click)="load(page()+1)">صفحه بعد</button></div>
-        <p class="hint">درصد بر اساس مجموع نمره‌های ارزیابی‌شده تکالیف محاسبه می‌شود؛ آزمون‌ها و تکالیف ارزیابی‌نشده در این نسخه لحاظ نشده‌اند.</p>
+        <p class="hint">درصد تکالیف جداگانه محاسبه می‌شود. برای هر آزمون، بهترین تلاش ارسال‌شده دانش‌آموز لحاظ شده و درصد آزمون‌ها بر اساس مجموع امتیازها محاسبه می‌شود.</p>
       </section>
     } @else {<section class="panel empty">برای مشاهده دفتر نمرات، کلاس را انتخاب کنید.</section>}
   `,
