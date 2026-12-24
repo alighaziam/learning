@@ -1,6 +1,7 @@
 package io.prouzal.app.learning;
 
 import io.prouzal.catalog.application.CourseCatalogService;
+import io.prouzal.assessment.application.AssessmentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -17,7 +18,8 @@ import static org.mockito.Mockito.*;
 class LearnerGradebookControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final CourseCatalogService catalog = mock(CourseCatalogService.class);
-    private final LearnerGradebookController controller = new LearnerGradebookController(jdbc, catalog);
+    private final AssessmentService assessmentService = mock(AssessmentService.class);
+    private final LearnerGradebookController controller = new LearnerGradebookController(jdbc, catalog, assessmentService);
 
     @Test
     void returnsAnEmptyPageForTheAuthenticatedLearnerOnly() {
@@ -32,6 +34,7 @@ class LearnerGradebookControllerTest {
                 && sql.contains("STATUS<>'CANCELLED'") && !sql.contains("CATALOG_COURSES")),
                 eq(Long.class), eq("learner-123"));
         verifyNoInteractions(catalog);
+        verify(assessmentService).learnerGradeSummaries("learner-123");
     }
 
     @Test
@@ -47,6 +50,7 @@ class LearnerGradebookControllerTest {
         verify(jdbc).queryForList(argThat(sql -> sql.contains("LEARNER_SUBJECT=?")
                 && !sql.contains("CATALOG_COURSES")), eq(String.class), eq("learner-123"));
         verify(catalog).findSummariesByIds(List.of("course-1"), "%_");
+        verify(assessmentService).learnerGradeSummaries("learner-123");
         verify(jdbc, never()).queryForObject(anyString(), eq(Long.class), any(Object[].class));
     }
 
@@ -54,7 +58,7 @@ class LearnerGradebookControllerTest {
     void rejectsMissingJwtIdentityWithoutQueryingDependencies() {
         assertEquals(401, assertThrows(ResponseStatusException.class,
                 () -> controller.getGradebook(null, 0, 10, null)).getStatusCode().value());
-        verifyNoInteractions(jdbc, catalog);
+        verifyNoInteractions(jdbc, catalog, assessmentService);
     }
 
     @Test
