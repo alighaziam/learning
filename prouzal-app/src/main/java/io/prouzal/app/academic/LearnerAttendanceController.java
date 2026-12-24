@@ -44,11 +44,11 @@ public class LearnerAttendanceController {
         if (term.length() > 100) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search term must not exceed 100 characters");
         }
-        String filters = (term.isEmpty() ? "" : " AND LOWER(NVL(co.TITLE,' ')) LIKE LOWER(?)")
+        String filters = (term.isEmpty() ? "" : " AND LOWER(NVL(co.TITLE,' ')) LIKE LOWER(?) ESCAPE '\\'")
                 + (from == null ? "" : " AND s.ATTENDANCE_DATE>=?")
                 + (to == null ? "" : " AND s.ATTENDANCE_DATE<=?");
         List<Object> filterArgs = new ArrayList<>();
-        if (!term.isEmpty()) filterArgs.add("%" + term + "%");
+        if (!term.isEmpty()) filterArgs.add("%" + escapeLike(term) + "%");
         if (from != null) filterArgs.add(java.sql.Date.valueOf(from));
         if (to != null) filterArgs.add(java.sql.Date.valueOf(to));
 
@@ -89,6 +89,10 @@ public class LearnerAttendanceController {
                 number(summary, "PRESENT_COUNT"), number(summary, "ABSENT_COUNT"),
                 number(summary, "LATE_COUNT"), number(summary, "EXCUSED_COUNT")),
                 page, size, totalElements, (int) Math.ceil((double) totalElements / size));
+    }
+
+    private String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     private long number(Map<String, Object> values, String key) {
