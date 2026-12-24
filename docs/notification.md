@@ -36,7 +36,7 @@ SMTP delivery resolves the recipient email from the active user profile; an emai
 }
 ```
 
-Configure SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_AUTH, SMTP_STARTTLS and NOTIFICATION_EMAIL_FROM in the backend process environment. SMTP is intentionally disabled until a provider is configured. Do not commit credentials. The app launched directly from the host does not automatically load .env; export these variables into its process environment.
+Configure SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_AUTH, SMTP_STARTTLS and NOTIFICATION_EMAIL_FROM in the backend process environment. SMTP is intentionally disabled until a provider is configured. Set SMTP_HEALTH_ENABLED=true when SMTP is configured to include it in application health checks. Do not commit credentials. The app launched directly from the host does not automatically load .env; export these variables into its process environment.
 
 ### SMS and push
 
