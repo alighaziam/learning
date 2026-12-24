@@ -35,7 +35,7 @@ public class LearnerClassroomOfferingController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Learner identity is missing");
         }
         return jdbc.query("""
-                SELECT o.ID, o.CLASSROOM_ID, c.TITLE, c.GRADE_CODE, y.TITLE, o.COURSE_ID, o.STARTED_AT
+                SELECT o.ID, o.CLASSROOM_ID, c.TITLE, c.GRADE_CODE, y.TITLE AS ACADEMIC_YEAR_TITLE, o.COURSE_ID, o.STARTED_AT
                   FROM SCHOOL_CLASSROOM_OFFERINGS o
                   JOIN SCHOOL_CLASSROOMS c ON c.ID=o.CLASSROOM_ID
                   JOIN SCHOOL_ACADEMIC_YEARS y ON y.ID=c.ACADEMIC_YEAR_ID
@@ -46,7 +46,7 @@ public class LearnerClassroomOfferingController {
                  FETCH FIRST 100 ROWS ONLY
                 """, (r,n) -> new AvailableOffering(
                 r.getString("ID"), r.getString("CLASSROOM_ID"), r.getString("TITLE"),
-                r.getString("GRADE_CODE"), r.getString(5), r.getString("COURSE_ID"),
+                r.getString("GRADE_CODE"), r.getString("ACADEMIC_YEAR_TITLE"), r.getString("COURSE_ID"),
                 r.getTimestamp("STARTED_AT").toInstant()), courseId, subject);
     }
 
