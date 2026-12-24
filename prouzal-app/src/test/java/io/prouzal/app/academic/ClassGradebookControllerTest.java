@@ -50,9 +50,13 @@ class ClassGradebookControllerTest {
         var auth = authentication("teacher-1");
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> controller.getGradebook(classId, null, -1, 20, auth)).getStatusCode().value());
+        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class),
+                any(Object[].class))).thenReturn(1);
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> controller.getGradebook(classId, "x".repeat(101), 0, 20, auth)).getStatusCode().value());
-        verifyNoInteractions(jdbc, assessments);
+        verify(jdbc).queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class), eq(classId), eq("teacher-1"));
+        verifyNoMoreInteractions(jdbc);
+        verifyNoInteractions(assessments);
     }
 
     private JwtAuthenticationToken authentication(String subject) {
