@@ -1,0 +1,112 @@
+package io.prouzal.app.homework;
+
+import io.prouzal.catalog.application.CourseCatalogService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/teacher")
+@PreAuthorize("hasRole('TEACHER')")
+public class TeacherHomeworkController {
+    private final JdbcTemplate jdbc;
+    private final CourseCatalogService courses;
+
+    public TeacherHomeworkController(JdbcTemplate jdbc, CourseCatalogService courses) {
+        this.jdbc = jdbc;
+        this.courses = courses;
+    }
+
+    @GetMapping("/courses/{courseId}/homework")
+    public List<HomeworkSummary> homework(@PathVariable String courseId, JwtAuthenticationToken authentication) {
+        validateId(courseId);
+        String teacher = subject(authentication);
+        if (!courses.isPublished(courseId) || !teachesCourse(teacher, courseId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,h.CREATED_AT FROM SCHOOL_HOMEWORK h WHERE h.COURSE_ID=? ORDER BY h.CREATED_AT DESC FETCH FIRST 100 ROWS ONLY",
+                (row, number) -> new HomeworkSummary(row.getString(1), row.getString(2), row.getString(3),
+                        row.getString(4), row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(),
+                        row.getTimestamp(6).toInstant()), courseId);
+    }
+
+    @GetMapping("/homework/{homeworkId}/submissions")
+    public List<Submission> submissions(@PathVariable String homeworkId, JwtAuthenticationToken authentication) {
+        validateId(homeworkId);
+        String teacher = subject(authentication);
+        return jdbc.query("SELECT s.ID,s.LEARNER_SUBJECT,s.ANSWER_TEXT,s.SUBMITTED_AT,s.SCORE,s.MAX_SCORE,s.FEEDBACK,s.REVIEWED_AT,s.REVIEWED_BY " +
+                        "FROM SCHOOL_HOMEWORK_SUBMISSIONS s JOIN SCHOOL_HOMEWORK h ON h.ID=s.HOMEWORK_ID " +
+                        "WHERE h.ID=? AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_COURSES cc JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
+                        "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID WHERE cc.COURSE_ID=h.COURSE_ID " +
+                        "AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER') " +
+                        "ORDER BY s.SUBMITTED_AT DESC FETCH FIRST 500 ROWS ONLY",
+                (row, number) -> toSubmission(row), homeworkId, teacher);
+    }
+
+    @PutMapping("/homework/{homeworkId}/submissions/{submissionId}/review")
+    @Transactional
+    public Submission review(@PathVariable String homeworkId, @PathVariable String submissionId,
+                             @Valid @RequestBody ReviewSubmission request, JwtAuthenticationToken authentication) {
+        validateId(homeworkId);
+        validateId(submissionId);
+        if (request.score().compareTo(request.maxScore()) > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Score cannot exceed maximum score");
+        }
+        String teacher = subject(authentication);
+        int updated = jdbc.update("UPDATE SCHOOL_HOMEWORK_SUBMISSIONS s SET SCORE=?,MAX_SCORE=?,FEEDBACK=?,REVIEWED_AT=SYSTIMESTAMP,REVIEWED_BY=? " +
+                        "WHERE s.ID=? AND s.HOMEWORK_ID=? AND EXISTS (SELECT 1 FROM SCHOOL_HOMEWORK h " +
+                        "JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=h.COURSE_ID " +
+                        "JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
+                        "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID " +
+                        "WHERE h.ID=s.HOMEWORK_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' " +
+                        "AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER')",
+                request.score(), request.maxScore(), request.feedback() == null ? null : request.feedback().trim(),
+                teacher, submissionId, homeworkId, teacher);
+        if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return jdbc.queryForObject("SELECT ID,LEARNER_SUBJECT,ANSWER_TEXT,SUBMITTED_AT,SCORE,MAX_SCORE,FEEDBACK,REVIEWED_AT,REVIEWED_BY FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE ID=?",
+                (row, number) -> toSubmission(row), submissionId);
+    }
+
+    private boolean teachesCourse(String teacher, String courseId) {
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_COURSES cc JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID WHERE cc.COURSE_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER'",
+                Integer.class, courseId, teacher);
+        return count != null && count > 0;
+    }
+
+    private String subject(JwtAuthenticationToken authentication) {
+        String value = authentication == null ? null : authentication.getToken().getSubject();
+        if (value == null || value.isBlank()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        return value;
+    }
+
+    private void validateId(String value) {
+        try { UUID.fromString(value); } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
+    }
+
+    private Submission toSubmission(java.sql.ResultSet row) throws java.sql.SQLException {
+        return new Submission(row.getString(1), row.getString(2), row.getString(3), row.getTimestamp(4).toInstant(),
+                row.getBigDecimal(5), row.getBigDecimal(6), row.getString(7),
+                row.getTimestamp(8) == null ? null : row.getTimestamp(8).toInstant(), row.getString(9));
+    }
+
+    public record ReviewSubmission(@NotNull @DecimalMin("0.00") @Digits(integer=6, fraction=2) BigDecimal score,
+                                   @NotNull @DecimalMin("0.01") @Digits(integer=6, fraction=2) BigDecimal maxScore,
+                                   @Size(max=2000) String feedback) {}
+    public record HomeworkSummary(String id, String courseId, String title, String description, Instant dueAt, Instant createdAt) {}
+    public record Submission(String id, String learnerSubject, String answer, Instant submittedAt, BigDecimal score,
+                             BigDecimal maxScore, String feedback, Instant reviewedAt, String reviewedBy) {}
+}
