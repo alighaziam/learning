@@ -46,7 +46,16 @@ interface JoinResponse { serverUrl:string; token:string; roomName:string; tokenE
             <button class="control leave" (click)="leave()">خروج از کلاس</button>
             @if(auth.hasRole('TEACHER')){<button class="control end" (click)="endSession()">پایان جلسه برای همه</button>}
           </div>
-          <p class="room-hint">برای استفاده از دوربین و میکروفن، مجوز مرورگر را فعال کنید. اتصال رسانه از طریق سرور LiveKit انجام می‌شود.</p>
+          <section class="collaboration">
+            <div class="tool-tabs"><button [class.selected]="activeTool()==='chat'" (click)="activeTool.set('chat')">گفت‌وگوی کلاس</button><button [class.selected]="activeTool()==='whiteboard'" (click)="activeTool.set('whiteboard')">تخته هوشمند</button></div>
+            @if(activeTool()==='chat'){
+              <div class="chat-panel"><div class="chat-messages" aria-live="polite">@for(message of chatMessages();track message.id){<article class="chat-message"><strong>{{message.sender}}</strong><p>{{message.text}}</p><small>{{timePart(message.sentAt)}}</small></article>}@empty{<p class="remote-empty">هنوز پیامی ارسال نشده است.</p>}</div><div class="chat-compose"><input maxlength="1000" [value]="chatDraft()" (input)="chatDraft.set($any($event.target).value)" (keydown.enter)="sendChat()" placeholder="پیام خود را بنویسید..."><button class="btn btn-primary" (click)="sendChat()" [disabled]="!chatDraft().trim()">ارسال</button></div></div>
+            } @else {
+              <div class="whiteboard-toolbar"><span>برای رسم، روی تخته بکشید؛ تغییرات برای همه ارسال می‌شود.</span><button class="control" (click)="clearWhiteboard()">پاک‌کردن تخته</button></div>
+              <canvas #whiteboardCanvas width="1200" height="650" (pointerdown)="beginDrawing($event)" (pointermove)="continueDrawing($event)" (pointerup)="finishDrawing()" (pointercancel)="finishDrawing()" (pointerleave)="finishDrawing()"></canvas>
+            }
+          </section>
+          <p class="room-hint">برای استفاده از دوربین و میکروفن، مجوز مرورگر را فعال کنید. اتصال رسانه و ابزارهای تعاملی از طریق سرور LiveKit انجام می‌شود.</p>
         </section>
       } @else {
         <section class="panel list-panel">
@@ -73,17 +82,17 @@ interface JoinResponse { serverUrl:string; token:string; roomName:string; tokenE
     </section>
   `,
   styles:[`
-    .online-page{display:grid;gap:1.2rem;color:var(--text,#172033)}.heading,.list-heading,.room-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem}.heading h1{font-size:1.8rem;margin:.25rem 0}.heading p,.list-heading p,.create-panel p{color:var(--muted,#64748b);margin:.3rem 0}.eyebrow{font-size:.8rem;color:var(--primary,#2563eb);font-weight:700}.panel,.room-panel{background:var(--surface,#fff);border:1px solid var(--border,#dbe4ec);border-radius:16px;padding:1.2rem}.create-panel h2,.list-heading h2{margin:0 0 .4rem;font-size:1.15rem}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;margin:1rem 0}.form-grid label{display:grid;gap:.4rem;font-size:.9rem;font-weight:600}.form-grid input{width:100%;min-width:0;padding:.75rem;border:1px solid var(--border,#cbd5e1);border-radius:9px;background:var(--surface,#fff);color:inherit}.wide{grid-column:1/-1}.total{border-radius:20px;background:var(--surface-muted,#f1f5f9);padding:.5rem .8rem;font-size:.85rem}.session-list{display:grid;margin-top:1rem}.session-card{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:1rem;padding:1rem 0;border-top:1px solid var(--border,#e2e8f0)}.session-date{display:grid;text-align:center;padding:.65rem .3rem;border-radius:10px;background:var(--surface-muted,#f1f5f9)}.session-date strong{font-size:.9rem}.session-date span,.session-info p,.session-info small,.muted,.room-hint{color:var(--muted,#64748b);font-size:.82rem}.session-info h3{margin:0 0 .25rem;font-size:1rem}.session-info p{margin:.2rem 0}.session-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}.status{font-size:.78rem;border-radius:20px;padding:.35rem .65rem;background:#fef3c7;color:#92400e}.status.live,.live-pill{background:#dcfce7;color:#166534}.status.ended{background:#e2e8f0;color:#475569}.live-pill{border-radius:30px;padding:.3rem .6rem;font-size:.8rem}.pagination{display:flex;align-items:center;justify-content:space-between;padding-top:1rem;border-top:1px solid var(--border,#e2e8f0);font-size:.85rem}.empty{display:grid;justify-items:center;gap:.4rem;padding:3rem 1rem;color:var(--muted,#64748b)}.empty span{font-size:2rem}.notice{padding:.8rem 1rem;border-radius:10px}.error{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}.room-panel{background:#111827;color:#f8fafc}.room-heading h2{margin:.6rem 0 .2rem}.room-heading small{color:#cbd5e1}.participant-count{font-size:.8rem;color:#cbd5e1}.video-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:1rem;margin:1rem 0}.video-main,.remote-videos{position:relative;min-height:300px;background:#020617;border-radius:12px;overflow:hidden}.video-main video{width:100%;height:100%;min-height:300px;object-fit:cover}.video-label{position:absolute;bottom:.8rem;right:.8rem;background:#0009;padding:.35rem .6rem;border-radius:8px}.remote-videos{display:grid;align-content:start;gap:.5rem;padding:.5rem}.remote-videos video{width:100%;border-radius:8px;background:#020617}.remote-empty{color:#94a3b8;text-align:center;padding:2rem .5rem;font-size:.85rem}.controls{display:flex;gap:.65rem;justify-content:center;flex-wrap:wrap}.control{border:1px solid #475569;background:#334155;color:white;border-radius:10px;padding:.7rem 1rem;cursor:pointer}.control.off{background:#7f1d1d}.control.leave{background:#475569}.control.end{background:#991b1b}.room-hint{color:#cbd5e1;text-align:center}.participants .person{display:grid;grid-template-columns:1fr auto auto;gap:1rem;padding:.7rem 0;border-top:1px solid var(--border,#e2e8f0)}.participants .person small{color:var(--muted,#64748b)}@media(max-width:800px){.session-card{grid-template-columns:64px 1fr}.session-actions{grid-column:1/-1;justify-content:flex-start}.video-layout{grid-template-columns:1fr}.video-main,.remote-videos{min-height:220px}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}}@media(max-width:480px){.heading,.list-heading{align-items:flex-start}.session-card{gap:.65rem}.session-info p{overflow-wrap:anywhere}.controls{display:grid;grid-template-columns:1fr 1fr}}`]
+    .online-page{display:grid;gap:1.2rem;color:var(--text,#172033)}.heading,.list-heading,.room-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem}.heading h1{font-size:1.8rem;margin:.25rem 0}.heading p,.list-heading p,.create-panel p{color:var(--muted,#64748b);margin:.3rem 0}.eyebrow{font-size:.8rem;color:var(--primary,#2563eb);font-weight:700}.panel,.room-panel{background:var(--surface,#fff);border:1px solid var(--border,#dbe4ec);border-radius:16px;padding:1.2rem}.create-panel h2,.list-heading h2{margin:0 0 .4rem;font-size:1.15rem}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;margin:1rem 0}.form-grid label{display:grid;gap:.4rem;font-size:.9rem;font-weight:600}.form-grid input{width:100%;min-width:0;padding:.75rem;border:1px solid var(--border,#cbd5e1);border-radius:9px;background:var(--surface,#fff);color:inherit}.wide{grid-column:1/-1}.total{border-radius:20px;background:var(--surface-muted,#f1f5f9);padding:.5rem .8rem;font-size:.85rem}.session-list{display:grid;margin-top:1rem}.session-card{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:1rem;padding:1rem 0;border-top:1px solid var(--border,#e2e8f0)}.session-date{display:grid;text-align:center;padding:.65rem .3rem;border-radius:10px;background:var(--surface-muted,#f1f5f9)}.session-date strong{font-size:.9rem}.session-date span,.session-info p,.session-info small,.muted,.room-hint{color:var(--muted,#64748b);font-size:.82rem}.session-info h3{margin:0 0 .25rem;font-size:1rem}.session-info p{margin:.2rem 0}.session-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:flex-end}.status{font-size:.78rem;border-radius:20px;padding:.35rem .65rem;background:#fef3c7;color:#92400e}.status.live,.live-pill{background:#dcfce7;color:#166534}.status.ended{background:#e2e8f0;color:#475569}.live-pill{border-radius:30px;padding:.3rem .6rem;font-size:.8rem}.pagination{display:flex;align-items:center;justify-content:space-between;padding-top:1rem;border-top:1px solid var(--border,#e2e8f0);font-size:.85rem}.empty{display:grid;justify-items:center;gap:.4rem;padding:3rem 1rem;color:var(--muted,#64748b)}.empty span{font-size:2rem}.notice{padding:.8rem 1rem;border-radius:10px}.error{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}.room-panel{background:#111827;color:#f8fafc}.room-heading h2{margin:.6rem 0 .2rem}.room-heading small{color:#cbd5e1}.participant-count{font-size:.8rem;color:#cbd5e1}.video-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:1rem;margin:1rem 0}.video-main,.remote-videos{position:relative;min-height:300px;background:#020617;border-radius:12px;overflow:hidden}.video-main video{width:100%;height:100%;min-height:300px;object-fit:cover}.video-label{position:absolute;bottom:.8rem;right:.8rem;background:#0009;padding:.35rem .6rem;border-radius:8px}.remote-videos{display:grid;align-content:start;gap:.5rem;padding:.5rem}.remote-videos video{width:100%;border-radius:8px;background:#020617}.remote-empty{color:#94a3b8;text-align:center;padding:2rem .5rem;font-size:.85rem}.controls{display:flex;gap:.65rem;justify-content:center;flex-wrap:wrap}.control{border:1px solid #475569;background:#334155;color:white;border-radius:10px;padding:.7rem 1rem;cursor:pointer}.control.off{background:#7f1d1d}.control.leave{background:#475569}.control.end{background:#991b1b}.collaboration{margin-top:1.2rem;background:#1e293b;border:1px solid #475569;border-radius:12px;padding:1rem}.tool-tabs{display:flex;gap:.5rem;border-bottom:1px solid #475569;padding-bottom:.7rem}.tool-tabs button{border:0;border-radius:8px;padding:.6rem 1rem;background:transparent;color:#cbd5e1;cursor:pointer}.tool-tabs button.selected{background:#334155;color:white}.chat-panel{display:grid;grid-template-rows:minmax(120px,260px) auto;gap:.75rem;padding-top:.8rem}.chat-messages{overflow:auto;display:grid;align-content:start;gap:.5rem}.chat-message{background:#334155;padding:.65rem .8rem;border-radius:9px}.chat-message p{margin:.25rem 0;white-space:pre-wrap;overflow-wrap:anywhere}.chat-message small{color:#cbd5e1}.chat-compose{display:flex;gap:.5rem}.chat-compose input{flex:1;min-width:0;border:1px solid #64748b;border-radius:8px;padding:.7rem;background:#0f172a;color:white}.whiteboard-toolbar{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.8rem 0;color:#cbd5e1;font-size:.85rem}.collaboration canvas{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain;background:white;border-radius:8px;touch-action:none;cursor:crosshair}.room-hint{color:#cbd5e1;text-align:center}.participants .person{display:grid;grid-template-columns:1fr auto auto;gap:1rem;padding:.7rem 0;border-top:1px solid var(--border,#e2e8f0)}.participants .person small{color:var(--muted,#64748b)}@media(max-width:800px){.session-card{grid-template-columns:64px 1fr}.session-actions{grid-column:1/-1;justify-content:flex-start}.video-layout{grid-template-columns:1fr}.video-main,.remote-videos{min-height:220px}.form-grid{grid-template-columns:1fr}.wide{grid-column:auto}}@media(max-width:480px){.heading,.list-heading{align-items:flex-start}.session-card{gap:.65rem}.session-info p{overflow-wrap:anywhere}.controls{display:grid;grid-template-columns:1fr 1fr}}`]
 })
 export class OnlineClassComponent implements OnDestroy {
   readonly auth=inject(AuthService); private readonly http=inject(HttpClient);
   @ViewChild('localVideo') localVideo?:ElementRef<HTMLVideoElement>;
-  @ViewChild('remoteVideos') remoteVideos?:ElementRef<HTMLDivElement>;
+  @ViewChild('remoteVideos') remoteVideos?:ElementRef<HTMLDivElement>;\n  @ViewChild('whiteboardCanvas') whiteboardCanvas?:ElementRef<HTMLCanvasElement>;
   readonly sessions=signal<OnlineSession[]>([]);readonly page=signal(0);readonly total=signal(0);
   readonly classId=signal('');readonly courseId=signal('');readonly title=signal('');readonly startsAt=signal('');readonly endsAt=signal('');
   readonly loading=signal(false);readonly error=signal('');readonly message=signal('');readonly inRoom=signal(false);
   readonly activeSession=signal<OnlineSession|null>(null);readonly participants=signal<{userSubject:string;role:string;joinedAt:string;leftAt:string|null}[]>([]);
-  readonly micOn=signal(true);readonly cameraOn=signal(true);readonly busyRoom=signal(false);
+  readonly micOn=signal(true);readonly cameraOn=signal(true);readonly busyRoom=signal(false);\n  readonly activeTool=signal<'chat'|'whiteboard'>('chat');readonly chatDraft=signal('');\n  readonly chatMessages=signal<{id:string;sender:string;text:string;sentAt:string}[]>([]);\n  private drawing=false;private strokePoints:{x:number;y:number}[]=[];
   private room:import('livekit-client').Room|null=null;
   constructor(){void this.load();}
   ngOnDestroy():void{void this.disconnectRoom(false);}
@@ -112,7 +121,7 @@ export class OnlineClassComponent implements OnDestroy {
       room.on(livekit.RoomEvent.TrackSubscribed,(track,publication,participant)=>this.attachRemoteTrack(track,participant.identity));
       room.on(livekit.RoomEvent.TrackUnsubscribed,(track)=>track.detach().forEach(element=>element.remove()));
       room.on(livekit.RoomEvent.ParticipantDisconnected,participant=>this.removeParticipant(participant.identity));
-      room.on(livekit.RoomEvent.Disconnected,()=>{this.inRoom.set(false);});
+      room.on(livekit.RoomEvent.Disconnected,()=>{this.inRoom.set(false);});\n      room.on(livekit.RoomEvent.DataReceived,(payload,participant)=>this.handleData(payload,participant?.identity??'هم‌کلاسی'));
       await room.connect(access.serverUrl,access.token);
       await room.localParticipant.setMicrophoneEnabled(true);
       await room.localParticipant.setCameraEnabled(true);
@@ -132,7 +141,53 @@ export class OnlineClassComponent implements OnDestroy {
     const empty=this.remoteVideos.nativeElement.querySelector('.remote-empty');empty?.remove();
   }
   private removeParticipant(identity:string):void{this.remoteVideos?.nativeElement.querySelectorAll('[data-participant]').forEach(element=>{if((element as HTMLElement).dataset['participant']===identity)element.remove();});}
-  async toggleMic():Promise<void>{if(!this.room)return;const next=!this.micOn();await this.room.localParticipant.setMicrophoneEnabled(next);this.micOn.set(next);}
+
+  private async publishRoomData(payload:unknown):Promise<void>{
+    if(!this.room)return;
+    const bytes=new TextEncoder().encode(JSON.stringify(payload));
+    await this.room.localParticipant.publishData(bytes,{reliable:true,topic:'classroom'});
+  }
+  async sendChat():Promise<void>{
+    const value=this.chatDraft().trim();if(!value||!this.room)return;
+    const message={type:'chat',id:crypto.randomUUID(),sender:'شما',text:value,sentAt:new Date().toISOString()};
+    try{await this.publishRoomData(message);this.chatMessages.update(items=>[...items,message]);this.chatDraft.set('');}
+    catch{this.error.set('ارسال پیام انجام نشد.');}
+  }
+  private handleData(payload:Uint8Array,identity:string):void{
+    try{
+      const data=JSON.parse(new TextDecoder().decode(payload)) as {type:string;id?:string;text?:string;sentAt?:string;points?:{x:number;y:number}[]};
+      if(data.type==='chat'&&data.text){this.chatMessages.update(items=>[...items,{id:data.id??crypto.randomUUID(),sender:identity,text:data.text??'',sentAt:data.sentAt??new Date().toISOString()}]);}
+      if(data.type==='stroke'&&data.points)this.drawRemoteStroke(data.points);
+      if(data.type==='clear')this.clearCanvasLocal();
+    }catch{this.error.set('داده تعاملی نامعتبر دریافت شد.');}
+  }
+  private canvasContext():CanvasRenderingContext2D|null{return this.whiteboardCanvas?.nativeElement.getContext('2d')??null;}
+  private canvasPoint(event:PointerEvent):{x:number;y:number}{
+    const canvas=this.whiteboardCanvas!.nativeElement,rect=canvas.getBoundingClientRect();
+    return {x:Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height))};
+  }
+  beginDrawing(event:PointerEvent):void{
+    if(!this.inRoom()||!this.whiteboardCanvas)return;
+    this.drawing=true;this.strokePoints=[this.canvasPoint(event)];this.whiteboardCanvas.nativeElement.setPointerCapture(event.pointerId);
+  }
+  continueDrawing(event:PointerEvent):void{
+    if(!this.drawing)return;
+    const point=this.canvasPoint(event),previous=this.strokePoints[this.strokePoints.length-1];this.strokePoints.push(point);
+    this.drawLine(previous,point);
+  }
+  async finishDrawing():Promise<void>{
+    if(!this.drawing)return;this.drawing=false;
+    const points=this.strokePoints;this.strokePoints=[];
+    if(points.length>1){try{await this.publishRoomData({type:'stroke',points});}catch{this.error.set('ارسال تغییرات تخته انجام نشد.');}}
+  }
+  private drawLine(from:{x:number;y:number},to:{x:number;y:number}):void{
+    const canvas=this.whiteboardCanvas?.nativeElement,ctx=this.canvasContext();if(!canvas||!ctx)return;
+    ctx.strokeStyle='#1d4ed8';ctx.lineWidth=4;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(from.x*canvas.width,from.y*canvas.height);ctx.lineTo(to.x*canvas.width,to.y*canvas.height);ctx.stroke();
+  }
+  private drawRemoteStroke(points:{x:number;y:number}[]):void{for(let i=1;i<points.length;i++)this.drawLine(points[i-1],points[i]);}
+  private clearCanvasLocal():void{const canvas=this.whiteboardCanvas?.nativeElement,ctx=this.canvasContext();if(canvas&&ctx)ctx.clearRect(0,0,canvas.width,canvas.height);}
+  async clearWhiteboard():Promise<void>{this.clearCanvasLocal();try{await this.publishRoomData({type:'clear'});}catch{this.error.set('پاک‌کردن تخته برای دیگران ارسال نشد.');}}
+\n  async toggleMic():Promise<void>{if(!this.room)return;const next=!this.micOn();await this.room.localParticipant.setMicrophoneEnabled(next);this.micOn.set(next);}
   async toggleCamera():Promise<void>{if(!this.room)return;const next=!this.cameraOn();await this.room.localParticipant.setCameraEnabled(next);this.cameraOn.set(next);}
   async leave():Promise<void>{await this.disconnectRoom(true);this.message.set('از کلاس خارج شدید.');}
   async endSession():Promise<void>{const item=this.activeSession();if(!item)return;this.busyRoom.set(true);try{await firstValueFrom(this.http.post('/api/v1/teacher/online-sessions/'+item.id+'/end',{}));await this.disconnectRoom(true);this.message.set('جلسه برای همه پایان یافت.');await this.load();}catch{this.error.set('پایان جلسه ناموفق بود.');}finally{this.busyRoom.set(false);}}
