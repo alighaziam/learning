@@ -8,6 +8,7 @@ interface Member { id:string; classroomId:string; userSubject:string; role:'TEAC
 interface DirectoryUser { id:string; externalSubject:string; email:string; displayName:string; status:string; }
 interface CourseOption { id:string; title:string; slug:string; status:string; }
 interface ClassCourse { courseId:string; title:string; slug:string; status:string; }
+interface ScheduleEntry { id:string; classroomId:string; courseId:string; teacherSubject:string; dayOfWeek:number; startsAt:string; endsAt:string; roomLabel:string|null; }
 
 @Component({
   selector:'pz-academic-management', standalone:true,
@@ -68,6 +69,40 @@ interface ClassCourse { courseId:string; title:string; slug:string; status:strin
                 @for(course of assignedCourses();track course.courseId){
                   <div class="member-row"><span>{{course.title}} · {{course.slug}}</span><button class="btn btn-quiet" [disabled]="loading()" (click)="removeCourse(room,course)">حذف درس از کلاس</button></div>
                 } @empty {<p>هنوز درسی به این کلاس اختصاص داده نشده است.</p>}
+                <h4>برنامه هفتگی کلاس</h4>
+                <form class="form-grid" (submit)="saveSchedule(room, scheduleCourse.value, scheduleTeacher.value, +scheduleDay.value, scheduleStart.value, scheduleEnd.value, scheduleRoom.value); $event.preventDefault()">
+                  <label>درس
+                    <select #scheduleCourse required [value]="scheduleCourseId()" (change)="scheduleCourseId.set(scheduleCourse.value)">
+                      <option value="">انتخاب درس</option>
+                      @for(course of assignedCourses();track course.courseId){<option [value]="course.courseId">{{course.title}}</option>}
+                    </select>
+                  </label>
+                  <label>معلم
+                    <select #scheduleTeacher required [value]="scheduleTeacherSubject()" (change)="scheduleTeacherSubject.set(scheduleTeacher.value)">
+                      <option value="">انتخاب معلم</option>
+                      @for(member of teacherMembers();track member.id){<option [value]="member.userSubject">{{member.userSubject}}</option>}
+                    </select>
+                  </label>
+                  <label>روز هفته
+                    <select #scheduleDay [value]="scheduleDayOfWeek()" (change)="scheduleDayOfWeek.set(+scheduleDay.value)">
+                      @for(day of scheduleDays;track day.id){<option [value]="day.id">{{day.title}}</option>}
+                    </select>
+                  </label>
+                  <label>از ساعت<input #scheduleStart type="time" required [value]="scheduleStartAt()" (input)="scheduleStartAt.set(scheduleStart.value)"></label>
+                  <label>تا ساعت<input #scheduleEnd type="time" required [value]="scheduleEndAt()" (input)="scheduleEndAt.set(scheduleEnd.value)"></label>
+                  <label>اتاق / محل برگزاری<input #scheduleRoom maxlength="120" [value]="scheduleRoomLabel()" (input)="scheduleRoomLabel.set(scheduleRoom.value)" placeholder="مثلاً کلاس ۱۰۱"></label>
+                  <button class="btn btn-primary" [disabled]="loading() || !assignedCourses().length || !teacherMembers().length">{{editingScheduleId()?'ذخیره تغییرات':'افزودن به برنامه'}}</button>
+                  @if(editingScheduleId()){<button type="button" class="btn btn-quiet" (click)="resetScheduleForm()">انصراف از ویرایش</button>}
+                </form>
+                @for(item of schedules();track item.id){
+                  <div class="member-row">
+                    <span>{{scheduleDayLabel(item.dayOfWeek)}} · {{item.startsAt}} تا {{item.endsAt}} · {{courseTitle(item.courseId)}} · {{item.teacherSubject}} @if(item.roomLabel){· {{item.roomLabel}}}</span>
+                    <span class="actions">
+                      <button type="button" class="btn btn-quiet" [disabled]="loading()" (click)="editSchedule(item)">ویرایش</button>
+                      <button type="button" class="btn btn-quiet" [disabled]="loading()" (click)="deleteSchedule(room,item)">حذف</button>
+                    </span>
+                  </div>
+                } @empty {<p>برای این کلاس برنامه‌ای ثبت نشده است.</p>}
                 <h4>افزودن عضو</h4>
                 <form class="form-grid" (submit)="searchUsers(userQuery.value); $event.preventDefault()">
                   <label>جست‌وجوی کاربر (نام یا ایمیل)<input #userQuery maxlength="160" placeholder="نام یا ایمیل کاربر"></label>
@@ -111,6 +146,15 @@ export class AcademicManagementComponent {
   readonly userResults=signal<DirectoryUser[]>([]);
   readonly courseResults=signal<CourseOption[]>([]);
   readonly assignedCourses=signal<ClassCourse[]>([]);
+  readonly schedules=signal<ScheduleEntry[]>([]);
+  readonly editingScheduleId=signal('');
+  readonly scheduleCourseId=signal('');
+  readonly scheduleTeacherSubject=signal('');
+  readonly scheduleDayOfWeek=signal(6);
+  readonly scheduleStartAt=signal('08:00');
+  readonly scheduleEndAt=signal('09:00');
+  readonly scheduleRoomLabel=signal('');
+  readonly scheduleDays=[{id:6,title:'شنبه'},{id:7,title:'یکشنبه'},{id:1,title:'دوشنبه'},{id:2,title:'سه‌شنبه'},{id:3,title:'چهارشنبه'},{id:4,title:'پنجشنبه'},{id:5,title:'جمعه'}];
   readonly selectedSubject=signal('');
   readonly selectedYear=signal<AcademicYear|null>(null);
   readonly selectedClass=signal<Classroom|null>(null);
@@ -123,7 +167,7 @@ export class AcademicManagementComponent {
   async changeStatus(year:AcademicYear,status:AcademicYear['status']):Promise<void>{this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.patch('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/status',{status}));await this.loadYears();if(this.selectedYear()?.id===year.id)this.selectedYear.set({...year,status});this.message.set('وضعیت سال تحصیلی تغییر کرد.');}catch{this.error.set('تغییر وضعیت سال تحصیلی ناموفق بود.');}finally{this.loading.set(false);}}
   async selectYear(year:AcademicYear):Promise<void>{this.selectedYear.set(year);this.selectedClass.set(null);this.members.set([]);this.loading.set(true);this.error.set('');try{this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes')));}catch{this.error.set('دریافت کلاس‌ها ناموفق بود.');}finally{this.loading.set(false);}}
   async createClass(title:string,gradeCode:string,capacity:number):Promise<void>{const year=this.selectedYear();if(!year||!title.trim()||!gradeCode.trim()||!Number.isInteger(capacity)||capacity<1||capacity>1000){this.error.set('اطلاعات کلاس و ظرفیت بین ۱ تا ۱۰۰۰ را بررسی کنید.');return;}this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes',{title:title.trim(),gradeCode:gradeCode.trim(),capacity}));this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes')));this.message.set('کلاس ایجاد شد.');}catch{this.error.set('ایجاد کلاس ناموفق بود؛ نام کلاس در این سال نباید تکراری باشد.');}finally{this.loading.set(false);}}
-  async selectClass(room:Classroom):Promise<void>{this.selectedClass.set(room);this.loading.set(true);this.error.set('');try{const [members,courses]=await Promise.all([firstValueFrom(this.http.get<Member[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members')),firstValueFrom(this.http.get<ClassCourse[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/courses'))]);this.members.set(members);this.assignedCourses.set(courses);}catch{this.error.set('دریافت اعضای کلاس ناموفق بود.');}finally{this.loading.set(false);}}
+  async selectClass(room:Classroom):Promise<void>{this.selectedClass.set(room);this.loading.set(true);this.error.set('');try{const [members,courses,schedules]=await Promise.all([firstValueFrom(this.http.get<Member[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members')),firstValueFrom(this.http.get<ClassCourse[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/courses')),firstValueFrom(this.http.get<ScheduleEntry[]>('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/schedule'))]);this.members.set(members);this.assignedCourses.set(courses);this.schedules.set(schedules);this.resetScheduleForm();}catch{this.error.set('دریافت اعضای کلاس ناموفق بود.');}finally{this.loading.set(false);}}
   async searchCourses(query:string):Promise<void>{this.loading.set(true);this.error.set('');try{const result=await firstValueFrom(this.http.get<{content:CourseOption[]}>('/api/v1/admin/catalog/courses',{params:{q:query.trim(),status:'PUBLISHED',page:0,size:20,sort:'title',direction:'ASC'}}));this.courseResults.set(result.content);}catch{this.error.set('جست‌وجوی درس‌ها ناموفق بود.');}finally{this.loading.set(false);}}
   async assignCourse(room:Classroom,course:CourseOption):Promise<void>{this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/courses',{courseId:course.id}));await this.selectClass(room);this.message.set('درس به کلاس اختصاص یافت.');}catch{this.error.set('اختصاص درس ناموفق بود؛ ممکن است درس قبلاً به کلاس اضافه شده باشد.');}finally{this.loading.set(false);}}
   async removeCourse(room:Classroom,course:ClassCourse):Promise<void>{if(!window.confirm('این درس از کلاس حذف شود؟'))return;this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.delete('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/courses/'+encodeURIComponent(course.courseId)));await this.selectClass(room);this.message.set('درس از کلاس حذف شد.');}catch{this.error.set('حذف درس از کلاس ناموفق بود.');}finally{this.loading.set(false);}}
@@ -132,5 +176,19 @@ export class AcademicManagementComponent {
   async addMember(room:Classroom,userSubject:string,role:string):Promise<void>{if(!userSubject.trim()||!['TEACHER','LEARNER'].includes(role)){this.error.set('شناسه کاربر و نقش معتبر را وارد کنید.');return;}this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.post('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members',{userSubject:userSubject.trim(),role}));await this.selectClass(room);this.message.set('عضو به کلاس اضافه شد.');await this.refreshCounts();}catch{this.error.set('افزودن عضو ناموفق بود؛ ظرفیت کلاس و تکراری نبودن عضویت را بررسی کنید.');}finally{this.loading.set(false);}}
   async removeMember(room:Classroom,member:Member):Promise<void>{if(!window.confirm('این عضو از کلاس حذف شود؟'))return;this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.delete('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/members/'+encodeURIComponent(member.id)));await this.selectClass(room);this.message.set('عضو از کلاس حذف شد.');await this.refreshCounts();}catch{this.error.set('حذف عضو ناموفق بود.');}finally{this.loading.set(false);}}
   private async refreshCounts():Promise<void>{const year=this.selectedYear();if(year)this.classrooms.set(await firstValueFrom(this.http.get<Classroom[]>('/api/v1/admin/academic-years/'+encodeURIComponent(year.id)+'/classes')));}
+  teacherMembers():Member[]{return this.members().filter(member=>member.role==='TEACHER');}
+  courseTitle(courseId:string):string{return this.assignedCourses().find(course=>course.courseId===courseId)?.title??courseId;}
+  scheduleDayLabel(day:number):string{return this.scheduleDays.find(item=>item.id===day)?.title??'نامشخص';}
+  resetScheduleForm():void{this.editingScheduleId.set('');this.scheduleCourseId.set('');this.scheduleTeacherSubject.set('');this.scheduleDayOfWeek.set(6);this.scheduleStartAt.set('08:00');this.scheduleEndAt.set('09:00');this.scheduleRoomLabel.set('');}
+  editSchedule(item:ScheduleEntry):void{this.editingScheduleId.set(item.id);this.scheduleCourseId.set(item.courseId);this.scheduleTeacherSubject.set(item.teacherSubject);this.scheduleDayOfWeek.set(item.dayOfWeek);this.scheduleStartAt.set(item.startsAt.slice(0,5));this.scheduleEndAt.set(item.endsAt.slice(0,5));this.scheduleRoomLabel.set(item.roomLabel??'');}
+  async saveSchedule(room:Classroom,courseId:string,teacherSubject:string,dayOfWeek:number,startsAt:string,endsAt:string,roomLabel:string):Promise<void>{
+    if(!courseId||!teacherSubject||!startsAt||!endsAt||endsAt<=startsAt){this.error.set('درس، معلم و بازه زمانی معتبر را انتخاب کنید.');return;}
+    const payload={courseId,teacherSubject,dayOfWeek,startsAt,endsAt,roomLabel:roomLabel.trim()||null};
+    this.loading.set(true);this.error.set('');
+    try{const base='/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/schedule';const id=this.editingScheduleId();if(id)await firstValueFrom(this.http.put(base+'/'+encodeURIComponent(id),payload));else await firstValueFrom(this.http.post(base,payload));this.schedules.set(await firstValueFrom(this.http.get<ScheduleEntry[]>(base)));this.resetScheduleForm();this.message.set('برنامه هفتگی ذخیره شد.');}
+    catch{this.error.set('ذخیره برنامه ناموفق بود؛ تداخل زمانی، عضویت معلم یا اختصاص درس را بررسی کنید.');}
+    finally{this.loading.set(false);}
+  }
+  async deleteSchedule(room:Classroom,item:ScheduleEntry):Promise<void>{if(!window.confirm('این جلسه از برنامه هفتگی حذف شود؟'))return;this.loading.set(true);this.error.set('');try{await firstValueFrom(this.http.delete('/api/v1/admin/classes/'+encodeURIComponent(room.id)+'/schedule/'+encodeURIComponent(item.id)));this.schedules.set(this.schedules().filter(entry=>entry.id!==item.id));if(this.editingScheduleId()===item.id)this.resetScheduleForm();this.message.set('جلسه از برنامه حذف شد.');}catch{this.error.set('حذف جلسه ناموفق بود.');}finally{this.loading.set(false);}}
   statusLabel(status:AcademicYear['status']):string{return status==='ACTIVE'?'فعال':status==='CLOSED'?'بسته':'برنامه‌ریزی‌شده';}
 }
