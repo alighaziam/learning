@@ -14,7 +14,7 @@ Assessment owns quiz definitions, question options, learner attempts, submitted 
 ## Learner API
 - `GET /api/v1/me/assessments/courses/{courseId}`: published assessments for a course.
 - `GET /api/v1/me/assessments/{id}/questions`: paginated learner-safe questions/options. Correct-answer flags are never exposed.
-- `POST /api/v1/me/assessments/{id}/attempts`: start an attempt.
+- `POST /api/v1/me/assessments/{id}/attempts?offeringId={offeringId}`: start an attempt; `offeringId` is optional when exactly one active classroom enrollment exists, but required when the learner has multiple active offerings for the course.
 - `PUT /api/v1/me/assessments/attempts/{attemptId}/questions/{questionId}/answer`: save or replace an answer.
 - `POST /api/v1/me/assessments/attempts/{attemptId}/submit`: submit and score.
 - `GET /api/v1/me/assessments/attempts` and `GET /api/v1/me/assessments/attempts/{attemptId}`: current learner's attempts only.
@@ -27,3 +27,10 @@ Assessment owns quiz definitions, question options, learner attempts, submitted 
 - `maxAttempts=0` means unlimited attempts. Otherwise attempt creation is rejected after the limit. Attempt creation locks the assessment row while checking and consuming the limit, preventing concurrent requests from exceeding it.
 - Attempt submission is idempotent. Learner ownership is enforced by OIDC subject.
 - Oracle migration V5 is forward-only. H2 tests validate repository and service behavior; real Oracle deployment validation remains outstanding.
+
+
+## Classroom offering attribution
+
+Learners may list their eligible active class offerings for a course using `GET /api/v1/me/learning/offerings?courseId={courseId}`, then create an enrollment with the selected `offeringId` using `POST /api/v1/me/learning/enrollments`.
+
+The server verifies the active offering, course match and current learner membership. The enrollment stores that immutable offering ID; subsequent assessment attempts copy it at start. Existing enrollments and attempts remain unattributed (NULL) and are not backfilled. A separate enrollment row is created for each learner/course/offering tuple; legacy NULL-offering rows remain unchanged. When a learner has multiple active class offerings for a course, the assessment start request must specify the selected `offeringId`.

@@ -19,4 +19,9 @@ public interface EnrollmentRepository extends JpaRepository<EnrollmentEntity,Str
    + "sum(case when e.enrolledAt >= :from and e.enrolledAt < :to then 1 else 0 end) as newEnrollmentCount "
    + "from EnrollmentEntity e group by e.courseId, e.status order by e.courseId, e.status")
  List<CourseStatusCount> summarizeCourseEnrollmentStatus(@Param("from") Instant from,@Param("to") Instant to);
-Optional<EnrollmentEntity> findByLearnerSubjectAndCourseId(String learnerSubject,String courseId);Optional<EnrollmentEntity> findByIdAndLearnerSubject(String id,String learnerSubject);org.springframework.data.domain.Page<EnrollmentEntity> findByLearnerSubject(String learnerSubject,org.springframework.data.domain.Pageable pageable);}
+Optional<EnrollmentEntity> findByLearnerSubjectAndCourseIdAndOfferingId(String learnerSubject,String courseId,String offeringId);
+Optional<EnrollmentEntity> findByLearnerSubjectAndCourseIdAndOfferingIdIsNull(String learnerSubject,String courseId);
+boolean existsByLearnerSubjectAndCourseIdAndStatusNot(String learnerSubject,String courseId,EnrollmentStatus status);
+boolean existsByLearnerSubjectAndCourseIdAndOfferingIdAndStatusNot(String learnerSubject,String courseId,String offeringId,EnrollmentStatus status);
+List<EnrollmentEntity> findAllByLearnerSubjectAndCourseIdAndStatusNotAndOfferingIdIsNotNull(String learnerSubject,String courseId,EnrollmentStatus status);
+Optional<EnrollmentEntity> findByIdAndLearnerSubject(String id,String learnerSubject);org.springframework.data.domain.Page<EnrollmentEntity> findByLearnerSubject(String learnerSubject,org.springframework.data.domain.Pageable pageable);}

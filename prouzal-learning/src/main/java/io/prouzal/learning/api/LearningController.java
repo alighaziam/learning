@@ -10,7 +10,7 @@ import java.util.List;
 @RestController @RequestMapping("/api/v1/me/learning")
 public class LearningController {
  private final LearningService service; public LearningController(LearningService service){this.service=service;}
- @PostMapping("/enrollments") @ResponseStatus(HttpStatus.CREATED) public EnrollmentResponse enroll(@RequestParam String courseId){return service.enroll(courseId);}
+ @PostMapping("/enrollments") @ResponseStatus(HttpStatus.CREATED) public EnrollmentResponse enroll(@RequestParam String courseId,@RequestParam(required=false) String offeringId){return service.enroll(courseId,offeringId);}
  @GetMapping("/enrollments") public EnrollmentPageResponse search(@RequestParam(required=false) EnrollmentStatus status,@RequestParam(required=false) String q,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="updatedAt") String sort,@RequestParam(defaultValue="DESC") Sort.Direction direction){return service.search(status,q,page,size,sort,direction);}
  @GetMapping("/enrollments/{id}") public EnrollmentResponse get(@PathVariable String id){return service.get(id);}
  @PostMapping("/enrollments/{id}/cancel") public EnrollmentResponse cancel(@PathVariable String id){return service.cancel(id);}

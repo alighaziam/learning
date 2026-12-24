@@ -56,10 +56,25 @@ class LearningRepositoryIntegrationTest {
         enrollment.reactivate(now.plusSeconds(2));
         enrollments.saveAndFlush(enrollment);
 
-        var stored = enrollments.findByLearnerSubjectAndCourseId("learner-reactivate", "course-reactivate").orElseThrow();
+        var stored = enrollments.findByLearnerSubjectAndCourseIdAndOfferingIdIsNull("learner-reactivate", "course-reactivate").orElseThrow();
         assertThat(stored.getStatus()).isEqualTo(EnrollmentStatus.ACTIVE);
         assertThat(progress.findAllByEnrollmentIdOrderByUpdatedAtDesc(stored.getId()))
                 .singleElement().satisfies(item -> assertThat(item.isCompleted()).isTrue());
+    }
+
+
+    @Test
+    void keepsLegacyAndClassOfferingEnrollmentsAsSeparateRecords() {
+        Instant now = Instant.parse("2026-01-01T00:00:00Z");
+        String offeringId = "f4f4f4f4-1111-4111-8111-f4f4f4f4f4f4";
+        var legacy = enrollments.save(new EnrollmentEntity("learner-multi", "course-multi", now));
+        var classroom = enrollments.save(new EnrollmentEntity("learner-multi", "course-multi", offeringId, now.plusSeconds(1)));
+        enrollments.flush();
+
+        assertThat(enrollments.findByLearnerSubjectAndCourseIdAndOfferingIdIsNull("learner-multi", "course-multi"))
+                .get().satisfies(stored -> assertThat(stored.getId()).isEqualTo(legacy.getId()));
+        assertThat(enrollments.findByLearnerSubjectAndCourseIdAndOfferingId("learner-multi", "course-multi", offeringId))
+                .get().satisfies(stored -> assertThat(stored.getId()).isEqualTo(classroom.getId()));
     }
 
     @Test

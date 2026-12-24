@@ -2,6 +2,7 @@ package io.prouzal.learning.application;
 
 import io.prouzal.learning.api.dto.RecordLessonProgressRequest;
 import io.prouzal.learning.application.port.CurrentLearner;
+import io.prouzal.learning.application.port.ClassroomOfferingAccess;
 import io.prouzal.learning.application.port.PublishedCourseLookup;
 import io.prouzal.learning.application.port.PublishedLessonLookup;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
@@ -21,6 +22,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -133,6 +135,75 @@ class LearningServiceTest {
         assertThatThrownBy(() -> service.courseEnrollmentAnalytics(NOW, NOW))
                 .isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(enrollments, progress);
+    }
+
+
+    @Test
+    void createsEnrollmentWithValidatedClassroomOffering() {
+        var offeringAccess = mock(ClassroomOfferingAccess.class);
+        String offeringId = UUID.randomUUID().toString();
+        when(courses.isPublished(COURSE)).thenReturn(true);
+        when(offeringAccess.canEnroll(LEARNER, COURSE, offeringId)).thenReturn(true);
+        when(enrollments.findByLearnerSubjectAndCourseIdAndOfferingId(LEARNER, COURSE, offeringId)).thenReturn(Optional.empty());
+        when(enrollments.save(any(EnrollmentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        var offeringService = new LearningService(enrollments, progress, learner, courses, lessons,
+                Clock.fixed(NOW, ZoneOffset.UTC), null, offeringAccess);
+
+        var result = offeringService.enroll(COURSE, offeringId);
+
+        assertThat(result.offeringId()).isEqualTo(offeringId);
+        verify(offeringAccess).canEnroll(LEARNER, COURSE, offeringId);
+        verify(enrollments).save(argThat(saved -> offeringId.equals(saved.getOfferingId())));
+    }
+
+    @Test
+    void rejectsOfferingWhenLearnerIsNotAnActiveClassMember() {
+        var offeringAccess = mock(ClassroomOfferingAccess.class);
+        String offeringId = UUID.randomUUID().toString();
+        when(courses.isPublished(COURSE)).thenReturn(true);
+        when(offeringAccess.canEnroll(LEARNER, COURSE, offeringId)).thenReturn(false);
+        var offeringService = new LearningService(enrollments, progress, learner, courses, lessons,
+                Clock.fixed(NOW, ZoneOffset.UTC), null, offeringAccess);
+
+        assertThatThrownBy(() -> offeringService.enroll(COURSE, offeringId))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
+                        .isEqualTo(HttpStatus.NOT_FOUND));
+        verify(enrollments, never()).save(any(EnrollmentEntity.class));
+    }
+
+    @Test
+    void rejectsInvalidOfferingIdBeforeCallingAcademicBoundary() {
+        var offeringAccess = mock(ClassroomOfferingAccess.class);
+        when(courses.isPublished(COURSE)).thenReturn(true);
+        var offeringService = new LearningService(enrollments, progress, learner, courses, lessons,
+                Clock.fixed(NOW, ZoneOffset.UTC), null, offeringAccess);
+
+        assertThatThrownBy(() -> offeringService.enroll(COURSE, "not-a-uuid"))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())
+                        .isEqualTo(HttpStatus.BAD_REQUEST));
+        verifyNoInteractions(offeringAccess, enrollments);
+    }
+
+    @Test
+    void createsSeparateOfferingEnrollmentWithoutRewritingLegacyEnrollment() {
+        String newOffering = UUID.randomUUID().toString();
+        var legacyEnrollment = new EnrollmentEntity(LEARNER, COURSE, NOW);
+        when(courses.isPublished(COURSE)).thenReturn(true);
+        when(enrollments.findByLearnerSubjectAndCourseIdAndOfferingId(LEARNER, COURSE, newOffering))
+                .thenReturn(Optional.empty());
+        var offeringAccess = mock(ClassroomOfferingAccess.class);
+        when(offeringAccess.canEnroll(LEARNER, COURSE, newOffering)).thenReturn(true);
+        when(enrollments.save(any(EnrollmentEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        var offeringService = new LearningService(enrollments, progress, learner, courses, lessons,
+                Clock.fixed(NOW, ZoneOffset.UTC), null, offeringAccess);
+
+        var result = offeringService.enroll(COURSE, newOffering);
+
+        assertThat(result.offeringId()).isEqualTo(newOffering);
+        assertThat(legacyEnrollment.getOfferingId()).isNull();
+        verify(enrollments).save(argThat(saved -> newOffering.equals(saved.getOfferingId())));
     }
 
     private void stubProgressWrite(String lessonId) {

@@ -2,6 +2,7 @@ package io.prouzal.learning.application;
 
 import io.prouzal.learning.api.dto.*;
 import io.prouzal.learning.application.port.CurrentLearner;
+import io.prouzal.learning.application.port.ClassroomOfferingAccess;
 import io.prouzal.learning.application.port.PublishedCourseLookup;
 import io.prouzal.learning.application.port.PublishedLessonLookup;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
@@ -33,6 +34,7 @@ public class LearningService {
     private final PublishedLessonLookup lessons;
     private final Clock clock;
     private final OutboxService outbox;
+    private final ClassroomOfferingAccess classroomOfferings;
 
     @Autowired
     public LearningService(EnrollmentRepository enrollments,
@@ -40,8 +42,9 @@ public class LearningService {
                            CurrentLearner learner,
                            PublishedCourseLookup courses,
                            PublishedLessonLookup lessons,
-                           OutboxService outbox) {
-        this(enrollments, progress, learner, courses, lessons, Clock.systemUTC(), outbox);
+                           OutboxService outbox,
+                           ClassroomOfferingAccess classroomOfferings) {
+        this(enrollments, progress, learner, courses, lessons, Clock.systemUTC(), outbox, classroomOfferings);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -50,7 +53,7 @@ public class LearningService {
                     PublishedCourseLookup courses,
                     PublishedLessonLookup lessons,
                     Clock clock) {
-        this(enrollments, progress, learner, courses, lessons, clock, null);
+        this(enrollments, progress, learner, courses, lessons, clock, null, null);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -60,6 +63,17 @@ public class LearningService {
                     PublishedLessonLookup lessons,
                     Clock clock,
                     OutboxService outbox) {
+        this(enrollments, progress, learner, courses, lessons, clock, outbox, null);
+    }
+
+    LearningService(EnrollmentRepository enrollments,
+                    LessonProgressRepository progress,
+                    CurrentLearner learner,
+                    PublishedCourseLookup courses,
+                    PublishedLessonLookup lessons,
+                    Clock clock,
+                    OutboxService outbox,
+                    ClassroomOfferingAccess classroomOfferings) {
         this.enrollments = enrollments;
         this.progress = progress;
         this.learner = learner;
@@ -67,10 +81,16 @@ public class LearningService {
         this.lessons = lessons;
         this.clock = clock;
         this.outbox = outbox;
+        this.classroomOfferings = classroomOfferings;
     }
 
     @Transactional
     public EnrollmentResponse enroll(String courseId) {
+        return enroll(courseId, null);
+    }
+
+    @Transactional
+    public EnrollmentResponse enroll(String courseId, String requestedOfferingId) {
         String subject = learner.subject();
         if (subject == null || subject.isBlank()) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Learner identity is missing");
@@ -78,7 +98,15 @@ public class LearningService {
         if (!courses.isPublished(courseId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Published course not found");
         }
-        var existing = enrollments.findByLearnerSubjectAndCourseId(subject, courseId);
+        String offeringId = normalizeOfferingId(requestedOfferingId);
+        if (offeringId != null && (classroomOfferings == null
+                || !classroomOfferings.canEnroll(subject, courseId, offeringId))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Active classroom offering for this learner and course was not found");
+        }
+        var existing = offeringId == null
+                ? enrollments.findByLearnerSubjectAndCourseIdAndOfferingIdIsNull(subject, courseId)
+                : enrollments.findByLearnerSubjectAndCourseIdAndOfferingId(subject, courseId, offeringId);
         if (existing.isPresent()) {
             var enrollment = existing.get();
             if (enrollment.getStatus() == EnrollmentStatus.CANCELLED) {
@@ -88,7 +116,7 @@ public class LearningService {
             }
             return response(enrollment);
         }
-        EnrollmentEntity created = enrollments.save(new EnrollmentEntity(subject, courseId, clock.instant()));
+        EnrollmentEntity created = enrollments.save(new EnrollmentEntity(subject, courseId, offeringId, clock.instant()));
         recordEvent(created, "enrollment.created", null);
         return response(created);
     }
@@ -216,6 +244,17 @@ public class LearningService {
                 .toList();
     }
 
+    private String normalizeOfferingId(String value) {
+        if (value == null || value.isBlank()) return null;
+        String normalized = value.trim();
+        try {
+            java.util.UUID.fromString(normalized);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid classroom offering ID");
+        }
+        return normalized;
+    }
+
     private void recordEvent(EnrollmentEntity enrollment, String eventType, String lessonId) {
         if (outbox == null) return;
         String payload = lessonId == null
@@ -232,7 +271,7 @@ public class LearningService {
 
     private EnrollmentResponse response(EnrollmentEntity enrollment) {
         return new EnrollmentResponse(
-                enrollment.getId(), enrollment.getCourseId(), enrollment.getStatus(), enrollment.getLastLessonId(),
+                enrollment.getId(), enrollment.getCourseId(), enrollment.getOfferingId(), enrollment.getStatus(), enrollment.getLastLessonId(),
                 progress.countByEnrollmentIdAndCompletedTrue(enrollment.getId()),
                 enrollment.getEnrolledAt(), enrollment.getUpdatedAt(), enrollment.getVersion());
     }

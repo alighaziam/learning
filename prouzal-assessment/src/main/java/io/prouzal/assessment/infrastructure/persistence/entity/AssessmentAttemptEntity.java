@@ -8,6 +8,7 @@ public class AssessmentAttemptEntity {
  @Id @Column(name="ID",length=36,nullable=false,updatable=false) private String id;
  @Column(name="ASSESSMENT_ID",length=36,nullable=false,updatable=false) private String assessmentId;
  @Column(name="LEARNER_SUBJECT",length=255,nullable=false,updatable=false) private String learnerSubject;
+ @Column(name="OFFERING_ID",length=36,updatable=false) private String offeringId;
  @Enumerated(EnumType.STRING) @Column(name="STATUS",length=20,nullable=false) private AttemptStatus status;
  @Column(name="STARTED_AT",nullable=false,updatable=false) private Instant startedAt;
  @Column(name="SUBMITTED_AT") private Instant submittedAt;
@@ -17,7 +18,8 @@ public class AssessmentAttemptEntity {
  @Column(name="PASSED") private Boolean passed;
  @Version @Column(name="VERSION",nullable=false) private long version;
  protected AssessmentAttemptEntity(){}
- public AssessmentAttemptEntity(String assessmentId,String learnerSubject,Instant now){this.id=UUID.randomUUID().toString();this.assessmentId=assessmentId;this.learnerSubject=learnerSubject;this.status=AttemptStatus.IN_PROGRESS;this.startedAt=now;}
+ public AssessmentAttemptEntity(String assessmentId,String learnerSubject,Instant now){this(assessmentId,learnerSubject,null,now);}
+ public AssessmentAttemptEntity(String assessmentId,String learnerSubject,String offeringId,Instant now){this.id=UUID.randomUUID().toString();this.assessmentId=assessmentId;this.learnerSubject=learnerSubject;this.offeringId=offeringId;this.status=AttemptStatus.IN_PROGRESS;this.startedAt=now;}
  public void submit(int earned,int total,int percent,boolean passed,Instant now){if(status==AttemptStatus.SUBMITTED)return;if(total<=0)throw new IllegalArgumentException("Assessment has no scorable points");this.earnedPoints=earned;this.totalPoints=total;this.scorePercent=percent;this.passed=passed;this.submittedAt=now;this.status=AttemptStatus.SUBMITTED;}
- public String getId(){return id;} public String getAssessmentId(){return assessmentId;} public String getLearnerSubject(){return learnerSubject;} public AttemptStatus getStatus(){return status;} public Instant getStartedAt(){return startedAt;} public Instant getSubmittedAt(){return submittedAt;} public int getEarnedPoints(){return earnedPoints;} public int getTotalPoints(){return totalPoints;} public int getScorePercent(){return scorePercent;} public Boolean getPassed(){return passed;} public long getVersion(){return version;}
+ public String getId(){return id;} public String getAssessmentId(){return assessmentId;} public String getLearnerSubject(){return learnerSubject;} public String getOfferingId(){return offeringId;} public AttemptStatus getStatus(){return status;} public Instant getStartedAt(){return startedAt;} public Instant getSubmittedAt(){return submittedAt;} public int getEarnedPoints(){return earnedPoints;} public int getTotalPoints(){return totalPoints;} public int getScorePercent(){return scorePercent;} public Boolean getPassed(){return passed;} public long getVersion(){return version;}
 }
