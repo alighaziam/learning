@@ -144,20 +144,117 @@ public class OnlineClassController {
         return session;
     }
 
+    @GetMapping("/teacher/online-sessions/{sessionId}/breakouts")
+    @PreAuthorize("hasRole('TEACHER')")
+    public List<BreakoutView> breakouts(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+        String teacher = subject(authentication);
+        validateId(sessionId);
+        requireTeacherSession(sessionId, teacher);
+        List<BreakoutBase> groups = jdbc.query("SELECT ID,TITLE,ROOM_NAME FROM SCHOOL_ONLINE_BREAKOUTS WHERE SESSION_ID=? ORDER BY CREATED_AT,ID",
+                (r,n) -> new BreakoutBase(r.getString(1), r.getString(2), r.getString(3)), sessionId);
+        List<BreakoutView> result = new ArrayList<>();
+        for (BreakoutBase group : groups) {
+            List<String> learners = jdbc.queryForList("SELECT USER_SUBJECT FROM SCHOOL_ONLINE_BREAKOUT_MEMBERS WHERE BREAKOUT_ID=? ORDER BY USER_SUBJECT",
+                    String.class, group.id());
+            result.add(new BreakoutView(group.id(), group.title(), group.roomName(), learners));
+        }
+        return List.copyOf(result);
+    }
+
+    @PostMapping("/teacher/online-sessions/{sessionId}/breakouts")
+    @PreAuthorize("hasRole('TEACHER')")
+    @ResponseStatus(CREATED)
+    @Transactional
+    public BreakoutView createBreakout(@PathVariable String sessionId, @Valid @RequestBody BreakoutRequest request,
+                                       JwtAuthenticationToken authentication) {
+        String teacher = subject(authentication);
+        validateId(sessionId);
+        SessionView session = requireTeacherSession(sessionId, teacher);
+        if ("ENDED".equals(session.status())) throw new ResponseStatusException(CONFLICT, "Cannot add a breakout room to an ended session");
+        String title = request.title().trim();
+        String id = UUID.randomUUID().toString();
+        String room = session.roomName() + "-b-" + id.replace("-", "").substring(0, 12);
+        try {
+            jdbc.update("INSERT INTO SCHOOL_ONLINE_BREAKOUTS (ID,SESSION_ID,TITLE,ROOM_NAME,CREATED_BY,CREATED_AT) VALUES (?,?,?,?,?,SYSTIMESTAMP)",
+                    id, sessionId, title, room, teacher);
+        } catch (org.springframework.dao.DuplicateKeyException ex) {
+            throw new ResponseStatusException(CONFLICT, "Breakout room title already exists");
+        }
+        return new BreakoutView(id, title, room, List.of());
+    }
+
+    @PutMapping("/teacher/online-sessions/{sessionId}/breakouts/{breakoutId}/members")
+    @PreAuthorize("hasRole('TEACHER')")
+    @Transactional
+    public BreakoutView assignBreakoutMembers(@PathVariable String sessionId, @PathVariable String breakoutId,
+            @Valid @RequestBody BreakoutMembersRequest request, JwtAuthenticationToken authentication) {
+        String teacher = subject(authentication);
+        validateId(sessionId);
+        validateId(breakoutId);
+        SessionView session = requireTeacherSession(sessionId, teacher);
+        if ("ENDED".equals(session.status())) throw new ResponseStatusException(CONFLICT, "Cannot change breakout assignments after the session ended");
+        Integer groupExists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ONLINE_BREAKOUTS WHERE ID=? AND SESSION_ID=?",
+                Integer.class, breakoutId, sessionId);
+        if (groupExists == null || groupExists == 0) throw new ResponseStatusException(NOT_FOUND);
+        List<String> learners = request.learnerSubjects().stream().map(String::trim).distinct().toList();
+        if (learners.size() != request.learnerSubjects().size())
+            throw new ResponseStatusException(BAD_REQUEST, "Duplicate learner assignments are not allowed");
+        for (String learner : learners) {
+            if (learner.isBlank()) throw new ResponseStatusException(BAD_REQUEST, "Learner subject must not be blank");
+            Integer member = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='LEARNER'",
+                    Integer.class, session.classroomId(), learner);
+            if (member == null || member == 0) throw new ResponseStatusException(BAD_REQUEST, "Every assigned user must be a learner in this classroom");
+        }
+        jdbc.update("DELETE FROM SCHOOL_ONLINE_BREAKOUT_MEMBERS WHERE BREAKOUT_ID=?", breakoutId);
+        for (String learner : learners) {
+            jdbc.update("DELETE FROM SCHOOL_ONLINE_BREAKOUT_MEMBERS WHERE SESSION_ID=? AND USER_SUBJECT=?", sessionId, learner);
+            jdbc.update("INSERT INTO SCHOOL_ONLINE_BREAKOUT_MEMBERS (ID,SESSION_ID,BREAKOUT_ID,USER_SUBJECT,ASSIGNED_BY,CREATED_AT) VALUES (?,?,?,?,?,SYSTIMESTAMP)",
+                    UUID.randomUUID().toString(), sessionId, breakoutId, learner, teacher);
+        }
+        String title = jdbc.queryForObject("SELECT TITLE FROM SCHOOL_ONLINE_BREAKOUTS WHERE ID=?", String.class, breakoutId);
+        String room = jdbc.queryForObject("SELECT ROOM_NAME FROM SCHOOL_ONLINE_BREAKOUTS WHERE ID=?", String.class, breakoutId);
+        return new BreakoutView(breakoutId, title, room, learners);
+    }
+
+    private SessionView requireTeacherSession(String sessionId, String teacher) {
+        List<SessionView> rows = jdbc.query(selectSession() + " WHERE s.ID=? AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_MEMBERS m WHERE m.CLASSROOM_ID=s.CLASSROOM_ID AND m.USER_SUBJECT=? AND m.MEMBER_ROLE='TEACHER')",
+                (r,n) -> mapSession(r), sessionId, teacher);
+        if (rows.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
+        return rows.getFirst();
+    }
+
     @PostMapping("/online-sessions/{sessionId}/join")
     @Transactional
-    public JoinResponse join(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
+    public JoinResponse join(@PathVariable String sessionId, @RequestParam(required = false) String breakoutId,
+                             JwtAuthenticationToken authentication) {
         validateId(sessionId);
         String user = subject(authentication);
         SessionView session = findSession(sessionId);
         String role = membershipRole(session.classroomId(), user);
         if (!"LIVE".equals(session.status())) throw new ResponseStatusException(CONFLICT, "Online class is not live");
+        String targetRoom = session.roomName();
+        if (breakoutId != null && !breakoutId.isBlank()) validateId(breakoutId);
+        if ("TEACHER".equals(role) && breakoutId != null && !breakoutId.isBlank()) {
+            List<String> rooms = jdbc.queryForList("SELECT ROOM_NAME FROM SCHOOL_ONLINE_BREAKOUTS WHERE ID=? AND SESSION_ID=?",
+                    String.class, breakoutId, sessionId);
+            if (rooms.isEmpty()) throw new ResponseStatusException(NOT_FOUND);
+            targetRoom = rooms.getFirst();
+        } else if ("LEARNER".equals(role)) {
+            List<String> assignedRooms = breakoutId == null || breakoutId.isBlank()
+                    ? jdbc.queryForList("SELECT b.ROOM_NAME FROM SCHOOL_ONLINE_BREAKOUTS b JOIN SCHOOL_ONLINE_BREAKOUT_MEMBERS m ON m.BREAKOUT_ID=b.ID WHERE m.SESSION_ID=? AND m.USER_SUBJECT=?",
+                        String.class, sessionId, user)
+                    : jdbc.queryForList("SELECT b.ROOM_NAME FROM SCHOOL_ONLINE_BREAKOUTS b JOIN SCHOOL_ONLINE_BREAKOUT_MEMBERS m ON m.BREAKOUT_ID=b.ID WHERE b.ID=? AND m.SESSION_ID=? AND m.USER_SUBJECT=?",
+                        String.class, breakoutId, sessionId, user);
+            if (breakoutId != null && !breakoutId.isBlank() && assignedRooms.isEmpty())
+                throw new ResponseStatusException(FORBIDDEN, "Learner is not assigned to this breakout room");
+            if (!assignedRooms.isEmpty()) targetRoom = assignedRooms.getFirst();
+        }
         if (livekitUrl.isBlank() || livekitApiKey.isBlank() || livekitApiSecret.isBlank())
             throw new ResponseStatusException(SERVICE_UNAVAILABLE, "LiveKit is not configured");
         Instant now = Instant.now();
         jdbc.update("MERGE INTO SCHOOL_ONLINE_PARTICIPANTS p USING (SELECT ? SESSION_ID, ? USER_SUBJECT FROM DUAL) s ON (p.SESSION_ID=s.SESSION_ID AND p.USER_SUBJECT=s.USER_SUBJECT) WHEN MATCHED THEN UPDATE SET p.DURATION_SECONDS=NVL(p.DURATION_SECONDS,0)+CASE WHEN p.LEFT_AT IS NULL THEN GREATEST(0,ROUND((CAST(SYSTIMESTAMP AS DATE)-CAST(p.JOINED_AT AS DATE))*86400)) ELSE 0 END,p.MEMBER_ROLE=?,p.JOINED_AT=?,p.LEFT_AT=NULL WHEN NOT MATCHED THEN INSERT (ID,SESSION_ID,USER_SUBJECT,MEMBER_ROLE,JOINED_AT,LEFT_AT,DURATION_SECONDS) VALUES (?,?,?,?,?,NULL,0)",
                 sessionId, user, role, Timestamp.from(now), UUID.randomUUID().toString(), sessionId, user, role, Timestamp.from(now));
-        return new JoinResponse(livekitUrl, createToken(user, role, session.roomName()), session.roomName(), now.plusSeconds(600));
+        return new JoinResponse(livekitUrl, createToken(user, role, targetRoom), targetRoom, now.plusSeconds(600));
     }
 
     @PostMapping("/online-sessions/{sessionId}/leave")
@@ -274,6 +371,10 @@ public class OnlineClassController {
         return new Page<>(content, page, size, total, pages, page == 0, page + 1 >= pages);
     }
     public record Page<T>(List<T> content, int page, int size, long totalElements, long totalPages, boolean first, boolean last) {}
+    public record BreakoutRequest(@NotBlank @Size(max=120) String title) {}
+    public record BreakoutMembersRequest(@NotNull @Size(max=100) List<@NotBlank String> learnerSubjects) {}
+    public record BreakoutView(String id, String title, String roomName, List<String> learnerSubjects) {}
+    private record BreakoutBase(String id, String title, String roomName) {}
     public record JoinResponse(String serverUrl, String token, String roomName, Instant tokenExpiresAt) {}
     public record ParticipantView(String userSubject, String role, Instant joinedAt, Instant leftAt, long durationSeconds) {}
 }
