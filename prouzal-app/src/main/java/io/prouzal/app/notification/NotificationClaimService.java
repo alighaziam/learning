@@ -34,6 +34,6 @@ public class NotificationClaimService {
 
     @Transactional
     public void markFailed(String id, String reason, Instant retryAt, Instant now) {
-        notifications.findById(id).ifPresent(notification -> notification.markFailed(reason, retryAt, now));
+        notifications.findById(id).ifPresent(notification -> notification.markFailed(reason, retryAt));
     }
 }
