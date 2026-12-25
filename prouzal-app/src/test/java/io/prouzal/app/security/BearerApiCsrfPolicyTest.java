@@ -4,11 +4,8 @@ import io.prouzal.identity.infrastructure.security.ResourceServerSecurityConfigu
 import io.prouzal.users.application.UserProfileService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.SpringBootConfiguration;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -23,8 +20,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(classes = BearerApiCsrfPolicyTest.TestApplication.class)
-@AutoConfigureMockMvc
+@WebMvcTest(controllers = BearerApiCsrfPolicyTest.ProbeController.class)
+@Import({ResourceServerSecurityConfiguration.class, BearerApiCsrfPolicyTest.MockBeans.class})
 @ActiveProfiles("security-test")
 class BearerApiCsrfPolicyTest {
     @Autowired MockMvc mvc;
@@ -51,11 +48,6 @@ class BearerApiCsrfPolicyTest {
                         .content("{}"))
                 .andExpect(status().isForbidden());
     }
-
-    @SpringBootConfiguration
-    @EnableAutoConfiguration
-    @Import({ResourceServerSecurityConfiguration.class, ProbeController.class, MockBeans.class})
-    static class TestApplication {}
 
     @RestController
     static class ProbeController {
