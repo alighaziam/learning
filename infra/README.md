@@ -124,9 +124,10 @@ and password-reset flows.
 The imported local realm config disables Direct Access Grants for
 `prouzal-web`. For an existing realm, update that client's settings manually:
 enable Standard Flow, disable Direct Access Grants, keep PKCE method S256, and
-register the exact frontend redirect URI and web origin. The local realm import
-allows only localhost:4200 and 127.0.0.1:4200; production deployments must
-register their real HTTPS origin and callback/logout redirect URIs in Keycloak
+register the exact frontend redirect URI, web origin, and post-logout redirect
+URI. The local realm import sets the post-logout redirect allowlist and allows
+only localhost:4200 and 127.0.0.1:4200; production deployments must register
+their real HTTPS origin and callback/logout redirect URIs in Keycloak
 and configure `OIDC_ISSUER_URI` to the same realm issuer. Do not use wildcard
 production redirects or expose Keycloak over plain HTTP. The sample realm's
 `sslRequired: none`, localhost callbacks, and Compose start-dev mode are
