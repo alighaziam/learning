@@ -16,6 +16,25 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      oracle:
+        image: gvenzl/oracle-free:23-slim
+        env:
+          ORACLE_PASSWORD: oracle-admin-password
+          APP_USER: prouzal
+          APP_USER_PASSWORD: prouzal-ci-password
+        ports:
+          - 1521:1521
+        options: >-
+          --health-cmd "healthcheck.sh"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 30
+          --health-start-period 60s
+    env:
+      DB_URL: jdbc:oracle:thin:@//localhost:1521/FREEPDB1
+      DB_USERNAME: prouzal
+      DB_PASSWORD: prouzal-ci-password
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -27,5 +46,5 @@ jobs:
           java-version: "25"
           cache: maven
 
-      - name: Verify Maven reactor
+      - name: Verify Maven reactor and Oracle migrations
         run: mvn --batch-mode --no-transfer-progress verify
