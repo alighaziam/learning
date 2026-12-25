@@ -12,6 +12,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,6 +27,7 @@ import static org.springframework.security.test.web.servlet.result.MockMvcResult
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
 @SpringJUnitConfig(BearerApiCsrfPolicyTest.TestConfig.class)
+@WebAppConfiguration
 @ActiveProfiles("security-test")
 class BearerApiCsrfPolicyTest {
     @Autowired MockMvc mvc;
