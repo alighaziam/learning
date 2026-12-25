@@ -5,14 +5,13 @@ import io.prouzal.notification.infrastructure.persistence.entity.NotificationEnt
 import io.prouzal.notification.infrastructure.persistence.repository.NotificationRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 @Service
 public class NotificationInboxService {
@@ -32,7 +31,7 @@ public class NotificationInboxService {
     public NotificationPage list(String recipientSubject, int page, int size, boolean unreadOnly) {
         requireSubject(recipientSubject);
         if (page < 0 || size < 1 || size > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid page or size");
+            throw new IllegalArgumentException("Invalid page or size");
         }
         var pageable = PageRequest.of(page, size,
                 Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id")));
@@ -49,10 +48,10 @@ public class NotificationInboxService {
     public NotificationItem markRead(String id, String recipientSubject) {
         requireSubject(recipientSubject);
         var notification = notifications.findByIdAndRecipientSubject(id, recipientSubject)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+                .orElseThrow(NoSuchElementException::new);
         if (notification.getStatus() != NotificationStatus.SENT
                 && notification.getStatus() != NotificationStatus.READ) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Notification is not available to read");
+            throw new IllegalStateException("Notification is not available to read");
         }
         notification.markRead(clock.instant());
         return item(notification);
@@ -66,7 +65,7 @@ public class NotificationInboxService {
 
     private static void requireSubject(String subject) {
         if (subject == null || subject.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            throw new IllegalArgumentException("Recipient subject is required");
         }
     }
 
