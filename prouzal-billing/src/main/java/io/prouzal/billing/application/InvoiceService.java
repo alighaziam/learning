@@ -6,9 +6,6 @@ import io.prouzal.billing.infrastructure.persistence.entity.InvoiceEntity;
 import io.prouzal.billing.infrastructure.persistence.repository.InvoiceRepository;
 import io.prouzal.billing.infrastructure.persistence.specification.InvoiceSpecifications;
 import io.prouzal.kernel.outbox.OutboxService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.Map;
 import org.springframework.data.domain.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -22,7 +19,6 @@ import java.util.Set;
 @Transactional
 public class InvoiceService {
  private static final Set<String> SORT_FIELDS=Set.of("createdAt","updatedAt","amount","status","invoiceNumber");
- private static final ObjectMapper EVENT_MAPPER = new ObjectMapper();
  private final InvoiceRepository invoices; private final Clock clock; private final OutboxService outbox;
  @Autowired
  public InvoiceService(InvoiceRepository invoices,OutboxService outbox){this(invoices,Clock.systemUTC(),outbox);}
@@ -43,13 +39,28 @@ public class InvoiceService {
  }
  private void recordEvent(InvoiceEntity invoice,String eventType){
   if(outbox==null)return;
-  try {
-   String payload=EVENT_MAPPER.writeValueAsString(Map.of("invoiceId",invoice.getId(),
-    "courseId",invoice.getCourseId(),"amount",invoice.getAmount().toPlainString(),"currency",invoice.getCurrency()));
-   outbox.append("INVOICE",invoice.getId(),eventType,payload);
-  } catch(JsonProcessingException exception) {
-   throw new IllegalStateException("Could not serialize invoice outbox event",exception);
+  String payload="{\\"invoiceId\\":"+jsonString(invoice.getId())
+   +",\\"courseId\\":"+jsonString(invoice.getCourseId())
+   +",\\"amount\\":"+jsonString(invoice.getAmount().toPlainString())
+   +",\\"currency\\":"+jsonString(invoice.getCurrency())+"}";
+  outbox.append("INVOICE",invoice.getId(),eventType,payload);
+ }
+ private static String jsonString(String value){
+  StringBuilder escaped=new StringBuilder("\\\"");
+  for(int i=0;i<value.length();i++){
+   char ch=value.charAt(i);
+   switch(ch){
+    case '\\\"' -> escaped.append("\\\\\\\"");
+    case '\\\\' -> escaped.append("\\\\\\\\");
+    case '\\b' -> escaped.append("\\\\b");
+    case '\\f' -> escaped.append("\\\\f");
+    case '\\n' -> escaped.append("\\\\n");
+    case '\\r' -> escaped.append("\\\\r");
+    case '\\t' -> escaped.append("\\\\t");
+    default -> {if(ch<0x20)escaped.append(String.format("\\\\u%04x",(int)ch));else escaped.append(ch);}
+   }
   }
+  return escaped.append('\\\"').toString();
  }
  @Transactional(readOnly=true)
  public Page<InvoiceResponse> mine(String learner,String query,InvoiceStatus status,int page,int size,String sort,String direction){
