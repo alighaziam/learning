@@ -13,7 +13,10 @@ public class SecurityContextCurrentIdentityProvider implements CurrentIdentityPr
     @Override
     public AuthenticatedIdentity currentIdentity() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication)) {
+        if (!(authentication instanceof JwtAuthenticationToken jwtAuthentication)
+                || !authentication.isAuthenticated()
+                || jwtAuthentication.getToken().getSubject() == null
+                || jwtAuthentication.getToken().getSubject().isBlank()) {
             throw new IllegalStateException("A validated OIDC access token is required");
         }
 
