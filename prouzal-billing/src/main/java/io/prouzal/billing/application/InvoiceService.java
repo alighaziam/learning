@@ -37,7 +37,34 @@ public class InvoiceService {
   InvoiceEntity invoice=invoices.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
   invoice.voidInvoice(Instant.now(clock));recordEvent(invoice,"invoice.voided");return InvoiceResponse.from(invoice);
  }
- private void recordEvent(InvoiceEntity invoice,String eventType){if(outbox!=null)outbox.append("INVOICE",invoice.getId(),eventType,"{\"invoiceId\":\""+invoice.getId()+"\",\"courseId\":\""+invoice.getCourseId()+"\",\"amount\":\""+invoice.getAmount()+"\",\"currency\":\""+invoice.getCurrency()+"\"}");}
+ private void recordEvent(InvoiceEntity invoice,String eventType){
+  if(outbox==null)return;
+  String payload="{\"invoiceId\":"+jsonString(invoice.getId())
+   +",\"courseId\":"+jsonString(invoice.getCourseId())
+   +",\"amount\":"+jsonString(invoice.getAmount().toPlainString())
+   +",\"currency\":"+jsonString(invoice.getCurrency())+"}";
+  outbox.append("INVOICE",invoice.getId(),eventType,payload);
+ }
+ private static String jsonString(String value){
+  StringBuilder escaped=new StringBuilder("\"");
+  for(int i=0;i<value.length();i++){
+   char ch=value.charAt(i);
+   switch((int)ch){
+    case 34 -> escaped.append("\\\"");
+    case 92 -> escaped.append("\\\\");
+    case 8 -> escaped.append("\\b");
+    case 12 -> escaped.append("\\f");
+    case 10 -> escaped.append("\\n");
+    case 13 -> escaped.append("\\r");
+    case 9 -> escaped.append("\\t");
+    default -> {
+     if(ch<0x20)escaped.append("\\").append("u").append(String.format("%04x",(int)ch));
+     else escaped.append(ch);
+    }
+   }
+  }
+  return escaped.append('"').toString();
+ }
  @Transactional(readOnly=true)
  public Page<InvoiceResponse> mine(String learner,String query,InvoiceStatus status,int page,int size,String sort,String direction){
   if(page<0||size<1||size>100)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid page or size");
