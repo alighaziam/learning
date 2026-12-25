@@ -39,6 +39,7 @@ public class ResourceServerSecurityConfiguration {
                 // Exempt only the API namespace from CSRF; retain the framework defaults elsewhere.
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/api/v1/certificates/verify/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().access((authentication, context) -> {
                             var principal = authentication.get();
