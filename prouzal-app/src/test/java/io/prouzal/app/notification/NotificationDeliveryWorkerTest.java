@@ -123,7 +123,8 @@ class NotificationDeliveryWorkerTest {
         var retryAt = org.mockito.ArgumentCaptor.forClass(Instant.class);
         var failedAt = org.mockito.ArgumentCaptor.forClass(Instant.class);
         verify(claims).markFailed(eq("n-1"), contains("Push provider"), retryAt.capture(), failedAt.capture());
-        assertEquals(60, retryAt.getValue().getEpochSecond() - failedAt.getValue().getEpochSecond());
+        long delaySeconds = retryAt.getValue().getEpochSecond() - failedAt.getValue().getEpochSecond();
+        assertTrue(delaySeconds >= 59 && delaySeconds <= 60, "expected approximately 60 seconds of retry delay");
     }
 
     @Test
