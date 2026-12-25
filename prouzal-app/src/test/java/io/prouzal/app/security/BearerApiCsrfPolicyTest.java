@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -17,8 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = BearerApiCsrfPolicyTest.ProbeController.class)
 @Import({ResourceServerSecurityConfiguration.class, BearerApiCsrfPolicyTest.MockBeans.class})
@@ -56,6 +57,7 @@ class BearerApiCsrfPolicyTest {
     }
 
     @TestConfiguration(proxyBeanMethods = false)
+    @EnableWebSecurity
     static class MockBeans {
         @Bean UserProfileService userProfileService() { return mock(UserProfileService.class); }
         @Bean JwtDecoder jwtDecoder() { return mock(JwtDecoder.class); }
