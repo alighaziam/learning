@@ -39,6 +39,15 @@ class BearerApiCsrfPolicyTest {
     }
 
     @Test
+    void keepsCsrfProtectionEnabledForNonApiPostRequests() throws Exception {
+        mvc.perform(post("/non-api/security-probe")
+                        .with(jwt().jwt(token -> token.subject("learner-1")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void rejectsInactiveLocalAccountsEvenWithAValidJwt() throws Exception {
         when(profiles.canAccess("suspended-user")).thenReturn(false);
 
