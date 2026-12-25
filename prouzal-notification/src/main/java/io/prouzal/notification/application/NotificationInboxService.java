@@ -35,7 +35,7 @@ public class NotificationInboxService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid page or size");
         }
         var pageable = PageRequest.of(page, size,
-                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.ASC, "id")));
         var result = unreadOnly
                 ? notifications.findByRecipientSubjectAndStatusOrderByCreatedAtDesc(
                         recipientSubject, NotificationStatus.SENT, pageable)
