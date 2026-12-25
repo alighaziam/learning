@@ -29,6 +29,16 @@ public class ClassGradebookController {
         this.assessments = assessments;
     }
 
+    @PutMapping("/assessment-attempts/{attemptId}/grade")
+    public io.prouzal.assessment.api.dto.AttemptResponse gradeAssessmentAttempt(@PathVariable String classId, @PathVariable String attemptId, @jakarta.validation.Valid @RequestBody io.prouzal.assessment.api.dto.GradeAttemptRequest request, JwtAuthenticationToken authentication) {
+        validateId(classId);
+        String teacher = authentication == null ? null : authentication.getToken().getSubject();
+        if (teacher == null || teacher.isBlank()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        Integer authorized = jdbc.queryForObject("SELECT COUNT(*) FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=ass.COURSE_ID AND cc.CLASSROOM_ID=? JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=a.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' WHERE a.ID=? AND a.STATUS='AWAITING_REVIEW'", Integer.class, classId, teacher, attemptId);
+        if (authorized == null || authorized == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return assessments.gradeAttempt(attemptId, request);
+    }
+
     @GetMapping
     public GradebookPage getGradebook(@PathVariable String classId,
                                       @RequestParam(required = false) String q,

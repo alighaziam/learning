@@ -15,6 +15,7 @@ public class AdminAssessmentController {
  @PostMapping("/courses/{courseId}") @ResponseStatus(HttpStatus.CREATED) public AssessmentResponse create(@PathVariable String courseId,@Valid @RequestBody AssessmentRequest request){return service.create(courseId,request);}
  @PutMapping("/{id}") public AssessmentResponse update(@PathVariable String id,@Valid @RequestBody AssessmentRequest request){return service.update(id,request);}
  @PostMapping("/{id}/publish") public AssessmentResponse publish(@PathVariable String id){return service.publish(id);}
+ @PutMapping("/attempts/{attemptId}/grade") public AttemptResponse gradeAttempt(@PathVariable String attemptId,@Valid @RequestBody GradeAttemptRequest request){return service.gradeAttempt(attemptId,request);}
  @DeleteMapping("/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void archive(@PathVariable String id){service.archive(id);}
  @GetMapping("/{id}/questions") public QuestionPageResponse questions(@PathVariable String id,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="order") String sort,@RequestParam(defaultValue="ASC") Sort.Direction direction){return service.questions(id,page,size,sort,direction);}
  @PostMapping("/{id}/questions") @ResponseStatus(HttpStatus.CREATED) public QuestionResponse createQuestion(@PathVariable String id,@Valid @RequestBody QuestionRequest request){return service.createQuestion(id,request);}
