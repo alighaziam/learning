@@ -111,7 +111,7 @@ class NotificationDeliveryWorkerTest {
         worker("no-reply@example.test").deliverBatch();
 
         verify(sender, never()).send(any(SimpleMailMessage.class));
-        verify(claims).markFailed(eq("n-1"), contains("Json"), any(Instant.class), any(Instant.class));
+        verify(claims).markFailed(eq("n-1"), contains("Unexpected character"), any(Instant.class), any(Instant.class));
     }
 
     @Test
