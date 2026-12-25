@@ -16,6 +16,7 @@ import { TeacherAttendanceComponent } from './pages/teacher-attendance.component
 import { TeacherGradebookComponent } from './pages/teacher-gradebook.component';
 import { MyGradebookComponent } from './pages/my-gradebook.component';
 import { MyProgressComponent } from './pages/my-progress.component';
+import { MyCertificatesComponent } from './pages/my-certificates.component';
 import { MyAttendanceComponent } from './pages/my-attendance.component';
 import { OnlineClassComponent } from './pages/online-class.component';
 import { MyNotificationsComponent } from './pages/my-notifications.component';
@@ -26,6 +27,7 @@ const protectedRoutes: Routes = [
   { path: 'my-assessments', component: MyAssessmentsComponent, title: 'آزمون‌های من | پروزال' },
   { path: 'my-gradebook', component: MyGradebookComponent, title: 'کارنامه من | پروزال' },
   { path: 'my-progress', component: MyProgressComponent, title: 'پیشرفت یادگیری من | پروزال' },
+  { path: 'my-certificates', component: MyCertificatesComponent, title: 'گواهی‌های من | پروزال' },
   { path: 'my-attendance', component: MyAttendanceComponent, title: 'حضور و غیاب من | پروزال' },
   { path: 'my-notifications', component: MyNotificationsComponent, title: 'اعلان‌های من | پروزال' },
   { path: 'online-class', component: OnlineClassComponent, title: 'کلاس آنلاین | پروزال' },
