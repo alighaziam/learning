@@ -46,21 +46,24 @@ public class InvoiceService {
   outbox.append("INVOICE",invoice.getId(),eventType,payload);
  }
  private static String jsonString(String value){
-  StringBuilder escaped=new StringBuilder("\\\"");
+  StringBuilder escaped=new StringBuilder("\"");
   for(int i=0;i<value.length();i++){
    char ch=value.charAt(i);
-   switch(ch){
-    case '\\\"' -> escaped.append("\\\\\\\"");
-    case '\\\\' -> escaped.append("\\\\\\\\");
-    case '\\b' -> escaped.append("\\\\b");
-    case '\\f' -> escaped.append("\\\\f");
-    case '\\n' -> escaped.append("\\\\n");
-    case '\\r' -> escaped.append("\\\\r");
-    case '\\t' -> escaped.append("\\\\t");
-    default -> {if(ch<0x20)escaped.append(String.format("\\\\u%04x",(int)ch));else escaped.append(ch);}
+   switch((int)ch){
+    case 34 -> escaped.append("\\\"");
+    case 92 -> escaped.append("\\\\");
+    case 8 -> escaped.append("\\b");
+    case 12 -> escaped.append("\\f");
+    case 10 -> escaped.append("\\n");
+    case 13 -> escaped.append("\\r");
+    case 9 -> escaped.append("\\t");
+    default -> {
+     if(ch<0x20)escaped.append("\\").append("u").append(String.format("%04x",(int)ch));
+     else escaped.append(ch);
+    }
    }
   }
-  return escaped.append('\\\"').toString();
+  return escaped.append('"').toString();
  }
  @Transactional(readOnly=true)
  public Page<InvoiceResponse> mine(String learner,String query,InvoiceStatus status,int page,int size,String sort,String direction){
