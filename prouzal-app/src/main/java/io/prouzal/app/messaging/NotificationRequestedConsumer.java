@@ -1,29 +1,28 @@
 package io.prouzal.app.messaging;
 
-import java.io.IOException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.prouzal.app.messaging.inbox.ProcessedMessageEntity;
 import io.prouzal.app.messaging.inbox.ProcessedMessageRepository;
-import io.prouzal.notification.infrastructure.persistence.repository.NotificationRepository;
+import io.prouzal.notification.application.NotificationCommandService;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.time.Instant;
+import java.util.NoSuchElementException;
 
 @Component
 public class NotificationRequestedConsumer {
     private final ObjectMapper mapper;
     private final ProcessedMessageRepository processedMessages;
-    private final NotificationRepository notifications;
+    private final NotificationCommandService notifications;
 
-    public NotificationRequestedConsumer(
-            ObjectMapper mapper,
-            ProcessedMessageRepository processedMessages,
-            NotificationRepository notifications) {
+    public NotificationRequestedConsumer(ObjectMapper mapper, ProcessedMessageRepository processedMessages,
+                                          NotificationCommandService notifications) {
         this.mapper = mapper;
         this.processedMessages = processedMessages;
         this.notifications = notifications;
@@ -38,9 +37,7 @@ public class NotificationRequestedConsumer {
             throw new AmqpRejectAndDontRequeueException("Invalid notification event headers");
         }
 
-        if (processedMessages.existsById(eventId)) {
-            return;
-        }
+        if (processedMessages.existsById(eventId)) return;
 
         final JsonNode event;
         try {
@@ -55,14 +52,15 @@ public class NotificationRequestedConsumer {
         String template = text(event, "templateKey");
         String payload = text(event, "payload");
 
-        var notification = notifications.findById(notificationId)
-                .orElseThrow(() -> new AmqpRejectAndDontRequeueException(
-                        "Notification row is missing for event " + eventId));
-
-        if (!notification.getRecipientSubject().equals(recipient)
-                || !notification.getChannel().equals(channel)
-                || !notification.getTemplateKey().equals(template)
-                || !notification.getPayload().equals(payload)) {
+        final boolean matches;
+        try {
+            matches = notifications.matchesPersistedNotification(
+                    notificationId, recipient, channel, template, payload);
+        } catch (NoSuchElementException ex) {
+            throw new AmqpRejectAndDontRequeueException(
+                    "Notification row is missing for event " + eventId, ex);
+        }
+        if (!matches) {
             throw new AmqpRejectAndDontRequeueException(
                     "Notification event does not match its persisted notification");
         }
