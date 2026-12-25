@@ -115,4 +115,18 @@ class LearnerAssessmentControllerTest {
         return new AttemptResponse(id, "assessment-1", AttemptStatus.IN_PROGRESS,
                 Instant.parse("2026-01-02T00:00:00Z"), null, 0, 10, 0, null, 0);
     }
+
+    @Test
+    void exposesManualGradingFeedbackOnlyThroughOwnedAttemptReview() {
+        var expected=new io.prouzal.assessment.api.dto.AttemptReviewResponse("attempt-1","assessment-1",
+                AttemptStatus.SUBMITTED,8,10,80,true,List.of(
+                new io.prouzal.assessment.api.dto.EssayAnswerReview("question-1","Explain polymorphism",10,
+                        "A common interface",8,"Good explanation")));
+        when(service.learnerReviewAttempt("attempt-1")).thenReturn(expected);
+
+        assertThat(controller.review("attempt-1")).isSameAs(expected);
+
+        verify(service).learnerReviewAttempt("attempt-1");
+        verifyNoMoreInteractions(service);
+    }
 }

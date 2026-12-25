@@ -63,4 +63,33 @@ class ClassGradebookControllerTest {
         Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").subject(subject).build();
         return new JwtAuthenticationToken(jwt);
     }
+
+    @Test
+    void gradesOnlyAttemptsInTheTeachersOwnClassroomAndRoster() {
+        String classId="9f3f2a2a-0c1e-4e56-9c2a-0a0c1a0c1a0c";
+        var request=new io.prouzal.assessment.api.dto.GradeAttemptRequest(java.util.List.of(
+                new io.prouzal.assessment.api.dto.EssayGradeRequest("question-1",8,"Clear explanation")));
+        var expected=new io.prouzal.assessment.api.dto.AttemptResponse("attempt-1","assessment-1",
+                io.prouzal.assessment.domain.model.AttemptStatus.SUBMITTED,
+                java.time.Instant.parse("2026-01-01T00:00:00Z"),
+                java.time.Instant.parse("2026-01-01T01:00:00Z"),8,10,80,true,1);
+        when(jdbc.queryForObject(anyString(),eq(Integer.class),any(Object[].class))).thenReturn(1);
+        when(assessments.gradeAttempt("attempt-1",request)).thenReturn(expected);
+
+        assertEquals(expected,controller.gradeAssessmentAttempt(classId,"attempt-1",request,authentication("teacher-1")));
+
+        verify(jdbc).queryForObject(contains("AWAITING_REVIEW"),eq(Integer.class),eq(classId),eq("teacher-1"),eq("attempt-1"));
+        verify(assessments).gradeAttempt("attempt-1",request);
+    }
+
+    @Test
+    void hidesAttemptsOutsideTheTeachersClassroomFromManualGrading() {
+        when(jdbc.queryForObject(anyString(),eq(Integer.class),any(Object[].class))).thenReturn(0);
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->controller.gradeAssessmentAttempt(
+                "9f3f2a2a-0c1e-4e56-9c2a-0a0c1a0c1a0c","attempt-foreign",
+                new io.prouzal.assessment.api.dto.GradeAttemptRequest(java.util.List.of(
+                        new io.prouzal.assessment.api.dto.EssayGradeRequest("question-1",1,null))),
+                authentication("teacher-1"))).getStatusCode().value());
+        verifyNoInteractions(assessments);
+    }
 }
