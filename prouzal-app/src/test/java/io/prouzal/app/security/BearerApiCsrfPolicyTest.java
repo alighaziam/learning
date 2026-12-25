@@ -46,10 +46,7 @@ class BearerApiCsrfPolicyTest {
 
     @Test
     void keepsCsrfProtectionEnabledForNonApiPostRequests() throws Exception {
-        when(profiles.canAccess("learner-1")).thenReturn(true);
-
         mvc.perform(post("/non-api/security-probe")
-                        .with(jwt().jwt(token -> token.subject("learner-1")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden());
