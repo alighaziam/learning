@@ -21,7 +21,7 @@ class OracleHibernateSchemaValidationIntegrationTest {
     void startsApplicationWithOracleSchemaValidatedByHibernate() {
         MigrationInfo[] applied = flyway.info().applied();
 
-        assertThat(applied).hasSize(25);
+        assertThat(applied).hasSize(26);
         assertThat(applied)
                 .extracting(MigrationInfo::getState)
                 .containsOnly(MigrationState.SUCCESS);
