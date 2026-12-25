@@ -70,6 +70,11 @@ public class LessonCatalogService {
     }
 
     @Transactional(readOnly = true)
+    public LessonPageResponse searchPublished(String courseId, String q, int page, int size) {
+        return search(courseId, q, LessonStatus.PUBLISHED, page, size, "order", Sort.Direction.ASC);
+    }
+
+    @Transactional(readOnly = true)
     public LessonResponse get(String courseId, String id) {
         return response(find(courseId, id));
     }
@@ -174,8 +179,7 @@ public class LessonCatalogService {
         if (outbox == null) {
             return;
         }
-        String payload = "{}";
-        outbox.append("LESSON", lesson.getId(), eventType, payload);
+        outbox.append("LESSON", lesson.getId(), eventType, "{}");
     }
 
     private void requireCourse(String id) {
