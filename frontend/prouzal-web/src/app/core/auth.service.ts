@@ -18,6 +18,11 @@ export class AuthService {
 
   async init(): Promise<void> {
     try {
+      sessionStorage.removeItem('prouzal-session');
+    } catch {
+      // Ignore storage restrictions; the new adapter never persists application tokens.
+    }
+    try {
       await this.keycloak.init({
         onLoad: 'check-sso',
         pkceMethod: 'S256',
