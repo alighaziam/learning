@@ -1,7 +1,7 @@
 package io.prouzal.app.homework;
 
 import io.prouzal.catalog.application.CourseCatalogService;
-import io.prouzal.app.notification.NotificationCommandService;
+import io.prouzal.notification.application.NotificationCommandService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;

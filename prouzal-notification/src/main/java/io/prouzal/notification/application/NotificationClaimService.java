@@ -1,4 +1,4 @@
-package io.prouzal.app.notification;
+package io.prouzal.notification.application;
 
 import io.prouzal.notification.infrastructure.persistence.repository.NotificationRepository;
 import org.springframework.data.domain.PageRequest;
@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class NotificationClaimService {
@@ -16,7 +17,7 @@ public class NotificationClaimService {
     }
 
     @Transactional
-    public java.util.List<NotificationDeliveryTask> claimBatch(Instant now, int limit) {
+    public List<NotificationDeliveryTask> claimBatch(Instant now, int limit) {
         notifications.recoverStaleClaims(now.minusSeconds(300), now);
         var due = notifications.lockDue(now, PageRequest.of(0, Math.min(Math.max(limit, 1), 50)));
         return due.stream().map(notification -> {

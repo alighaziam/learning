@@ -3,6 +3,8 @@ package io.prouzal.app.notification;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.prouzal.users.application.UserProfileService;
+import io.prouzal.notification.application.NotificationClaimService;
+import io.prouzal.notification.application.NotificationDeliveryTask;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;

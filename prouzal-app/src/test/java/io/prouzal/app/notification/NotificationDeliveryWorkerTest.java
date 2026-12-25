@@ -1,6 +1,8 @@
 package io.prouzal.app.notification;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.prouzal.notification.application.NotificationClaimService;
+import io.prouzal.notification.application.NotificationDeliveryTask;
 import io.prouzal.users.application.UserProfileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
