@@ -1,14 +1,9 @@
 package io.prouzal.app.media;
 
 import io.prouzal.catalog.application.CourseCatalogService;
-import io.prouzal.content.domain.model.LessonStatus;
-import io.prouzal.content.infrastructure.persistence.repository.LessonRepository;
-import io.prouzal.content.infrastructure.persistence.specification.LessonSpecifications;
+import io.prouzal.content.application.LessonCatalogService;
 import io.prouzal.learning.application.EnrollmentAccessService;
 import org.springframework.core.io.Resource;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -27,11 +22,11 @@ public class LearnerLessonController {
     private static final String NAME_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webm|awebm|mp4)";
     private final EnrollmentAccessService enrollments;
     private final CourseCatalogService courses;
-    private final LessonRepository lessons;
+    private final LessonCatalogService lessons;
     private final LessonMediaStorage storage;
 
     public LearnerLessonController(EnrollmentAccessService enrollments, CourseCatalogService courses,
-                                   LessonRepository lessons, LessonMediaStorage storage) {
+                                   LessonCatalogService lessons, LessonMediaStorage storage) {
         this.enrollments = enrollments;
         this.courses = courses;
         this.lessons = lessons;
@@ -47,12 +42,10 @@ public class LearnerLessonController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page must be >= 0 and size between 1 and 100");
         if (q != null && q.length() > 100)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "q must be at most 100 characters");
-        Page<io.prouzal.content.infrastructure.persistence.entity.LessonEntity> result = lessons.findAll(
-                LessonSpecifications.matching(courseId, q, LessonStatus.PUBLISHED),
-                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "order").and(Sort.by("id"))));
-        return new LessonPage(result.getContent().stream()
-                .map(lesson -> new Lesson(lesson.getId(), lesson.getTitle(), lesson.getSummary(), lesson.getBody(), lesson.getOrder())).toList(),
-                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+        var result = lessons.searchPublished(courseId, q, page, size);
+        return new LessonPage(result.items().stream()
+                .map(lesson -> new Lesson(lesson.id(), lesson.title(), lesson.summary(), lesson.body(), lesson.order())).toList(),
+                result.page(), result.size(), result.totalElements(), result.totalPages());
     }
 
     @GetMapping("/{lessonId}/media")
@@ -80,8 +73,7 @@ public class LearnerLessonController {
     private void requirePublishedLesson(String courseId, String lessonId, JwtAuthenticationToken authentication) {
         requireCourse(courseId, authentication);
         try { UUID.fromString(lessonId); } catch (IllegalArgumentException exception) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
-        if (lessons.findByIdAndCourseId(lessonId, courseId)
-                .filter(lesson -> lesson.getStatus() == LessonStatus.PUBLISHED).isEmpty())
+        if (!lessons.isPublished(courseId, lessonId))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
