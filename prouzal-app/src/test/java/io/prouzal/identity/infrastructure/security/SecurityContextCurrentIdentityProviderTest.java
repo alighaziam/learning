@@ -51,20 +51,43 @@ class SecurityContextCurrentIdentityProviderTest {
                 .hasMessageContaining("validated OIDC access token");
     }
 
+    @Test
+    void rejectsJwtAuthenticationThatIsNotAuthenticated() {
+        JwtAuthenticationToken authentication = new JwtAuthenticationToken(
+                jwt("user-789", "person@example.org", "A Person", "person"));
+        authentication.setAuthenticated(false);
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        assertThatThrownBy(provider::currentIdentity)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("validated OIDC access token");
+    }
+
+    @Test
+    void rejectsJwtWithoutSubject() {
+        authenticate(jwt(null, "person@example.org", "A Person", "person"));
+
+        assertThatThrownBy(provider::currentIdentity)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("validated OIDC access token");
+    }
+
     private void authenticate(Jwt jwt) {
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
     }
 
     private Jwt jwt(String subject, String email, String name, String username) {
         Instant now = Instant.now();
-        return Jwt.withTokenValue("test-token")
+        var builder = Jwt.withTokenValue("test-token")
                 .header("alg", "none")
-                .subject(subject)
                 .claim("email", email)
                 .claim("name", name)
                 .claim("preferred_username", username)
                 .issuedAt(now.minusSeconds(1))
-                .expiresAt(now.plusSeconds(60))
-                .build();
+                .expiresAt(now.plusSeconds(60));
+        if (subject != null) {
+            builder.subject(subject);
+        }
+        return builder.build();
     }
 }
