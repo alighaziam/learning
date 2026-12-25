@@ -1,6 +1,9 @@
 package io.prouzal.assessment.infrastructure.persistence.entity;
 import io.prouzal.assessment.domain.model.AttemptStatus;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.NumericBooleanConverter;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.UUID;
 @Entity @Table(name="ASSESSMENT_ATTEMPTS",indexes=@Index(name="IX_ASSESSMENT_ATTEMPT_LEARNER",columnList="LEARNER_SUBJECT,ASSESSMENT_ID"))
@@ -15,7 +18,7 @@ public class AssessmentAttemptEntity {
  @Column(name="EARNED_POINTS") private int earnedPoints;
  @Column(name="TOTAL_POINTS") private int totalPoints;
  @Column(name="SCORE_PERCENT") private int scorePercent;
- @Column(name="PASSED") private Boolean passed;
+ @JdbcTypeCode(Types.NUMERIC) @Convert(converter=NumericBooleanConverter.class) @Column(name="PASSED") private Boolean passed;
  @Version @Column(name="VERSION",nullable=false) private long version;
  protected AssessmentAttemptEntity(){}
  public AssessmentAttemptEntity(String assessmentId,String learnerSubject,Instant now){this(assessmentId,learnerSubject,null,now);}

@@ -1,5 +1,8 @@
 package io.prouzal.learning.infrastructure.persistence.entity;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.NumericBooleanConverter;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.UUID;
 @Entity @Table(name="LEARNING_LESSON_PROGRESS",uniqueConstraints=@UniqueConstraint(name="UK_LEARNING_PROGRESS_ENROLLMENT_LESSON",columnNames={"ENROLLMENT_ID","LESSON_ID"}))
@@ -7,7 +10,7 @@ public class LessonProgressEntity {
  @Id @Column(name="ID",length=36,nullable=false,updatable=false) private String id;
  @Column(name="ENROLLMENT_ID",length=36,nullable=false,updatable=false) private String enrollmentId;
  @Column(name="LESSON_ID",length=100,nullable=false,updatable=false) private String lessonId;
- @Column(name="COMPLETED",nullable=false) private boolean completed;
+ @JdbcTypeCode(Types.NUMERIC) @Convert(converter=NumericBooleanConverter.class) @Column(name="COMPLETED",nullable=false) private boolean completed;
  @Column(name="LAST_POSITION_SECONDS",nullable=false) private long lastPositionSeconds;
  @Column(name="UPDATED_AT",nullable=false) private Instant updatedAt;
  @Version @Column(name="VERSION",nullable=false) private long version;
