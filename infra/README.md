@@ -111,13 +111,30 @@ When provisioned locally, credentials can be kept in the ignored
 starts; Docker Compose does not automatically inject this file into a
 separately launched backend.
 
-The in-app login uses Keycloak direct access grants. Existing realms need that
-setting enabled for the prouzal-web client separately; realm import changes do
-not update them. This password grant is intended for this local setup and does
-not implement interactive authentication flows such as required actions,
-password reset, or OTP enrollment. Access and refresh tokens are kept in
-browser session storage until logout or the browser tab closes. Do not use
-this login flow as a production security design without reviewing these limits.
+## Browser authentication
+
+The Angular application uses Keycloak's OpenID Connect Authorization Code flow
+with PKCE S256 through the official `keycloak-js` adapter. The browser no
+longer collects user passwords or OTP values, calls the token endpoint with a
+password grant, or persists access/refresh tokens in sessionStorage. Tokens
+remain in adapter memory and are refreshed through the adapter before API
+requests. Keycloak hosts credential entry, MFA/OTP prompts, required actions,
+and password-reset flows.
+
+The imported local realm config disables Direct Access Grants for
+`prouzal-web`. For an existing realm, update that client's settings manually:
+enable Standard Flow, disable Direct Access Grants, keep PKCE method S256, and
+register the exact frontend redirect URI and web origin. The local realm import
+allows only localhost:4200 and 127.0.0.1:4200; production deployments must
+register their real HTTPS origin and callback/logout redirect URIs in Keycloak
+and configure `OIDC_ISSUER_URI` to the same realm issuer. Do not use wildcard
+production redirects or expose Keycloak over plain HTTP. The sample realm's
+`sslRequired: none`, localhost callbacks, and Compose start-dev mode are
+local-development settings only.
+
+Existing browser sessions may need to sign in again after this migration.
+The old password-grant client configuration is not compatible with this
+frontend flow until Standard Flow and the registered redirect URIs are enabled.
 
 ## Online classroom (LiveKit)
 
