@@ -41,7 +41,16 @@ public class InvoiceService {
   InvoiceEntity invoice=invoices.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
   invoice.voidInvoice(Instant.now(clock));recordEvent(invoice,"invoice.voided");return InvoiceResponse.from(invoice);
  }
- private void recordEvent(InvoiceEntity invoice,String eventType){if(outbox!=null)outbox.append("INVOICE",invoice.getId(),eventType,"{\"invoiceId\":\""+invoice.getId()+"\",\"courseId\":\""+invoice.getCourseId()+"\",\"amount\":\""+invoice.getAmount()+"\",\"currency\":\""+invoice.getCurrency()+"\"}");}
+ private void recordEvent(InvoiceEntity invoice,String eventType){
+  if(outbox==null)return;
+  try {
+   String payload=EVENT_MAPPER.writeValueAsString(Map.of("invoiceId",invoice.getId(),
+    "courseId",invoice.getCourseId(),"amount",invoice.getAmount().toPlainString(),"currency",invoice.getCurrency()));
+   outbox.append("INVOICE",invoice.getId(),eventType,payload);
+  } catch(JsonProcessingException exception) {
+   throw new IllegalStateException("Could not serialize invoice outbox event",exception);
+  }
+ }
  @Transactional(readOnly=true)
  public Page<InvoiceResponse> mine(String learner,String query,InvoiceStatus status,int page,int size,String sort,String direction){
   if(page<0||size<1||size>100)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid page or size");
