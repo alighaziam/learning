@@ -39,10 +39,10 @@ public class InvoiceService {
  }
  private void recordEvent(InvoiceEntity invoice,String eventType){
   if(outbox==null)return;
-  String payload="{\\"invoiceId\\":"+jsonString(invoice.getId())
-   +",\\"courseId\\":"+jsonString(invoice.getCourseId())
-   +",\\"amount\\":"+jsonString(invoice.getAmount().toPlainString())
-   +",\\"currency\\":"+jsonString(invoice.getCurrency())+"}";
+  String payload="{\"invoiceId\":"+jsonString(invoice.getId())
+   +",\"courseId\":"+jsonString(invoice.getCourseId())
+   +",\"amount\":"+jsonString(invoice.getAmount().toPlainString())
+   +",\"currency\":"+jsonString(invoice.getCurrency())+"}";
   outbox.append("INVOICE",invoice.getId(),eventType,payload);
  }
  private static String jsonString(String value){
