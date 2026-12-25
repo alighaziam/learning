@@ -2,6 +2,7 @@ package io.prouzal.app.homework;
 
 import io.prouzal.learning.application.EnrollmentAccessService;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -161,16 +162,19 @@ public class HomeworkAttachmentController {
                 (row, n) -> new AttachmentData(row.getString(1), row.getString(2), row.getBytes(3)), homeworkId, learner)
                 .stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(data.contentType()))
+                .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
                         .filename(data.fileName(), StandardCharsets.UTF_8).build().toString())
+                .header("X-Content-Type-Options", "nosniff")
                 .body(data.bytes());
     }
 
     private AttachmentMetadata metadata(String homeworkId, String learner) {
-        return jdbc.queryForObject("SELECT ID,HOMEWORK_ID,LEARNER_SUBJECT,FILE_NAME,CONTENT_TYPE,FILE_SIZE,UPLOADED_AT " +
+        return jdbc.query("SELECT ID,HOMEWORK_ID,LEARNER_SUBJECT,FILE_NAME,CONTENT_TYPE,FILE_SIZE,UPLOADED_AT " +
                         "FROM SCHOOL_HOMEWORK_ATTACHMENTS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=?",
                 (row, n) -> new AttachmentMetadata(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
-                        row.getString(5), row.getLong(6), row.getTimestamp(7).toInstant()), homeworkId, learner);
+                        row.getString(5), row.getLong(6), row.getTimestamp(7).toInstant()), homeworkId, learner)
+                .stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
     }
 
     private ValidatedFile validateFile(MultipartFile file) throws IOException {
