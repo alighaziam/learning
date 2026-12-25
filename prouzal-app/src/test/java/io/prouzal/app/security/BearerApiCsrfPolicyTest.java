@@ -4,25 +4,28 @@ import io.prouzal.identity.infrastructure.security.ResourceServerSecurityConfigu
 import io.prouzal.users.application.UserProfileService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
-@WebMvcTest(controllers = BearerApiCsrfPolicyTest.ProbeController.class)
-@Import({ResourceServerSecurityConfiguration.class, BearerApiCsrfPolicyTest.MockBeans.class})
+@SpringJUnitConfig(BearerApiCsrfPolicyTest.TestConfig.class)
 @ActiveProfiles("security-test")
 class BearerApiCsrfPolicyTest {
     @Autowired MockMvc mvc;
@@ -41,6 +44,8 @@ class BearerApiCsrfPolicyTest {
 
     @Test
     void keepsCsrfProtectionEnabledForNonApiPostRequests() throws Exception {
+        when(profiles.canAccess("learner-1")).thenReturn(true);
+
         mvc.perform(post("/non-api/security-probe")
                         .with(jwt().jwt(token -> token.subject("learner-1")))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -59,14 +64,24 @@ class BearerApiCsrfPolicyTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Configuration(proxyBeanMethods = false)
+    @EnableWebMvc
+    @EnableWebSecurity
+    @Import({ResourceServerSecurityConfiguration.class, ProbeController.class, MockBeans.class})
+    static class TestConfig {
+        @Bean
+        MockMvc mockMvc(WebApplicationContext context) {
+            return MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        }
+    }
+
     @RestController
     static class ProbeController {
         @PostMapping("/api/security-probe")
         String mutate() { return "ok"; }
     }
 
-    @TestConfiguration(proxyBeanMethods = false)
-    @EnableWebSecurity
+    @Configuration(proxyBeanMethods = false)
     static class MockBeans {
         @Bean UserProfileService userProfileService() { return mock(UserProfileService.class); }
         @Bean JwtDecoder jwtDecoder() { return mock(JwtDecoder.class); }
