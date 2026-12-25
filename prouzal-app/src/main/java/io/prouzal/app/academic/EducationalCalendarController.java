@@ -14,10 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Date;
-import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -66,8 +66,8 @@ public class EducationalCalendarController {
                 : jdbc.query(scheduleSql(false), scheduleMapper(), subject, memberRole,
                         Date.valueOf(to), Date.valueOf(from));
 
-        Timestamp rangeStart = Timestamp.valueOf(from.atStartOfDay());
-        Timestamp rangeEnd = Timestamp.valueOf(to.plusDays(1).atStartOfDay());
+        OffsetDateTime rangeStart = from.atStartOfDay(schoolZone).toOffsetDateTime();
+        OffsetDateTime rangeEnd = to.plusDays(1).atStartOfDay(schoolZone).toOffsetDateTime();
         List<OnlineRow> sessions = jdbc.query("""
                 SELECT s.ID, s.COURSE_ID, s.TITLE, s.STATUS, s.STARTS_AT, s.ENDS_AT,
                        c.TITLE CLASSROOM_TITLE, c.GRADE_CODE, y.TITLE ACADEMIC_YEAR_TITLE
