@@ -129,7 +129,7 @@ public class LearnerCertificateController {
         return value;
     }
 
-    private record EnrollmentSnapshot(String id, String courseId, String status) {}
+    record EnrollmentSnapshot(String id, String courseId, String status) {}
     public record CertificateResponse(String id, String enrollmentId, String courseId,
                                       String courseTitle, String serialNumber, Instant issuedAt) {}
     public record CertificateVerification(String serialNumber, String courseTitle,

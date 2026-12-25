@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -8,6 +9,7 @@ interface Certificate { id: string; enrollmentId: string; courseId: string; cour
 @Component({
   selector: 'pz-my-certificates',
   standalone: true,
+  imports: [DatePipe],
   template: `
     <section class="panel" dir="rtl">
       <h1>🏅 گواهی‌های پایان دوره</h1>

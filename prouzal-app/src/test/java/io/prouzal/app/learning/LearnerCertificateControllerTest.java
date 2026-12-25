@@ -42,7 +42,7 @@ class LearnerCertificateControllerTest {
         when(jdbc.query(anyString(), any(RowMapper.class), eq("enrollment-1"), eq("learner-1")))
                 .thenReturn(List.of());
         when(jdbc.queryForObject(anyString(), any(RowMapper.class), eq("enrollment-1"), eq("learner-1")))
-                .thenReturn(new EnrollmentRow("enrollment-1", "course-1", "ACTIVE"));
+                .thenReturn(new LearnerCertificateController.EnrollmentSnapshot("enrollment-1", "course-1", "ACTIVE"));
         var error = assertThrows(ResponseStatusException.class,
                 () -> controller.issue("enrollment-1", authentication("learner-1")));
         assertEquals(409, error.getStatusCode().value());
@@ -74,5 +74,4 @@ class LearnerCertificateControllerTest {
         return new JwtAuthenticationToken(jwt);
     }
 
-    private record EnrollmentRow(String id, String courseId, String status) {}
 }
