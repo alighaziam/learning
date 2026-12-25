@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -47,7 +48,8 @@ public class AdminUserController {
     @PatchMapping("/{id}/status")
     public UserProfileResponse changeStatus(
             @PathVariable String id,
-            @Valid @RequestBody UpdateUserStatusRequest request) {
-        return service.changeStatus(id, request.status());
+            @Valid @RequestBody UpdateUserStatusRequest request,
+            Authentication authentication) {
+        return service.changeStatus(id, request.status(), authentication.getName());
     }
 }
