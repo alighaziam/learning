@@ -6,6 +6,9 @@ import io.prouzal.billing.infrastructure.persistence.entity.InvoiceEntity;
 import io.prouzal.billing.infrastructure.persistence.repository.InvoiceRepository;
 import io.prouzal.billing.infrastructure.persistence.specification.InvoiceSpecifications;
 import io.prouzal.kernel.outbox.OutboxService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Map;
 import org.springframework.data.domain.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -19,6 +22,7 @@ import java.util.Set;
 @Transactional
 public class InvoiceService {
  private static final Set<String> SORT_FIELDS=Set.of("createdAt","updatedAt","amount","status","invoiceNumber");
+ private static final ObjectMapper EVENT_MAPPER = new ObjectMapper();
  private final InvoiceRepository invoices; private final Clock clock; private final OutboxService outbox;
  @Autowired
  public InvoiceService(InvoiceRepository invoices,OutboxService outbox){this(invoices,Clock.systemUTC(),outbox);}
