@@ -2,8 +2,7 @@ package io.prouzal.app.messaging;
 
 import io.prouzal.app.messaging.inbox.ProcessedMessageEntity;
 import io.prouzal.app.messaging.inbox.ProcessedMessageRepository;
-import io.prouzal.notification.infrastructure.persistence.entity.NotificationEntity;
-import io.prouzal.notification.infrastructure.persistence.repository.NotificationRepository;
+import io.prouzal.notification.application.NotificationCommandService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -11,23 +10,22 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
-import java.util.Optional;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class NotificationRequestedConsumerTest {
     private ProcessedMessageRepository processedMessages;
-    private NotificationRepository notifications;
+    private NotificationCommandService notifications;
     private NotificationRequestedConsumer consumer;
 
     @BeforeEach
     void setUp() {
         processedMessages = mock(ProcessedMessageRepository.class);
-        notifications = mock(NotificationRepository.class);
+        notifications = mock(NotificationCommandService.class);
         consumer = new NotificationRequestedConsumer(new com.fasterxml.jackson.databind.ObjectMapper(),
                 processedMessages, notifications);
     }
@@ -45,13 +43,12 @@ class NotificationRequestedConsumerTest {
     }
 
     @Test
-    void validEventIsRecordedInInboxButDoesNotMarkNotificationAsSent() {
+    void validEventIsRecordedOnlyAfterModuleConfirmsPersistedNotification() {
         String eventId = UUID.randomUUID().toString();
         String notificationId = UUID.randomUUID().toString();
-        NotificationEntity notification = NotificationEntity.pending(
-                "user-123", "EMAIL", "welcome", "welcome-message", "welcome-1", Instant.now());
         when(processedMessages.existsById(eventId)).thenReturn(false);
-        when(notifications.findById(notificationId)).thenReturn(Optional.of(notification));
+        when(notifications.matchesPersistedNotification(
+                notificationId, "user-123", "EMAIL", "welcome", "welcome-message")).thenReturn(true);
 
         String body = """
                 {"notificationId":"%s","recipientSubject":"user-123","channel":"EMAIL",
@@ -60,10 +57,11 @@ class NotificationRequestedConsumerTest {
 
         assertDoesNotThrow(() -> consumer.consume(message(eventId, "notification.requested", body)));
 
+        verify(notifications).matchesPersistedNotification(
+                notificationId, "user-123", "EMAIL", "welcome", "welcome-message");
         verify(processedMessages).save(argThat(saved ->
                 saved.getEventId().equals(eventId)
                         && saved.getEventType().equals("notification.requested")));
-        assertEquals("PENDING", notification.getStatus().name());
     }
 
     @Test
@@ -79,14 +77,12 @@ class NotificationRequestedConsumerTest {
     }
 
     @Test
-    void mismatchedPersistedNotificationIsRejected() {
+    void rejectsNotificationThatDoesNotMatchItsPersistedRecord() {
         String eventId = UUID.randomUUID().toString();
         String notificationId = UUID.randomUUID().toString();
-        NotificationEntity notification = NotificationEntity.pending(
-                "user-123", "EMAIL", "welcome", "welcome-message", "welcome-2", Instant.now());
         when(processedMessages.existsById(eventId)).thenReturn(false);
-        when(notifications.findById(notificationId)).thenReturn(Optional.of(notification));
-
+        when(notifications.matchesPersistedNotification(anyString(), anyString(), anyString(), anyString(), anyString()))
+                .thenReturn(false);
         String body = """
                 {"notificationId":"%s","recipientSubject":"someone-else","channel":"EMAIL",
                  "templateKey":"welcome","payload":"welcome-message"}
@@ -102,8 +98,8 @@ class NotificationRequestedConsumerTest {
         String eventId = UUID.randomUUID().toString();
         String notificationId = UUID.randomUUID().toString();
         when(processedMessages.existsById(eventId)).thenReturn(false);
-        when(notifications.findById(notificationId)).thenReturn(Optional.empty());
-
+        when(notifications.matchesPersistedNotification(anyString(), anyString(), anyString(), anyString(), anyString()))
+                .thenThrow(new NoSuchElementException());
         String body = """
                 {"notificationId":"%s","recipientSubject":"user-123","channel":"EMAIL",
                  "templateKey":"welcome","payload":"welcome-message"}
