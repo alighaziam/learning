@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.StreamSupport;
 
@@ -58,7 +57,10 @@ class KeycloakRealmConfigurationTest {
 
     @Test
     void declaresApplicationRolesAndKeepsBootstrapPasswordAsEnvironmentPlaceholder() {
-        List<String> roles = strings(realm.path("roles").path("realm"));
+        List<String> roles = StreamSupport.stream(
+                        realm.path("roles").path("realm").spliterator(), false)
+                .map(role -> role.path("name").asText())
+                .toList();
         JsonNode admin = realm.path("users").get(0);
         JsonNode password = admin.path("credentials").get(0).path("value");
 
