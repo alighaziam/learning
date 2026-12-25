@@ -25,7 +25,8 @@ class RealmRoleMappingTest {
         var authentication = configuration.jwtAuthenticationConverter().convert(jwt);
 
         assertThat(authorities(authentication.getAuthorities()))
-                .contains("SCOPE_openid", "SCOPE_profile", "ROLE_ADMIN", "ROLE_COURSES_READ", "ROLE_COURSES_WRITE")
+                .contains("SCOPE_openid", "SCOPE_profile", "ROLE_ADMIN", "ROLE_COURSES_READ",
+                        "ROLE_COURSES_WRITE", "FACTOR_BEARER")
                 .doesNotContain("ROLE_ROLE_ADMIN");
     }
 
@@ -38,7 +39,7 @@ class RealmRoleMappingTest {
         var authentication = configuration.jwtAuthenticationConverter().convert(jwt);
 
         assertThat(authorities(authentication.getAuthorities()))
-                .containsExactlyInAnyOrder("ROLE_ADMIN", "ROLE_COURSES_READ");
+                .containsExactlyInAnyOrder("ROLE_ADMIN", "ROLE_COURSES_READ", "FACTOR_BEARER");
     }
 
     @Test
@@ -48,7 +49,7 @@ class RealmRoleMappingTest {
         var authentication = configuration.jwtAuthenticationConverter().convert(jwt);
 
         assertThat(authorities(authentication.getAuthorities()))
-                .containsExactly("SCOPE_openid");
+                .containsExactlyInAnyOrder("SCOPE_openid", "FACTOR_BEARER");
     }
 
     private Jwt token(Map<String, Object> claims) {
