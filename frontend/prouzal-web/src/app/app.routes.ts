@@ -22,6 +22,7 @@ import { MyAttendanceComponent } from './pages/my-attendance.component';
 import { OnlineClassComponent } from './pages/online-class.component';
 import { MyNotificationsComponent } from './pages/my-notifications.component';
 import { AnalyticsDashboardComponent } from './pages/analytics-dashboard.component';
+import { FamilyLinksComponent } from './pages/family-links.component';
 
 const protectedRoutes: Routes = [
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
@@ -30,6 +31,7 @@ const protectedRoutes: Routes = [
   { path: 'my-progress', component: MyProgressComponent, title: 'پیشرفت یادگیری من | پروزال' },
   { path: 'my-certificates', component: MyCertificatesComponent, title: 'گواهی‌های من | پروزال' },
   { path: 'calendar', component: EducationalCalendarComponent, title: 'تقویم آموزشی | پروزال' },
+  { path: 'family-links', component: FamilyLinksComponent, title: 'ارتباط والد و هنرجو | پروزال' },
   { path: 'my-attendance', component: MyAttendanceComponent, title: 'حضور و غیاب من | پروزال' },
   { path: 'my-notifications', component: MyNotificationsComponent, title: 'اعلان‌های من | پروزال' },
   { path: 'online-class', component: OnlineClassComponent, title: 'کلاس آنلاین | پروزال' },
