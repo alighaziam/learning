@@ -292,4 +292,87 @@ class AssessmentServiceTest {
   verify(answers,never()).save(any());
  }
 
+
+ @Test void acceptsTextForEssayAnswersAndPersistsIt(){
+  String attemptId="essay-attempt",questionId="essay-question",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity("assessment-essay",subject,NOW);
+  var question=new AssessmentQuestionEntity("assessment-essay","Explain polymorphism",QuestionType.ESSAY,10,1,NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findByIdAndAssessmentId(questionId,"assessment-essay")).thenReturn(Optional.of(question));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,questionId)).thenReturn(Optional.empty());
+  when(answers.save(any(AssessmentAnswerEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  service.answer(attemptId,questionId,new io.prouzal.assessment.api.dto.AnswerRequest(Set.of(),"Polymorphism allows different implementations through a common interface."));
+
+  var captor=org.mockito.ArgumentCaptor.forClass(AssessmentAnswerEntity.class);
+  verify(answers).save(captor.capture());
+  assertThat(captor.getValue().getTextAnswer()).contains("common interface");
+  assertThat(captor.getValue().getSelectedOptionIds()).isEmpty();
+ }
+
+ @Test void movesMixedObjectiveAndEssayAttemptToAwaitingReview(){
+  String attemptId="essay-attempt",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity("assessment-essay",subject,NOW);
+  var objective=new AssessmentQuestionEntity("assessment-essay","Select Java",QuestionType.SINGLE_CHOICE,5,1,NOW);
+  var essay=new AssessmentQuestionEntity("assessment-essay","Explain Java",QuestionType.ESSAY,10,2,NOW);
+  var correct=new AssessmentOptionEntity(objective.getId(),"Java",true,1);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc("assessment-essay")).thenReturn(List.of(objective,essay));
+  when(options.findAllByQuestionIdOrderByOrderAsc(objective.getId())).thenReturn(List.of(correct));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,objective.getId()))
+    .thenReturn(Optional.of(new AssessmentAnswerEntity(attemptId,objective.getId(),Set.of(correct.getId()),NOW)));
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  var result=service.submit(attemptId);
+
+  assertThat(result.status()).isEqualTo(AttemptStatus.AWAITING_REVIEW);
+  assertThat(result.earnedPoints()).isEqualTo(5);
+  assertThat(result.totalPoints()).isEqualTo(15);
+  assertThat(result.passed()).isNull();
+ }
+
+ @Test void teacherCanGradeEveryEssayQuestionAndFinalizeTheAttempt(){
+  String attemptId="essay-attempt",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Written exam",null,60,1,NOW);
+  var attempt=new AssessmentAttemptEntity(assessment.getId(),subject,NOW);
+  attempt.awaitReview(4,10,NOW);
+  var essay=new AssessmentQuestionEntity(assessment.getId(),"Explain",QuestionType.ESSAY,6,1,NOW);
+  when(attempts.findById(attemptId)).thenReturn(Optional.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc(assessment.getId())).thenReturn(List.of(essay));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,essay.getId())).thenReturn(Optional.empty());
+  when(answers.save(any(AssessmentAnswerEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+  when(assessments.findById(assessment.getId())).thenReturn(Optional.of(assessment));
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  var result=service.gradeAttempt(attemptId,new io.prouzal.assessment.api.dto.GradeAttemptRequest(List.of(
+    new io.prouzal.assessment.api.dto.EssayGradeRequest(essay.getId(),5,"Good reasoning"))));
+
+  assertThat(result.status()).isEqualTo(AttemptStatus.SUBMITTED);
+  assertThat(result.earnedPoints()).isEqualTo(9);
+  assertThat(result.totalPoints()).isEqualTo(10);
+  assertThat(result.scorePercent()).isEqualTo(90);
+  assertThat(result.passed()).isTrue();
+  var saved=org.mockito.ArgumentCaptor.forClass(AssessmentAnswerEntity.class);
+  verify(answers).save(saved.capture());
+  assertThat(saved.getValue().getManualScore()).isEqualTo(5);
+  assertThat(saved.getValue().getTeacherFeedback()).isEqualTo("Good reasoning");
+ }
+
+ @Test void rejectsManualGradesAboveQuestionMaximum(){
+  String attemptId="essay-attempt";
+  var attempt=new AssessmentAttemptEntity("assessment-essay","learner",NOW);
+  attempt.awaitReview(0,5,NOW);
+  var essay=new AssessmentQuestionEntity("assessment-essay","Explain",QuestionType.ESSAY,5,1,NOW);
+  when(attempts.findById(attemptId)).thenReturn(Optional.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc("assessment-essay")).thenReturn(List.of(essay));
+
+  org.assertj.core.api.Assertions.assertThatThrownBy(()->service.gradeAttempt(attemptId,
+    new io.prouzal.assessment.api.dto.GradeAttemptRequest(List.of(
+      new io.prouzal.assessment.api.dto.EssayGradeRequest(essay.getId(),6,null)))))
+    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+    .hasMessageContaining("within the question maximum");
+  verify(attempts,never()).save(any());
+ }
 }
