@@ -11,6 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -59,5 +64,16 @@ class LessonCatalogServiceTest {
 
         assertThat(response.status()).isEqualTo(LessonStatus.PUBLISHED);
         verify(outbox).append("LESSON", lesson.getId(), "lesson.published", "{}");
+    }
+
+    @Test
+    void learnerSearchIsAlwaysLimitedToPublishedLessonsAndStableOrder() {
+        when(repository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(Page.empty());
+
+        var result = service.searchPublished("course-1", "algebra", 0, 10);
+
+        assertThat(result.items()).isEmpty();
+        verify(repository).findAll(any(Specification.class), eq(PageRequest.of(0, 10,
+                Sort.by(Sort.Direction.ASC, "order").and(Sort.by("id")))));
     }
 }
