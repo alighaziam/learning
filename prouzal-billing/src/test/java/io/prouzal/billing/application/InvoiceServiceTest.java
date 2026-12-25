@@ -64,6 +64,20 @@ class InvoiceServiceTest {
     }
 
     @Test
+    void escapesQuotesAndBackslashesInOutboxJsonPayload() {
+        when(invoices.save(any(InvoiceEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        String unusualCourseId = "course-\"\\-id";
+
+        var response = service.create(new CreateInvoiceRequest(
+                LEARNER, unusualCourseId, "Course fee", new BigDecimal("10.00"), "EUR"));
+
+        var payload = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(outbox).append(eq("INVOICE"), eq(response.id()), eq("invoice.created"), payload.capture());
+        assertThat(payload.getValue()).contains("\"courseId\":", "\"amount\":\"10.00\"", "\"currency\":\"EUR\"");
+        assertThat(payload.getValue()).contains("\\\"", "\\\\");
+    }
+
+    @Test
     void issuesOnlyDraftInvoiceAndRecordsEvent() {
         InvoiceEntity invoice = draft();
         when(invoices.findById(invoice.getId())).thenReturn(Optional.of(invoice));
