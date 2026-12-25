@@ -59,6 +59,23 @@ class InvoiceServiceTest {
     }
 
     @Test
+    void serializesOutboxPayloadAsValidJsonForSpecialCharacters() throws Exception {
+        when(invoices.save(any(InvoiceEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        String unusualCourseId = "course-\\\"\\\\-id";
+
+        var response = service.create(new CreateInvoiceRequest(
+                "learner-1", unusualCourseId, "Course fee", new BigDecimal("10.00"), "EUR"));
+
+        var payload = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(outbox).append(eq("INVOICE"), eq(response.id()), eq("invoice.created"), payload.capture());
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(payload.getValue());
+        assertThat(json.path("courseId").asText()).isEqualTo(unusualCourseId);
+        assertThat(json.path("amount").asText()).isEqualTo("10.00");
+        assertThat(json.path("currency").asText()).isEqualTo("EUR");
+    }
+
+    @Test
     void issuesOnlyExistingDraftInvoiceAndRecordsEvent() {
         InvoiceEntity invoice = invoice();
         when(invoices.findById(invoice.getId())).thenReturn(Optional.of(invoice));
