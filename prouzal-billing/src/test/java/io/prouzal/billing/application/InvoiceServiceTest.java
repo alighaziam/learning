@@ -102,6 +102,29 @@ class InvoiceServiceTest {
     }
 
     @Test
+    void rejectsIssuingAnInvoiceThatIsAlreadyIssued() {
+        InvoiceEntity invoice = draft();
+        invoice.issue(NOW.minusSeconds(5));
+        when(invoices.findById(invoice.getId())).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> service.issue(invoice.getId()))
+                .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(outbox);
+    }
+
+    @Test
+    void doesNotVoidPaidInvoiceOrPublishEvent() {
+        InvoiceEntity invoice = draft();
+        invoice.issue(NOW.minusSeconds(10));
+        invoice.markPaid(NOW.minusSeconds(5));
+        when(invoices.findById(invoice.getId())).thenReturn(Optional.of(invoice));
+
+        assertThatThrownBy(() -> service.voidInvoice(invoice.getId()))
+                .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(outbox);
+    }
+
+    @Test
     void returnsNotFoundWhenIssuingOrVoidingUnknownInvoice() {
         when(invoices.findById("missing")).thenReturn(Optional.empty());
 
