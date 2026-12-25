@@ -22,6 +22,7 @@ class ProductionProfileConfigurationTest {
                 .contains("${OIDC_ISSUER_URI}", "${PROUZAL_CORS_ALLOWED_ORIGINS}")
                 .contains("${REDIS_PASSWORD}", "${RABBITMQ_PASSWORD}")
                 .contains("${KEYCLOAK_SERVICE_CLIENT_SECRET}")
+                .contains("${LIVEKIT_URL}", "${LIVEKIT_API_KEY}", "${LIVEKIT_API_SECRET}")
                 .contains("storage: s3")
                 .contains("${PROUZAL_MEDIA_S3_SECRET_KEY}")
                 .doesNotContain("localhost", "change-me", "start-dev");
