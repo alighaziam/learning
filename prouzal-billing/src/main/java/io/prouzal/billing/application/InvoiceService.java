@@ -1,4 +1,6 @@
 package io.prouzal.billing.application;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.prouzal.billing.api.dto.CreateInvoiceRequest;
 import io.prouzal.billing.api.dto.InvoiceResponse;
 import io.prouzal.billing.domain.model.InvoiceStatus;
@@ -14,10 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
 @Service
 @Transactional
 public class InvoiceService {
+ private static final ObjectMapper EVENT_MAPPER=new ObjectMapper();
  private static final Set<String> SORT_FIELDS=Set.of("createdAt","updatedAt","amount","status","invoiceNumber");
  private final InvoiceRepository invoices; private final Clock clock; private final OutboxService outbox;
  @Autowired
