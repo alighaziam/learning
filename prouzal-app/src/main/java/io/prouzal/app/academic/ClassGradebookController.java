@@ -180,6 +180,8 @@ public class ClassGradebookController {
         }
     }
 
+    public record PendingAssessmentReview(String attemptId,String assessmentId,String assessmentTitle,String learnerSubject,String learnerName,java.time.Instant startedAt) {}
+
     public record GradebookRow(String learnerSubject, String learnerName, String email,
                                long submissionCount, long gradedCount, BigDecimal earnedScore,
                                BigDecimal maxScore, BigDecimal percentage, long assessmentCount,
