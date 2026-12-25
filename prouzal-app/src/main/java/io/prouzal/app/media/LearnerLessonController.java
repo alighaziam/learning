@@ -38,6 +38,8 @@ public class LearnerLessonController {
                               @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
                               JwtAuthenticationToken authentication) {
         requireCourse(courseId, authentication);
+        if (page < 0 || size < 1 || size > 100)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page must be >= 0 and size between 1 and 100");
         if (q != null && q.length() > 100)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "q must be at most 100 characters");
         var result = lessons.searchPublished(courseId, q, page, size);
