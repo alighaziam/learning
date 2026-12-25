@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
+import java.util.Objects;
 
 @Service
 public class AdminUserService {
@@ -57,8 +58,11 @@ public class AdminUserService {
     }
 
     @Transactional
-    public UserProfileResponse changeStatus(String id, UserStatus status) {
+    public UserProfileResponse changeStatus(String id, UserStatus status, String actorSubject) {
         UserEntity user = findUser(id);
+        if (status == UserStatus.SUSPENDED && Objects.equals(user.getExternalSubject(), actorSubject)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot suspend your own account");
+        }
         user.changeStatus(status, clock.instant());
         return mapper.toResponse(repository.save(user));
     }
