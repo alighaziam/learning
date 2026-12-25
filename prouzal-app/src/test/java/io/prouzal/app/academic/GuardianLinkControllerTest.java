@@ -58,7 +58,7 @@ class GuardianLinkControllerTest {
     @Test
     void guardianAcceptanceRecordsConsentAndMovesLinkToLearnerApproval() throws Exception {
         stubLockedLink("guardian-1", "learner-1", "PENDING_GUARDIAN");
-        when(jdbc.queryForObject(contains("FROM SCHOOL_GUARDIAN_LINKS WHERE ID=?"),
+        when(jdbc.queryForObject(argThat(sql -> sql.contains("FROM SCHOOL_GUARDIAN_LINKS WHERE ID=?") && !sql.contains("FOR UPDATE")),
                 any(RowMapper.class), eq(LINK_ID))).thenReturn(new GuardianLinkController.GuardianLink(
                 LINK_ID, "guardian-1", "learner-1", "PENDING_LEARNER", Instant.now(), Instant.now(), null, null));
 
