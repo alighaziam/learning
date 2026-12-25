@@ -64,6 +64,27 @@ class EducationalCalendarControllerTest {
     }
 
     @Test
+    void expandsWeeklySchedulesIntoOccurrencesWithinTheAcademicYear() {
+        var monday = LocalDate.parse("2026-01-05");
+        var schedule = new EducationalCalendarController.ScheduleRow(
+                "schedule-1", "course-1", 1, 540, 600, "Room A", "Class 1", "G1", "2025-2026",
+                LocalDate.parse("2025-09-01"), LocalDate.parse("2026-06-30"));
+        when(jdbc.query(contains("SCHOOL_CLASS_SCHEDULES"), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(schedule));
+        when(jdbc.query(contains("SCHOOL_ONLINE_SESSIONS"), any(RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of());
+        when(catalog.findSummariesByIds(anyCollection(), eq(""))).thenReturn(List.of());
+
+        var events = controller.learnerCalendar(monday, monday.plusDays(13), authentication("learner-1"));
+
+        assertEquals(2, events.size());
+        assertEquals("CLASS", events.get(0).type());
+        assertEquals("2026-01-05T09:00", events.get(0).startsAt().toString());
+        assertEquals("2026-01-05T10:00", events.get(0).endsAt().toString());
+        assertEquals("Room A", events.get(0).roomLabel());
+    }
+
+    @Test
     void teacherCalendarAlsoRestrictsSchedulesToTheAuthenticatedTeacher() {
         when(jdbc.query(contains("SCHOOL_CLASS_SCHEDULES"), any(RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of());

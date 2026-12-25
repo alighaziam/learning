@@ -97,7 +97,7 @@ public class EducationalCalendarController {
                     events.add(new CalendarEvent(schedule.id() + "-" + day, "CLASS",
                             titles.getOrDefault(schedule.courseId(), schedule.courseId()),
                             LocalDateTime.of(day, LocalTime.of(schedule.startMinute() / 60, schedule.startMinute() % 60)),
-                            LocalDateTime.of(day, LocalTime.of(schedule.endMinute() / 60, schedule.endMinute() % 60)),
+                            (schedule.endMinute() == 1440 ? day.plusDays(1).atStartOfDay() : LocalDateTime.of(day, LocalTime.of(schedule.endMinute() / 60, schedule.endMinute() % 60))),
                             schedule.classroomTitle(), schedule.gradeCode(), schedule.academicYearTitle(),
                             schedule.courseId(), schedule.roomLabel(), "SCHEDULED"));
                 }
