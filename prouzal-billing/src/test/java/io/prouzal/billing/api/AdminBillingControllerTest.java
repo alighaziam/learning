@@ -3,10 +3,14 @@ package io.prouzal.billing.api;
 import io.prouzal.billing.application.AdminInvoiceQueryService;
 import io.prouzal.billing.application.InvoiceService;
 import io.prouzal.billing.domain.model.InvoiceStatus;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -34,6 +38,19 @@ class AdminBillingControllerTest {
         assertThat(result).isSameAs(expected);
         verify(queries).search(1, 10, InvoiceStatus.ISSUED, "java");
         verifyNoInteractions(invoices);
+    }
+
+    @Test
+    void validatesAdminSearchQueryAndPaginationBounds() throws NoSuchMethodException {
+        assertThat(AdminBillingController.class.isAnnotationPresent(Validated.class)).isTrue();
+        var method = AdminBillingController.class.getMethod(
+                "search", String.class, InvoiceStatus.class, int.class, int.class);
+        var parameters = method.getParameters();
+
+        assertThat(parameters[0].getAnnotation(Size.class).max()).isEqualTo(100);
+        assertThat(parameters[2].getAnnotation(Min.class).value()).isZero();
+        assertThat(parameters[3].getAnnotation(Min.class).value()).isEqualTo(1);
+        assertThat(parameters[3].getAnnotation(Max.class).value()).isEqualTo(100);
     }
 
     @Test
