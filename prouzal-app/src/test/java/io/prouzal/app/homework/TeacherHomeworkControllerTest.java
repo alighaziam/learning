@@ -1,7 +1,7 @@
 package io.prouzal.app.homework;
 
 import io.prouzal.catalog.application.CourseCatalogService;
-import io.prouzal.app.notification.NotificationCommandService;
+import io.prouzal.notification.application.NotificationCommandService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
