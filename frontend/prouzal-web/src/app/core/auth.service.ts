@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import Keycloak, { KeycloakInstance } from 'keycloak-js';
+import Keycloak from 'keycloak-js';
 import { environment } from '../../environments/environment';
 
 interface Claims {
@@ -9,7 +9,7 @@ interface Claims {
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly keycloak: KeycloakInstance = new Keycloak({
+  private readonly keycloak = new Keycloak({
     url: environment.oidcUrl.replace(/\/$/, ''),
     realm: environment.oidcRealm,
     clientId: environment.oidcClientId
