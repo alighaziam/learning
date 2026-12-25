@@ -1,4 +1,6 @@
 package io.prouzal.billing.application;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.prouzal.billing.api.dto.CreateInvoiceRequest;
 import io.prouzal.billing.api.dto.InvoiceResponse;
 import io.prouzal.billing.domain.model.InvoiceStatus;
@@ -14,10 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
 @Service
 @Transactional
 public class InvoiceService {
+ private static final ObjectMapper EVENT_MAPPER=new ObjectMapper();
  private static final Set<String> SORT_FIELDS=Set.of("createdAt","updatedAt","amount","status","invoiceNumber");
  private final InvoiceRepository invoices; private final Clock clock; private final OutboxService outbox;
  @Autowired
@@ -37,7 +41,19 @@ public class InvoiceService {
   InvoiceEntity invoice=invoices.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
   invoice.voidInvoice(Instant.now(clock));recordEvent(invoice,"invoice.voided");return InvoiceResponse.from(invoice);
  }
- private void recordEvent(InvoiceEntity invoice,String eventType){if(outbox!=null)outbox.append("INVOICE",invoice.getId(),eventType,"{\"invoiceId\":\""+invoice.getId()+"\",\"courseId\":\""+invoice.getCourseId()+"\",\"amount\":\""+invoice.getAmount()+"\",\"currency\":\""+invoice.getCurrency()+"\"}");}
+ private void recordEvent(InvoiceEntity invoice,String eventType){
+  if(outbox==null)return;
+  try{
+   String payload=EVENT_MAPPER.writeValueAsString(Map.of(
+    "invoiceId",invoice.getId(),
+    "courseId",invoice.getCourseId(),
+    "amount",invoice.getAmount().toPlainString(),
+    "currency",invoice.getCurrency()));
+   outbox.append("INVOICE",invoice.getId(),eventType,payload);
+  }catch(JsonProcessingException exception){
+   throw new IllegalStateException("Could not serialize invoice outbox event",exception);
+  }
+ }
  @Transactional(readOnly=true)
  public Page<InvoiceResponse> mine(String learner,String query,InvoiceStatus status,int page,int size,String sort,String direction){
   if(page<0||size<1||size>100)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Invalid page or size");
