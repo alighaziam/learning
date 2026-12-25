@@ -129,12 +129,12 @@ class NotificationDeliveryWorkerTest {
     @Test
     void continuesProcessingTheBatchAfterOneDeliveryFails() {
         when(claims.claimBatch(any(), eq(20))).thenReturn(List.of(
-                task("SMS", "{}", 0), task("IN_APP", "{}", 0)));
+                task("SMS", "{}", 0), new NotificationDeliveryTask("n-2", "subject-2", "IN_APP", "assignment-created", "{}", 0)));
 
         worker("no-reply@example.test").deliverBatch();
 
         verify(claims).markFailed(eq("n-1"), contains("SMS provider"), any(Instant.class), any(Instant.class));
-        verify(claims).markSent(eq("n-1"), any(Instant.class));
+        verify(claims).markSent(eq("n-2"), any(Instant.class));
     }
 
     private NotificationDeliveryWorker worker(String from) {
