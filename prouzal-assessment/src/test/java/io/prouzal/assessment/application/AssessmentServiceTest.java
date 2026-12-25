@@ -375,4 +375,29 @@ class AssessmentServiceTest {
     .hasMessageContaining("within the question maximum");
   verify(attempts,never()).save(any());
  }
+
+ @Test void automaticallyFinalizesExpiredObjectiveAttemptAndPreservesSavedAnswers(){
+  String attemptId="timed-attempt",assessmentId="timed-assessment",subject="timed-learner";
+  var assessment=new AssessmentEntity("course-1","Timed exam",null,70,1,30,NOW);
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,null,NOW.minusSeconds(1801),NOW.minusSeconds(1));
+  var question=new AssessmentQuestionEntity(assessmentId,"Choose Java",QuestionType.SINGLE_CHOICE,10,1,NOW);
+  var correct=new AssessmentOptionEntity(question.getId(),"Java",true,1);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(question));
+  when(options.findAllByQuestionIdOrderByOrderAsc(question.getId())).thenReturn(List.of(correct));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,question.getId()))
+    .thenReturn(Optional.of(new AssessmentAnswerEntity(attemptId,question.getId(),Set.of(correct.getId()),NOW.minusSeconds(10))));
+  when(assessments.findById(assessmentId)).thenReturn(Optional.of(assessment));
+
+  var result=service.getAttempt(attemptId);
+
+  assertThat(result.status()).isEqualTo(AttemptStatus.SUBMITTED);
+  assertThat(result.timedOut()).isTrue();
+  assertThat(result.expiresAt()).isEqualTo(NOW.minusSeconds(1));
+  assertThat(result.earnedPoints()).isEqualTo(10);
+  assertThat(result.scorePercent()).isEqualTo(100);
+  verify(attempts).save(attempt);
+  verify(answers,never()).save(any());
+ }
 }
