@@ -53,6 +53,18 @@ class HomeworkAttachmentControllerTest {
                 .isInstanceOf(ResponseStatusException.class);
     }
 
+    @Test
+    void returnsNotFoundWhenLearnerHasNoAttachmentMetadata() {
+        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
+        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenReturn(java.util.List.of());
+
+        assertThatThrownBy(() -> controller.metadataForLearner(courseId, homeworkId, auth("learner-1")))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(404));
+    }
+
     private static JwtAuthenticationToken auth(String subject) {
         var jwt = Jwt.withTokenValue("token").header("alg", "none").subject(subject)
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
