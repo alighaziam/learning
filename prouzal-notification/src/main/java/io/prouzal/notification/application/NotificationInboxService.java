@@ -3,6 +3,7 @@ package io.prouzal.notification.application;
 import io.prouzal.notification.domain.model.NotificationStatus;
 import io.prouzal.notification.infrastructure.persistence.entity.NotificationEntity;
 import io.prouzal.notification.infrastructure.persistence.repository.NotificationRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ public class NotificationInboxService {
     private final NotificationRepository notifications;
     private final Clock clock;
 
+    @Autowired
     public NotificationInboxService(NotificationRepository notifications) {
         this(notifications, Clock.systemUTC());
     }
