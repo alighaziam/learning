@@ -7,12 +7,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,7 +41,9 @@ class NotificationInboxServiceTest {
         assertThat(result.items()).hasSize(1);
         assertThat(result.items().getFirst().payload()).contains("hello");
         assertThat(result.unreadCount()).isEqualTo(1);
-        verify(repository).findByRecipientSubjectOrderByCreatedAtDesc(eq("learner-1"), any());
+        verify(repository).findByRecipientSubjectOrderByCreatedAtDesc(eq("learner-1"),
+                eq(PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt")
+                        .and(Sort.by(Sort.Direction.ASC, "id")))));
         verify(repository, never()).findByRecipientSubjectOrderByCreatedAtDesc(eq("learner-2"), any());
     }
 
@@ -58,14 +60,14 @@ class NotificationInboxServiceTest {
         assertThat(result.status()).isEqualTo("READ");
         assertThat(result.readAt()).isEqualTo(NOW);
         assertThatThrownBy(() -> service.markRead("notification-id", "learner-2"))
-                .isInstanceOf(ResponseStatusException.class);
+                .isInstanceOf(NoSuchElementException.class);
         verify(repository).findByIdAndRecipientSubject("notification-id", "learner-2");
     }
 
     @Test
     void validatesPaginationAndMarksOnlyTheCurrentRecipientRead() {
         assertThatThrownBy(() -> service.list("learner-1", 0, 101, false))
-                .isInstanceOf(ResponseStatusException.class);
+                .isInstanceOf(IllegalArgumentException.class);
         when(repository.markAllRead("learner-1", NOW)).thenReturn(3);
         assertThat(service.markAllRead("learner-1")).isEqualTo(3);
         verify(repository).markAllRead("learner-1", NOW);
