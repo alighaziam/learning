@@ -85,7 +85,7 @@ public class EducationalCalendarController {
         Set<String> courseIds = new LinkedHashSet<>();
         schedules.forEach(row -> courseIds.add(row.courseId()));
         sessions.forEach(row -> courseIds.add(row.courseId()));
-        Map<String, String> titles = catalog.findSummariesByIds(courseIds, "").stream()
+        Map<String, String> titles = courseIds.isEmpty() ? Map.of() : catalog.findSummariesByIds(courseIds, "").stream()
                 .collect(Collectors.toMap(course -> course.id(), course -> course.title()));
 
         List<CalendarEvent> events = new ArrayList<>();
