@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.security.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = BearerApiCsrfPolicyTest.ProbeController.class)
 @Import({ResourceServerSecurityConfiguration.class, BearerApiCsrfPolicyTest.MockBeans.class})
