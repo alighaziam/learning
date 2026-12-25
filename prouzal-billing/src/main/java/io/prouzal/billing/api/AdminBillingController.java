@@ -6,12 +6,17 @@ import io.prouzal.billing.application.AdminInvoiceQueryService;
 import io.prouzal.billing.application.InvoiceService;
 import io.prouzal.billing.domain.model.InvoiceStatus;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@Validated
 @RequestMapping("/api/v1/admin/billing/invoices")
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminBillingController {
@@ -25,10 +30,10 @@ public class AdminBillingController {
 
     @GetMapping
     public Page<AdminInvoiceQueryService.InvoiceRow> search(
-            @RequestParam(required = false) String q,
+            @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) InvoiceStatus status,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return queries.search(page, size, status, q);
     }
 
