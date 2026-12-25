@@ -31,7 +31,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/prouzal-web/package-lock.json
-      - name: Install dependencies from lockfile
-        run: npm ci --no-audit --no-fund
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
       - name: Build production bundle
         run: npm run build
