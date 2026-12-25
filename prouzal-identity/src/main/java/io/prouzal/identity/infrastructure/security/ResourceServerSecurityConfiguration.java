@@ -35,6 +35,9 @@ public class ResourceServerSecurityConfiguration {
     SecurityFilterChain apiSecurity(HttpSecurity http, UserProfileService profiles) throws Exception {
         return http
                 .cors(cors -> {})
+                // API authentication uses explicit Authorization: Bearer headers, never browser cookies.
+                // Exempt only the API namespace from CSRF; retain the framework defaults elsewhere.
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().access((authentication, context) -> {
