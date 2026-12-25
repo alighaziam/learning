@@ -4,12 +4,14 @@ import io.prouzal.identity.infrastructure.security.ResourceServerSecurityConfigu
 import io.prouzal.users.application.UserProfileService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
-import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -21,8 +23,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = BearerApiCsrfPolicyTest.ProbeController.class)
-@Import({ResourceServerSecurityConfiguration.class, BearerApiCsrfPolicyTest.MockBeans.class})
+@SpringBootTest(classes = BearerApiCsrfPolicyTest.TestApplication.class)
+@AutoConfigureMockMvc
 @ActiveProfiles("security-test")
 class BearerApiCsrfPolicyTest {
     @Autowired MockMvc mvc;
@@ -50,6 +52,11 @@ class BearerApiCsrfPolicyTest {
                 .andExpect(status().isForbidden());
     }
 
+    @SpringBootConfiguration
+    @EnableAutoConfiguration
+    @Import({ResourceServerSecurityConfiguration.class, ProbeController.class, MockBeans.class})
+    static class TestApplication {}
+
     @RestController
     static class ProbeController {
         @PostMapping("/api/security-probe")
@@ -57,7 +64,6 @@ class BearerApiCsrfPolicyTest {
     }
 
     @TestConfiguration(proxyBeanMethods = false)
-    @EnableWebSecurity
     static class MockBeans {
         @Bean UserProfileService userProfileService() { return mock(UserProfileService.class); }
         @Bean JwtDecoder jwtDecoder() { return mock(JwtDecoder.class); }
