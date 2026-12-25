@@ -12,25 +12,58 @@
   "maxDeltaTimeSeconds": 43200,
   "minimumQuickLoginWaitSeconds": 60,
   "quickLoginCheckMilliSeconds": 1000,
-  "roles": { "realm": [{ "name": "ADMIN" }, { "name": "COURSES_READ" }, { "name": "COURSES_WRITE" }] },
-  "clients": [{
-    "clientId": "prouzal-web",
-    "enabled": true,
-    "publicClient": true,
-    "standardFlowEnabled": true,
-    "directAccessGrantsEnabled": false,
-    "redirectUris": ["http://localhost:4200/*", "http://127.0.0.1:4200/*"],
-    "webOrigins": ["http://localhost:4200", "http://127.0.0.1:4200"],
-    "attributes": { "pkce.code.challenge.method": "S256" }
-  }],
-  "users": [{
-    "username": "prouzal-admin",
-    "enabled": true,
-    "email": "admin@localhost.invalid",
-    "emailVerified": true,
-    "firstName": "Local",
-    "lastName": "Admin",
-    "realmRoles": ["ADMIN"],
-    "credentials": [{ "type": "password", "value": "${PROUZAL_ADMIN_PASSWORD}", "temporary": false }]
-  }]
+  "roles": {
+    "realm": [
+      {
+        "name": "ADMIN"
+      },
+      {
+        "name": "COURSES_READ"
+      },
+      {
+        "name": "COURSES_WRITE"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "prouzal-web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "http://127.0.0.1:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200",
+        "http://127.0.0.1:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://127.0.0.1:4200/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "prouzal-admin",
+      "enabled": true,
+      "email": "admin@localhost.invalid",
+      "emailVerified": true,
+      "firstName": "Local",
+      "lastName": "Admin",
+      "realmRoles": [
+        "ADMIN"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${PROUZAL_ADMIN_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
 }
