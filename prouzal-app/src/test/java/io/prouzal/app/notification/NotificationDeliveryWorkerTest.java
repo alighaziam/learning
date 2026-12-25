@@ -86,6 +86,57 @@ class NotificationDeliveryWorkerTest {
         assertNull(retryAt.getValue());
     }
 
+    @Test
+    void retriesWhenRecipientEmailIsUnavailable() {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(senders.getIfAvailable()).thenReturn(sender);
+        when(users.findEmailBySubject("subject-1")).thenReturn(Optional.empty());
+        when(claims.claimBatch(any(), eq(20))).thenReturn(List.of(task("EMAIL",
+                "{\"subject\":\"Notice\",\"body\":\"Hello\"}", 0)));
+
+        worker("no-reply@example.test").deliverBatch();
+
+        verify(sender, never()).send(any(SimpleMailMessage.class));
+        verify(claims).markFailed(eq("n-1"), contains("Recipient email"), any(Instant.class), any(Instant.class));
+        verify(claims, never()).markSent(anyString(), any());
+    }
+
+    @Test
+    void retriesMalformedEmailPayloadWithoutSendingAnEmail() {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(senders.getIfAvailable()).thenReturn(sender);
+        when(users.findEmailBySubject("subject-1")).thenReturn(Optional.of("learner@example.test"));
+        when(claims.claimBatch(any(), eq(20))).thenReturn(List.of(task("EMAIL", "{invalid-json", 0)));
+
+        worker("no-reply@example.test").deliverBatch();
+
+        verify(sender, never()).send(any(SimpleMailMessage.class));
+        verify(claims).markFailed(eq("n-1"), contains("Json"), any(Instant.class), any(Instant.class));
+    }
+
+    @Test
+    void appliesExponentialRetryDelayToTransientDeliveryFailures() {
+        when(claims.claimBatch(any(), eq(20))).thenReturn(List.of(task("PUSH", "{}", 1)));
+
+        worker("no-reply@example.test").deliverBatch();
+
+        var retryAt = org.mockito.ArgumentCaptor.forClass(Instant.class);
+        var failedAt = org.mockito.ArgumentCaptor.forClass(Instant.class);
+        verify(claims).markFailed(eq("n-1"), contains("Push provider"), retryAt.capture(), failedAt.capture());
+        assertEquals(60, retryAt.getValue().getEpochSecond() - failedAt.getValue().getEpochSecond());
+    }
+
+    @Test
+    void continuesProcessingTheBatchAfterOneDeliveryFails() {
+        when(claims.claimBatch(any(), eq(20))).thenReturn(List.of(
+                task("SMS", "{}", 0), task("IN_APP", "{}", 0)));
+
+        worker("no-reply@example.test").deliverBatch();
+
+        verify(claims).markFailed(eq("n-1"), contains("SMS provider"), any(Instant.class), any(Instant.class));
+        verify(claims).markSent(eq("n-1"), any(Instant.class));
+    }
+
     private NotificationDeliveryWorker worker(String from) {
         return new NotificationDeliveryWorker(claims, users, senders, new ObjectMapper(), from, 8);
     }
