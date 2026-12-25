@@ -1,6 +1,6 @@
 package io.prouzal.app.media;
 
-import io.prouzal.content.infrastructure.persistence.repository.LessonRepository;
+import io.prouzal.content.application.LessonCatalogService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -22,10 +22,10 @@ import java.util.UUID;
 public class LessonMediaController {
     private static final long MAX_BYTES = 100L * 1024 * 1024;
     private static final String NAME_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webm|awebm|mp4)";
-    private final LessonRepository lessons;
+    private final LessonCatalogService lessons;
     private final LessonMediaStorage storage;
 
-    public LessonMediaController(LessonRepository lessons, LessonMediaStorage storage) {
+    public LessonMediaController(LessonCatalogService lessons, LessonMediaStorage storage) {
         this.lessons = lessons;
         this.storage = storage;
     }
@@ -71,8 +71,7 @@ public class LessonMediaController {
     private void requireLesson(String courseId, String lessonId) {
         try { UUID.fromString(courseId); UUID.fromString(lessonId); }
         catch (IllegalArgumentException exception) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
-        if (lessons.findByIdAndCourseId(lessonId, courseId).isEmpty())
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        lessons.get(courseId, lessonId);
     }
 
     private static boolean validName(String name) { return name != null && name.matches(NAME_PATTERN); }
