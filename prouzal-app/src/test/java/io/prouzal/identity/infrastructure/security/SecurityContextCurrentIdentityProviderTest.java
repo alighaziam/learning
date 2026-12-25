@@ -3,11 +3,13 @@ package io.prouzal.identity.infrastructure.security;
 import io.prouzal.users.application.port.AuthenticatedIdentity;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -53,7 +55,7 @@ class SecurityContextCurrentIdentityProviderTest {
 
     @Test
     void rejectsJwtAuthenticationThatIsNotAuthenticated() {
-        JwtAuthenticationToken authentication = new JwtAuthenticationToken(
+        JwtAuthenticationToken authentication = authenticatedToken(
                 jwt("user-789", "person@example.org", "A Person", "person"));
         authentication.setAuthenticated(false);
         SecurityContextHolder.getContext().setAuthentication(authentication);
@@ -73,7 +75,11 @@ class SecurityContextCurrentIdentityProviderTest {
     }
 
     private void authenticate(Jwt jwt) {
-        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+        SecurityContextHolder.getContext().setAuthentication(authenticatedToken(jwt));
+    }
+
+    private JwtAuthenticationToken authenticatedToken(Jwt jwt) {
+        return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("FACTOR_BEARER")));
     }
 
     private Jwt jwt(String subject, String email, String name, String username) {
