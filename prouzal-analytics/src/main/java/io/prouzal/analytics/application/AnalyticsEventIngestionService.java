@@ -2,7 +2,6 @@ package io.prouzal.analytics.application;
 
 import io.prouzal.analytics.infrastructure.persistence.entity.AnalyticsEventEntity;
 import io.prouzal.analytics.infrastructure.persistence.repository.AnalyticsEventRepository;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,13 +23,8 @@ public class AnalyticsEventIngestionService {
             throw new IllegalArgumentException("Analytics event metadata is required");
         }
         if (events.existsByEventId(eventId)) return false;
-        try {
-            events.save(AnalyticsEventEntity.received(eventId, eventType, aggregateType, aggregateId, receivedAt));
-            return true;
-        } catch (DataIntegrityViolationException duplicate) {
-            if (events.existsByEventId(eventId)) return false;
-            throw duplicate;
-        }
+        events.save(AnalyticsEventEntity.received(eventId, eventType, aggregateType, aggregateId, receivedAt));
+        return true;
     }
 
     private boolean blank(String value) {
