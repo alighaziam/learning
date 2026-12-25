@@ -9,7 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -49,7 +49,7 @@ public class AdminUserController {
     public UserProfileResponse changeStatus(
             @PathVariable String id,
             @Valid @RequestBody UpdateUserStatusRequest request,
-            JwtAuthenticationToken authentication) {
-        return service.changeStatus(id, request.status(), authentication.getToken().getSubject());
+            Authentication authentication) {
+        return service.changeStatus(id, request.status(), authentication.getName());
     }
 }
