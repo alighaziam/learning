@@ -13,6 +13,7 @@ public class LearnerAssessmentController {
  @PostMapping("/{id}/attempts") @ResponseStatus(HttpStatus.CREATED) public AttemptResponse start(@PathVariable String id,@RequestParam(required=false) String offeringId){return service.startAttempt(id,offeringId);}
  @PutMapping("/attempts/{attemptId}/questions/{questionId}/answer") public AttemptResponse answer(@PathVariable String attemptId,@PathVariable String questionId,@Valid @RequestBody AnswerRequest request){return service.answer(attemptId,questionId,request);}
  @PostMapping("/attempts/{attemptId}/submit") public AttemptResponse submit(@PathVariable String attemptId){return service.submit(attemptId);}
+ @GetMapping("/attempts/{attemptId}/review") public AttemptReviewResponse review(@PathVariable String attemptId){return service.learnerReviewAttempt(attemptId);}
  @GetMapping("/attempts/{attemptId}") public AttemptResponse getAttempt(@PathVariable String attemptId){return service.getAttempt(attemptId);}
  @GetMapping("/attempts") public AttemptPageResponse myAttempts(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="startedAt") String sort,@RequestParam(defaultValue="DESC") Sort.Direction direction){return service.myAttempts(page,size,sort,direction);}
 }

@@ -39,6 +39,25 @@ public class ClassGradebookController {
         return assessments.gradeAttempt(attemptId, request);
     }
 
+    @GetMapping("/pending-assessments")
+    public List<PendingAssessmentReview> pendingAssessmentReviews(@PathVariable String classId, JwtAuthenticationToken authentication) {
+        validateId(classId);
+        String teacher = authentication == null ? null : authentication.getToken().getSubject();
+        if (teacher == null || teacher.isBlank()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        return jdbc.query("SELECT a.ID ATTEMPT_ID,a.ASSESSMENT_ID,ass.TITLE ASSESSMENT_TITLE,a.LEARNER_SUBJECT,NVL(u.DISPLAY_NAME,a.LEARNER_SUBJECT) LEARNER_NAME,a.STARTED_AT FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=ass.COURSE_ID AND cc.CLASSROOM_ID=? JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=a.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' LEFT JOIN APP_USERS u ON u.EXTERNAL_SUBJECT=a.LEARNER_SUBJECT WHERE a.STATUS='AWAITING_REVIEW' ORDER BY a.STARTED_AT ASC,a.ID ASC",
+                (rs,row)->new PendingAssessmentReview(rs.getString("ATTEMPT_ID"),rs.getString("ASSESSMENT_ID"),rs.getString("ASSESSMENT_TITLE"),rs.getString("LEARNER_SUBJECT"),rs.getString("LEARNER_NAME"),rs.getTimestamp("STARTED_AT").toInstant()),classId,teacher);
+    }
+
+    @GetMapping("/assessment-attempts/{attemptId}")
+    public io.prouzal.assessment.api.dto.AttemptReviewResponse assessmentAttemptReview(@PathVariable String classId,@PathVariable String attemptId,JwtAuthenticationToken authentication) {
+        validateId(classId);
+        String teacher=authentication==null?null:authentication.getToken().getSubject();
+        if(teacher==null||teacher.isBlank())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        Integer authorized=jdbc.queryForObject("SELECT COUNT(*) FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=ass.COURSE_ID AND cc.CLASSROOM_ID=? JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=a.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' WHERE a.ID=? AND a.STATUS IN ('AWAITING_REVIEW','SUBMITTED')",Integer.class,classId,teacher,attemptId);
+        if(authorized==null||authorized==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return assessments.teacherReviewAttempt(attemptId);
+    }
+
     @GetMapping
     public GradebookPage getGradebook(@PathVariable String classId,
                                       @RequestParam(required = false) String q,
