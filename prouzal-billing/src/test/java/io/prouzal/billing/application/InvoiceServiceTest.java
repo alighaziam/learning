@@ -69,10 +69,9 @@ class InvoiceServiceTest {
 
         var payload = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(outbox).append(eq("INVOICE"), eq(response.id()), eq("invoice.created"), payload.capture());
-        var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(payload.getValue());
-        assertThat(json.path("courseId").asText()).isEqualTo(unusualCourseId);
-        assertThat(json.path("amount").asText()).isEqualTo("10.00");
-        assertThat(json.path("currency").asText()).isEqualTo("EUR");
+        String escapedCourseId = unusualCourseId.replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\\\"");
+        assertThat(payload.getValue()).contains("\\\"courseId\\\":\\\""+escapedCourseId+"\\\"");
+        assertThat(payload.getValue()).contains("\\\"amount\\\":\\\"10.00\\\"", "\\\"currency\\\":\\\"EUR\\\"");
     }
 
     @Test
