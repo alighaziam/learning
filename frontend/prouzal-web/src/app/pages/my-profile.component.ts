@@ -38,7 +38,7 @@ interface UserProfile {
           <label for="display-name">نام نمایشی</label>
           <input id="display-name" name="displayName" [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" maxlength="120" required minlength="2" autocomplete="name" />
           <small>ایمیل از ارائه‌دهنده ورود دریافت می‌شود و از این صفحه قابل تغییر نیست.</small>
-          <button class="btn btn-primary" type="submit" [disabled]="saving() || loading() || !displayName.trim()">{{saving()?'در حال ذخیره...':'ذخیره تغییرات'}}</button>
+          <button class="btn btn-primary" type="submit" [disabled]="saving() || loading() || !displayName().trim()">{{saving()?'در حال ذخیره...':'ذخیره تغییرات'}}</button>
         </form>
       }
     </section>
