@@ -66,7 +66,6 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AssessmentAttemptEntity> findByIdAndLearnerSubject(String id,String learnerSubject);
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(value = """
             SELECT a.*
               FROM ASSESSMENT_ATTEMPTS a
@@ -82,6 +81,7 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
                     WHERE ROWNUM <= 100
              )
              ORDER BY a.EXPIRES_AT ASC
+             FOR UPDATE
             """, nativeQuery = true)
     List<AssessmentAttemptEntity> findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(
             @Param("status") String status, @Param("deadline") Instant deadline);
