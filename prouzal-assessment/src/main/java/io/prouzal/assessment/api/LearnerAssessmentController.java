@@ -3,9 +3,10 @@ import io.prouzal.assessment.api.dto.*;
 import io.prouzal.assessment.application.AssessmentService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-@RestController @RequestMapping("/api/v1/me/assessments")
+@RestController @RequestMapping("/api/v1/me/assessments") @PreAuthorize("hasRole('LEARNER')")
 public class LearnerAssessmentController {
  private final AssessmentService service; public LearnerAssessmentController(AssessmentService service){this.service=service;}
  @GetMapping("/courses/{courseId}") public AssessmentPageResponse published(@PathVariable String courseId,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size){return service.publishedForCourse(courseId,page,size);}
