@@ -14,6 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -84,6 +85,27 @@ class UserProfileServiceTest {
         assertThat(response.email()).isEqualTo("new@example.com");
         assertThat(existing.getEmail()).isEqualTo("new@example.com");
         assertThat(existing.getDisplayName()).isEqualTo("Old Name");
+    }
+
+    @Test
+    void normalizesEmailWithRootLocaleRegardlessOfServerLocale() {
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            UserEntity existing = new UserEntity(
+                    "oidc-locale", "old@example.com", "Learner", Instant.now());
+            when(userRepository.findByExternalSubject("oidc-locale")).thenReturn(Optional.of(existing));
+            when(userRepository.save(existing)).thenReturn(existing);
+            when(userMapper.toResponse(existing)).thenReturn(new UserProfileResponse(
+                    existing.getId(), "oidc-locale", "identity@example.com", "Learner", "ACTIVE",
+                    existing.getCreatedAt(), existing.getUpdatedAt()));
+
+            service.getOrProvision("oidc-locale", "IDENTITY@EXAMPLE.COM", "Learner");
+
+            assertThat(existing.getEmail()).isEqualTo("identity@example.com");
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 
     @Test

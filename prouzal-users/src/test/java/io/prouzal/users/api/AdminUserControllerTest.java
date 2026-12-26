@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
+import jakarta.validation.constraints.Size;
 
 import java.time.Instant;
 import java.util.List;
@@ -57,6 +58,14 @@ class AdminUserControllerTest {
         assertThat(result).isSameAs(expected);
         verify(service).changeStatus("user-17", UserStatus.SUSPENDED, "admin-subject");
         verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void boundsUserSearchTextAtTheControllerBoundary() throws Exception {
+        var parameter = AdminUserController.class
+                .getMethod("search", String.class, UserStatus.class, int.class, int.class)
+                .getParameters()[0];
+        assertThat(parameter.getAnnotation(Size.class).max()).isEqualTo(100);
     }
 
     @Test

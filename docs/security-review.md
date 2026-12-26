@@ -1,0 +1,57 @@
+# Security and architecture review
+
+**Review type:** static source/configuration review of the repository.  
+**Review boundary:** this document is not a penetration-test certificate or evidence of a deployed production environment.
+
+## Controls verified in source
+
+### Authentication and account state
+- The backend is an OAuth 2.0 Resource Server and validates signed bearer JWTs against the configured OIDC issuer/JWKS.
+- Realm roles are mapped to Spring Security authorities with the `ROLE_` prefix; OAuth scope authorities are retained.
+- API requests require an authenticated JWT and an active local profile. A previously unseen subject is allowed through the first authenticated request so `GET /api/v1/users/me` can provision its local profile; suspended local profiles are rejected.
+- The browser uses Keycloak Authorization Code with PKCE (S256). Application tokens are not persisted by the application in local storage/session storage.
+
+### Authorization
+- Administrative controllers use method-level role checks.
+- Teacher classroom operations verify membership in the target classroom, and learner operations derive the learner identity from the authenticated token rather than trusting a caller-supplied learner ID.
+- Guardian access is based on verified guardian-to-learner links and read-only overview APIs.
+- Learner lesson/media delivery rechecks course publication, lesson publication and active enrollment before serving content.
+- Public certificate verification is read-only and scoped to the verification endpoint.
+
+### Browser/API boundary
+- CORS uses an explicit configured origin list and rejects wildcard origins.
+- CSRF is disabled only for `/api/**` because these APIs authenticate with explicit bearer Authorization headers and do not use browser cookies as an authentication mechanism. Do not introduce cookie-based API authentication without revisiting this policy.
+- Non-API routes retain Spring Security CSRF protection.
+
+### Files and personal data
+- Lesson media uses generated UUID object names, file-signature validation, a 100 MB upload limit, no-store responses and authorization checks on upload/read.
+- Analytics read models store event metadata rather than learner names, email addresses, answers or course content; learner-facing reports are scoped to the authenticated learner.
+- Outbox events are written in the same transaction as the corresponding business mutation, and consumers use event IDs for idempotency.
+
+### Architecture
+- Catalog, Content, Learning, Assessment, Users, Billing, Notification and Analytics own their data and persistence.
+- Cross-context lookups are represented by application ports and adapters; the application composition layer coordinates module-owned services.
+- API DTOs are used at module boundaries rather than exposing persistence entities.
+- Course/lesson/enrollment/assessment/invoice/notification lifecycle changes use transactional application services and outbox integration where implemented.
+
+## Changes included with this review
+- Bound administrator user-search text to 100 characters at the API validation boundary.
+- Normalize OIDC email addresses with `Locale.ROOT`, avoiding locale-dependent identity data.
+- Added a regression test for the bounded user-search input.
+
+## Residual risks and production gates
+
+These cannot be truthfully marked complete from repository-only work:
+
+1. **Runtime identity verification:** execute browser login/logout, PKCE redirect, issuer/JWKS rotation, role mapping, suspended-user denial and session-expiry tests against the deployed production Keycloak realm.
+2. **Abuse protection:** configure and verify Keycloak brute-force protections and ingress/API rate limits for authentication, search, enrollment, uploads and administrative endpoints.
+3. **Administrative auditability:** define retention and access controls for a durable audit trail of user/role/status changes, course publication, invoice lifecycle and other privileged actions. Analytics events are not a substitute for an audit log.
+4. **Media safety:** add malware scanning and verify private S3 bucket policy, encryption, least-privilege credentials, object retention, backups and recovery.
+5. **Secrets and infrastructure:** verify production secret-manager configuration, TLS termination, trusted forwarded headers, network isolation and non-public database/broker/cache/storage administration ports.
+6. **Payment and notification providers:** payment settlement/webhook verification, SMS and push delivery require an explicitly selected provider, credentials, sender identity and consent policy. An invoice must never become PAID from a browser-only success response.
+7. **Online-class recording:** recording remains disabled until the school approves participant consent, retention, deletion, access, guardian notice and storage policies. No recording is started or stored by the current application.
+8. **Operational assurance:** run dependency vulnerability scanning, SAST/DAST, independent penetration testing, load testing, alerting, backup/restore drills and incident-recovery exercises.
+
+## Release decision
+
+The source contains meaningful authentication, authorization, privacy and module-boundary controls, but a repository review alone cannot certify production security. Treat the residual risks above as release gates and verify them in the target environment before public launch.
