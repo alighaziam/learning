@@ -53,6 +53,7 @@ class ClassMathGameProgressControllerTest {
                 any(Object[].class))).thenReturn(1);
         assertEquals(400, assertThrows(ResponseStatusException.class,
                 () -> controller.getProgress(classId, "x".repeat(101), 0, 20, auth)).getStatusCode().value());
+        verify(jdbc).queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class), eq(classId), eq("teacher-1"));
         verifyNoMoreInteractions(jdbc);
     }
 
