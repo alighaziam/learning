@@ -5,6 +5,8 @@ import io.prouzal.assessment.infrastructure.persistence.entity.AssessmentAttempt
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import io.prouzal.assessment.infrastructure.persistence.entity.AssessmentEntity;
@@ -61,7 +63,28 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
         java.math.BigDecimal getAverageScorePercent();
     }
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AssessmentAttemptEntity> findByIdAndLearnerSubject(String id,String learnerSubject);
+
+    @Query(value = """
+            SELECT a.*
+              FROM ASSESSMENT_ATTEMPTS a
+             WHERE a.ID IN (
+                   SELECT expired.ID
+                     FROM (
+                           SELECT ID
+                             FROM ASSESSMENT_ATTEMPTS
+                            WHERE STATUS = :status
+                              AND EXPIRES_AT <= :deadline
+                            ORDER BY EXPIRES_AT ASC
+                          ) expired
+                    WHERE ROWNUM <= 100
+             )
+             ORDER BY a.EXPIRES_AT ASC
+             FOR UPDATE
+            """, nativeQuery = true)
+    List<AssessmentAttemptEntity> findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(
+            @Param("status") String status, @Param("deadline") Instant deadline);
     long countByLearnerSubjectAndAssessmentId(String learnerSubject,String assessmentId);
     Page<AssessmentAttemptEntity> findAllByLearnerSubject(String learnerSubject,Pageable pageable);
     List<AssessmentAttemptEntity> findAllByLearnerSubjectAndStatus(String learnerSubject, AttemptStatus status);

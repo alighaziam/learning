@@ -71,8 +71,8 @@ class ClassGradebookControllerTest {
                 new io.prouzal.assessment.api.dto.EssayGradeRequest("question-1",8,"Clear explanation")));
         var expected=new io.prouzal.assessment.api.dto.AttemptResponse("attempt-1","assessment-1",
                 io.prouzal.assessment.domain.model.AttemptStatus.SUBMITTED,
-                java.time.Instant.parse("2026-01-01T00:00:00Z"),
-                java.time.Instant.parse("2026-01-01T01:00:00Z"),8,10,80,true,1);
+                java.time.Instant.parse("2026-01-01T00:00:00Z"),null,
+                java.time.Instant.parse("2026-01-01T01:00:00Z"),false,8,10,80,true,1);
         when(jdbc.queryForObject(anyString(),eq(Integer.class),any(Object[].class))).thenReturn(1);
         when(assessments.gradeAttempt("attempt-1",request)).thenReturn(expected);
 

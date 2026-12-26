@@ -212,6 +212,26 @@ class AssessmentServiceTest {
  }
 
 
+ @Test void setsExactExpiryTimestampWhenStartingTimedAssessment(){
+  String assessmentId="assessment-timed-start",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Timed exam",null,70,2,45,NOW);assessment.publish(NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(assessments.findByIdForUpdate(assessmentId)).thenReturn(Optional.of(assessment));
+  when(courses.isPublished("course-1")).thenReturn(true);
+  when(enrollments.canAccess(subject,"course-1")).thenReturn(true);
+  when(enrollments.offeringId(subject,"course-1")).thenReturn(Optional.empty());
+  when(attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId)).thenReturn(0L);
+  when(questions.countByAssessmentId(assessmentId)).thenReturn(1L);
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  var result=service.startAttempt(assessmentId);
+
+  assertThat(result.startedAt()).isEqualTo(NOW);
+  assertThat(result.expiresAt()).isEqualTo(NOW.plusSeconds(45*60L));
+  assertThat(result.timedOut()).isFalse();
+  assertThat(result.status()).isEqualTo(AttemptStatus.IN_PROGRESS);
+ }
+
  @Test void capturesExplicitlySelectedOfferingWhenLearnerHasMultipleClassEnrollments(){
   String assessmentId="assessment-selected-offering",subject="learner-subject";
   String offeringId="f4f4f4f4-1111-4111-8111-f4f4f4f4f4f4";
@@ -337,7 +357,7 @@ class AssessmentServiceTest {
   String attemptId="essay-attempt",subject="learner-subject";
   var assessment=new AssessmentEntity("course-1","Written exam",null,60,1,NOW);
   var attempt=new AssessmentAttemptEntity(assessment.getId(),subject,NOW);
-  attempt.awaitReview(4,10,NOW);
+  Instant originalSubmission=NOW.minusSeconds(30);attempt.awaitReview(4,10,originalSubmission);
   var essay=new AssessmentQuestionEntity(assessment.getId(),"Explain",QuestionType.ESSAY,6,1,NOW);
   when(attempts.findById(attemptId)).thenReturn(Optional.of(attempt));
   when(questions.findAllByAssessmentIdOrderByOrderAsc(assessment.getId())).thenReturn(List.of(essay));
@@ -354,6 +374,7 @@ class AssessmentServiceTest {
   assertThat(result.totalPoints()).isEqualTo(10);
   assertThat(result.scorePercent()).isEqualTo(90);
   assertThat(result.passed()).isTrue();
+  assertThat(result.submittedAt()).isEqualTo(originalSubmission);
   var saved=org.mockito.ArgumentCaptor.forClass(AssessmentAnswerEntity.class);
   verify(answers).save(saved.capture());
   assertThat(saved.getValue().getManualScore()).isEqualTo(5);
@@ -375,4 +396,172 @@ class AssessmentServiceTest {
     .hasMessageContaining("within the question maximum");
   verify(attempts,never()).save(any());
  }
+
+ @Test void automaticallyFinalizesExpiredObjectiveAttemptAndPreservesSavedAnswers(){
+  String attemptId="timed-attempt",assessmentId="timed-assessment",subject="timed-learner";
+  var assessment=new AssessmentEntity("course-1","Timed exam",null,70,1,30,NOW);
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,null,NOW.minusSeconds(1801),NOW.minusSeconds(1));
+  var question=new AssessmentQuestionEntity(assessmentId,"Choose Java",QuestionType.SINGLE_CHOICE,10,1,NOW);
+  var correct=new AssessmentOptionEntity(question.getId(),"Java",true,1);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(question));
+  when(options.findAllByQuestionIdOrderByOrderAsc(question.getId())).thenReturn(List.of(correct));
+  when(answers.findByAttemptIdAndQuestionId(attempt.getId(),question.getId()))
+    .thenReturn(Optional.of(new AssessmentAnswerEntity(attempt.getId(),question.getId(),Set.of(correct.getId()),NOW.minusSeconds(10))));
+  when(assessments.findById(assessmentId)).thenReturn(Optional.of(assessment));
+
+  var result=service.getAttempt(attemptId);
+
+  assertThat(result.status()).isEqualTo(AttemptStatus.SUBMITTED);
+  assertThat(result.timedOut()).isTrue();
+  assertThat(result.expiresAt()).isEqualTo(NOW.minusSeconds(1));
+  assertThat(result.earnedPoints()).isEqualTo(10);
+  assertThat(result.scorePercent()).isEqualTo(100);
+  verify(attempts).save(attempt);
+  verify(answers,never()).save(any());
+ }
+
+ @Test void backgroundFinalizerMovesExpiredEssayAttemptsToManualReviewAndKeepsAnswers(){
+  String attemptId="expired-essay-attempt",assessmentId="expired-essay-assessment",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,null,NOW.minusSeconds(1801),NOW.minusSeconds(1));
+  var essay=new AssessmentQuestionEntity(assessmentId,"Explain the design",QuestionType.ESSAY,10,1,NOW);
+  when(attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc("IN_PROGRESS",NOW))
+    .thenReturn(List.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(essay));
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  int finalized=service.finalizeExpiredAttempts();
+
+  assertThat(finalized).isEqualTo(1);
+  assertThat(attempt.getStatus()).isEqualTo(AttemptStatus.AWAITING_REVIEW);
+  assertThat(attempt.isTimedOut()).isTrue();
+  assertThat(attempt.getEarnedPoints()).isZero();
+  assertThat(attempt.getTotalPoints()).isEqualTo(10);
+  verifyNoInteractions(answers);
+  verify(attempts).save(attempt);
+  verify(answers,never()).save(any());
+ }
+
+ @Test void backgroundFinalizerDoesNotTouchUnexpiredAttempts(){
+  when(attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc("IN_PROGRESS",NOW))
+    .thenReturn(List.of());
+
+  assertThat(service.finalizeExpiredAttempts()).isZero();
+
+  verify(attempts,never()).save(any());
+  verifyNoInteractions(questions,options,answers);
+ }
+
+ @Test void rejectsLateAnswerByFinalizingAttemptWithoutPersistingLateInput(){
+  String attemptId="late-answer-attempt",assessmentId="late-answer-assessment",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Timed exam",null,70,1,30,NOW);assessment.publish(NOW);
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,null,NOW.minusSeconds(1801),NOW.minusSeconds(1));
+  var question=new AssessmentQuestionEntity(assessmentId,"Choose Java",QuestionType.SINGLE_CHOICE,10,1,NOW);
+  var correct=new AssessmentOptionEntity(question.getId(),"Java",true,1);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(question));
+  when(options.findAllByQuestionIdOrderByOrderAsc(question.getId())).thenReturn(List.of(correct));
+  when(assessments.findById(assessmentId)).thenReturn(Optional.of(assessment));
+
+  var result=service.answer(attemptId,question.getId(),new io.prouzal.assessment.api.dto.AnswerRequest(Set.of(correct.getId())));
+
+  assertThat(result.status()).isEqualTo(AttemptStatus.SUBMITTED);
+  assertThat(result.timedOut()).isTrue();
+  assertThat(result.earnedPoints()).isZero();
+  verify(answers,never()).save(any());
+  verify(attempts).save(attempt);
+ }
+
+ @Test void submitAfterDeadlineUsesSavedAnswersAndDoesNotAcceptNewInput(){
+  String attemptId="late-submit-attempt",assessmentId="late-submit-assessment",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Timed exam",null,70,1,30,NOW);assessment.publish(NOW);
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,null,NOW.minusSeconds(1801),NOW.minusSeconds(1));
+  var question=new AssessmentQuestionEntity(assessmentId,"Choose Java",QuestionType.SINGLE_CHOICE,10,1,NOW);
+  var correct=new AssessmentOptionEntity(question.getId(),"Java",true,1);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(question));
+  when(options.findAllByQuestionIdOrderByOrderAsc(question.getId())).thenReturn(List.of(correct));
+  when(answers.findByAttemptIdAndQuestionId(attempt.getId(),question.getId()))
+    .thenReturn(Optional.of(new AssessmentAnswerEntity(attempt.getId(),question.getId(),Set.of(correct.getId()),NOW.minusSeconds(10))));
+  when(assessments.findById(assessmentId)).thenReturn(Optional.of(assessment));
+
+  var result=service.submit(attemptId);
+
+  assertThat(result.status()).isEqualTo(AttemptStatus.SUBMITTED);
+  assertThat(result.timedOut()).isTrue();
+  assertThat(result.earnedPoints()).isEqualTo(10);
+  assertThat(result.scorePercent()).isEqualTo(100);
+  verify(answers,never()).save(any());
+  verify(attempts).save(attempt);
+ }
+
+
+ @Test void leavesAttemptDeadlineNullForUnlimitedAssessment(){
+  String assessmentId="assessment-unlimited",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Unlimited exam",null,70,2,0,NOW);assessment.publish(NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(assessments.findByIdForUpdate(assessmentId)).thenReturn(Optional.of(assessment));
+  when(courses.isPublished("course-1")).thenReturn(true);
+  when(enrollments.canAccess(subject,"course-1")).thenReturn(true);
+  when(enrollments.offeringId(subject,"course-1")).thenReturn(Optional.empty());
+  when(attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId)).thenReturn(0L);
+  when(questions.countByAssessmentId(assessmentId)).thenReturn(1L);
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  var result=service.startAttempt(assessmentId);
+
+  assertThat(result.expiresAt()).isNull();
+  assertThat(result.timedOut()).isFalse();
+  assertThat(result.status()).isEqualTo(AttemptStatus.IN_PROGRESS);
+ }
+
+ @Test void rejectsAssessmentDurationBeyondEightHours(){
+  org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+    new AssessmentEntity("course-1","Too long",null,70,2,481,NOW))
+    .isInstanceOf(IllegalArgumentException.class)
+    .hasMessageContaining("duration policy");
+ }
+
+
+ @Test void allowsClearingAnEssayDraftWhileAttemptIsInProgress(){
+  String subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Essay exam",null,70,1,30,NOW);assessment.publish(NOW);
+  var attempt=new AssessmentAttemptEntity(assessment.getId(),subject,null,NOW,NOW.plusSeconds(1800));
+  var question=new AssessmentQuestionEntity(assessment.getId(),"Explain",QuestionType.ESSAY,10,1,NOW);
+  var existing=new AssessmentAnswerEntity(attempt.getId(),question.getId(),Set.of(),"Earlier draft",NOW.minusSeconds(30));
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attempt.getId(),subject)).thenReturn(Optional.of(attempt));
+  when(questions.findByIdAndAssessmentId(question.getId(),assessment.getId())).thenReturn(Optional.of(question));
+  when(answers.findByAttemptIdAndQuestionId(attempt.getId(),question.getId())).thenReturn(Optional.of(existing));
+  when(answers.save(any(AssessmentAnswerEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  service.answer(attempt.getId(),question.getId(),new io.prouzal.assessment.api.dto.AnswerRequest(Set.of(),"   "));
+
+  assertThat(existing.getTextAnswer()).isNull();
+  verify(answers).save(existing);
+ }
+
+
+ @Test void allowsClearingSelectedOptionsInMultipleChoiceDraft(){
+  String attemptId="multi-choice-attempt",assessmentId="multi-choice-assessment",questionId="multi-choice-question",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,NOW);
+  var question=new AssessmentQuestionEntity(assessmentId,"Choose all",QuestionType.MULTIPLE_CHOICE,5,1,NOW);
+  var option=new AssessmentOptionEntity(questionId,"Java",true,1);
+  var existing=new AssessmentAnswerEntity(attemptId,questionId,Set.of(option.getId()),NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findByIdAndAssessmentId(questionId,assessmentId)).thenReturn(Optional.of(question));
+  when(options.findAllByQuestionIdOrderByOrderAsc(questionId)).thenReturn(List.of(option));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,questionId)).thenReturn(Optional.of(existing));
+  when(answers.save(any(AssessmentAnswerEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  service.answer(attemptId,questionId,new io.prouzal.assessment.api.dto.AnswerRequest(Set.of()));
+
+  assertThat(existing.getSelectedOptionIds()).isEmpty();
+  verify(answers).save(existing);
+ }
+
 }

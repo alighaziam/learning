@@ -113,7 +113,7 @@ class LearnerAssessmentControllerTest {
 
     private AttemptResponse attempt(String id) {
         return new AttemptResponse(id, "assessment-1", AttemptStatus.IN_PROGRESS,
-                Instant.parse("2026-01-02T00:00:00Z"), null, 0, 10, 0, null, 0);
+                Instant.parse("2026-01-02T00:00:00Z"), null, null, false, 0, 10, 0, null, 0);
     }
 
     @Test
