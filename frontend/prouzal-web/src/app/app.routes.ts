@@ -24,9 +24,11 @@ import { MyNotificationsComponent } from './pages/my-notifications.component';
 import { AnalyticsDashboardComponent } from './pages/analytics-dashboard.component';
 import { FamilyLinksComponent } from './pages/family-links.component';
 import { GuardianPortalComponent } from './pages/guardian-portal.component';
+import { MyProfileComponent } from './pages/my-profile.component';
 import { CourseCatalogComponent } from './pages/course-catalog.component';
 
 const protectedRoutes: Routes = [
+  { path: 'my-profile', component: MyProfileComponent, title: 'پروفایل من | پروزال' },
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
   { path: 'my-assessments', component: MyAssessmentsComponent, title: 'آزمون‌های من | پروزال' },
   { path: 'my-gradebook', component: MyGradebookComponent, title: 'کارنامه من | پروزال' },
