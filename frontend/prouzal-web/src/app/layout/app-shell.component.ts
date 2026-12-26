@@ -11,7 +11,7 @@ import { AuthService } from '../core/auth.service';
         <div class="workspace-label">فضای مدیریت</div>
         <nav class="nav-list" aria-label="منوی اصلی">
           <a routerLink="/" [routerLinkActiveOptions]="{exact:true}" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">⌂</span><span>داشبورد</span></a>
-          <div class="nav-caption">مدیریت آموزش</div>
+          <div class="nav-caption">آموزش</div><a routerLink="/catalog" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">▤</span><span>فهرست دوره‌ها</span></a><div class="nav-caption">مدیریت آموزش</div>
           @if(auth.canReadCourses){<a routerLink="/courses" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">▤</span><span>مدیریت دوره‌ها</span></a>}
           <a routerLink="/lessons" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">▧</span><span>محتوای آموزشی</span></a>
           <a routerLink="/enrollments" routerLinkActive="active" (click)="menuOpen.set(false)"><span class="nav-icon">♧</span><span>ثبت‌نام‌ها</span></a>
