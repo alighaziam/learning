@@ -67,7 +67,24 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
     Optional<AssessmentAttemptEntity> findByIdAndLearnerSubject(String id,String learnerSubject);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    List<AssessmentAttemptEntity> findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(AttemptStatus status, Instant deadline);
+    @Query(value = """
+            SELECT a.*
+              FROM ASSESSMENT_ATTEMPTS a
+             WHERE a.ID IN (
+                   SELECT expired.ID
+                     FROM (
+                           SELECT ID
+                             FROM ASSESSMENT_ATTEMPTS
+                            WHERE STATUS = :status
+                              AND EXPIRES_AT <= :deadline
+                            ORDER BY EXPIRES_AT ASC
+                          ) expired
+                    WHERE ROWNUM <= 100
+             )
+             ORDER BY a.EXPIRES_AT ASC
+            """, nativeQuery = true)
+    List<AssessmentAttemptEntity> findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(
+            @Param("status") String status, @Param("deadline") Instant deadline);
     long countByLearnerSubjectAndAssessmentId(String learnerSubject,String assessmentId);
     Page<AssessmentAttemptEntity> findAllByLearnerSubject(String learnerSubject,Pageable pageable);
     List<AssessmentAttemptEntity> findAllByLearnerSubjectAndStatus(String learnerSubject, AttemptStatus status);
