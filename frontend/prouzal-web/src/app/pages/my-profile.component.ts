@@ -36,7 +36,7 @@ interface UserProfile {
         </dl>
         <form (ngSubmit)="save()" class="profile-form">
           <label for="display-name">نام نمایشی</label>
-          <input id="display-name" name="displayName" [(ngModel)]="displayName" maxlength="120" required minlength="2" autocomplete="name" />
+          <input id="display-name" name="displayName" [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" maxlength="120" required minlength="2" autocomplete="name" />
           <small>ایمیل از ارائه‌دهنده ورود دریافت می‌شود و از این صفحه قابل تغییر نیست.</small>
           <button class="btn btn-primary" type="submit" [disabled]="saving() || loading() || !displayName.trim()">{{saving()?'در حال ذخیره...':'ذخیره تغییرات'}}</button>
         </form>
@@ -50,7 +50,7 @@ interface UserProfile {
 export class MyProfileComponent {
   private readonly http = inject(HttpClient);
   readonly profile = signal<UserProfile | null>(null);
-  readonly displayName = '';
+  readonly displayName = signal('');
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -65,7 +65,7 @@ export class MyProfileComponent {
     try {
       const user = await firstValueFrom(this.http.get<UserProfile>('/api/v1/users/me'));
       this.profile.set(user);
-      (this as { displayName: string }).displayName = user.displayName ?? '';
+      this.displayName.set(user.displayName ?? '');
     } catch {
       this.error.set('دریافت اطلاعات پروفایل ناموفق بود. ورود و اتصال سرور را بررسی کنید.');
     } finally {
@@ -74,7 +74,7 @@ export class MyProfileComponent {
   }
 
   async save(): Promise<void> {
-    const value = this.displayName.trim();
+    const value = this.displayName().trim();
     if (value.length < 2 || value.length > 120 || this.saving()) return;
     this.saving.set(true);
     this.error.set('');
@@ -82,7 +82,7 @@ export class MyProfileComponent {
     try {
       const updated = await firstValueFrom(this.http.patch<UserProfile>('/api/v1/users/me', { displayName: value }));
       this.profile.set(updated);
-      (this as { displayName: string }).displayName = updated.displayName ?? value;
+      this.displayName.set(updated.displayName ?? value);
       this.message.set('نام نمایشی با موفقیت به‌روزرسانی شد.');
     } catch (error: any) {
       this.error.set(error?.error?.message ?? 'ذخیره تغییرات پروفایل ناموفق بود.');
