@@ -462,7 +462,6 @@ class AssessmentServiceTest {
   when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
   when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(question));
   when(options.findAllByQuestionIdOrderByOrderAsc(question.getId())).thenReturn(List.of(correct));
-  when(answers.findByAttemptIdAndQuestionId(attemptId,question.getId())).thenReturn(Optional.empty());
   when(assessments.findById(assessmentId)).thenReturn(Optional.of(assessment));
 
   var result=service.answer(attemptId,question.getId(),new io.prouzal.assessment.api.dto.AnswerRequest(Set.of(correct.getId())));
