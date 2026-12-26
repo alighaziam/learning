@@ -29,7 +29,8 @@ public class AdminNotificationQueryService {
         return notifications.findAll(filters(status, query),
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by("id"))))
                 .map(value -> new NotificationRow(value.getId(), value.getRecipientSubject(), value.getChannel(),
-                        value.getTemplateKey(), value.getStatus(), value.getAttempts(), value.getCreatedAt()));
+                        value.getTemplateKey(), value.getStatus(), value.getAttempts(), value.getCreatedAt(),
+                        value.getStatus() == NotificationStatus.FAILED && value.getNextAttemptAt() == null));
     }
 
     private static Specification<NotificationEntity> filters(NotificationStatus status, String query) {
@@ -59,5 +60,5 @@ public class AdminNotificationQueryService {
     }
 
     public record NotificationRow(String id, String recipientSubject, String channel, String templateKey,
-                                  NotificationStatus status, int attempts, Instant createdAt) {}
+                                  NotificationStatus status, int attempts, Instant createdAt, boolean retryable) {}
 }
