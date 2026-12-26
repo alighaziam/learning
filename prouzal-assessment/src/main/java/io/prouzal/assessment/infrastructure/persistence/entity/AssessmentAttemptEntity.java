@@ -15,7 +15,7 @@ public class AssessmentAttemptEntity {
  @Enumerated(EnumType.STRING) @Column(name="STATUS",length=20,nullable=false) private AttemptStatus status;
  @Column(name="STARTED_AT",nullable=false,updatable=false) private Instant startedAt;
  @Column(name="EXPIRES_AT") private Instant expiresAt;
- @Column(name="TIMED_OUT",nullable=false) private boolean timedOut;
+ @JdbcTypeCode(Types.NUMERIC) @Convert(converter=NumericBooleanConverter.class) @Column(name="TIMED_OUT",nullable=false) private boolean timedOut;
  @Column(name="SUBMITTED_AT") private Instant submittedAt;
  @Column(name="EARNED_POINTS") private int earnedPoints;
  @Column(name="TOTAL_POINTS") private int totalPoints;
