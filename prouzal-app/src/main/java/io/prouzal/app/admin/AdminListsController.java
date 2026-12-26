@@ -5,18 +5,26 @@ import io.prouzal.billing.domain.model.InvoiceStatus;
 import io.prouzal.learning.application.AdminEnrollmentQueryService;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.notification.application.AdminNotificationQueryService;
+import io.prouzal.notification.application.NotificationCommandService;
 import io.prouzal.notification.domain.model.NotificationStatus;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.NoSuchElementException;
 
 @RestController
 @Validated
@@ -26,14 +34,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminListsController {
     private final AdminEnrollmentQueryService enrollments;
     private final AdminNotificationQueryService notifications;
+    private final NotificationCommandService notificationCommands;
     private final AdminInvoiceQueryService invoices;
 
     public AdminListsController(AdminEnrollmentQueryService enrollments,
                                 AdminNotificationQueryService notifications,
-                                AdminInvoiceQueryService invoices) {
+                                AdminInvoiceQueryService invoices,
+                                NotificationCommandService notificationCommands) {
         this.enrollments = enrollments;
         this.notifications = notifications;
         this.invoices = invoices;
+        this.notificationCommands = notificationCommands;
     }
 
     @GetMapping("/enrollments")
@@ -52,6 +63,19 @@ public class AdminListsController {
             @RequestParam(required = false) NotificationStatus status,
             @RequestParam(required = false) @Size(max = 100) String q) {
         return notifications.search(page, size, status, q);
+    }
+
+    @PostMapping("/notifications/{id}/retry")
+    @Transactional
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void retryNotification(@PathVariable String id) {
+        try {
+            notificationCommands.retryTerminalFailure(id);
+        } catch (NoSuchElementException exception) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found", exception);
+        } catch (IllegalStateException exception) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage(), exception);
+        }
     }
 
     @GetMapping("/invoices")
