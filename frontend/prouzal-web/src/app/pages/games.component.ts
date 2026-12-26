@@ -65,8 +65,12 @@ export class GamesComponent {
     try {
       const result = await firstValueFrom(this.http.get<GameHistoryResponse>(
         '/api/v1/me/learning/games/math/sessions', { params: { page: 0, size: 10 } }));
-      this.history.set(result.items);
-      try { localStorage.setItem(this.storageKey(), JSON.stringify(result.items)); } catch { /* Server history remains available. */ }
+      const serverIds = new Set(result.items.map(item => item.id).filter((id): id is string => !!id));
+      const unsyncedLocal = this.history().filter(item => !item.id && !serverIds.has(item.id));
+      const merged = [...result.items, ...unsyncedLocal]
+        .sort((left, right) => Date.parse(right.completedAt) - Date.parse(left.completedAt)).slice(0, 10);
+      this.history.set(merged);
+      try { localStorage.setItem(this.storageKey(), JSON.stringify(merged)); } catch { /* Server history remains available. */ }
       this.storageError.set('');
     } catch {
       this.storageError.set('اتصال به سابقه حساب برقرار نشد؛ سابقه محلی نمایش داده می‌شود.');
@@ -91,7 +95,7 @@ export class GamesComponent {
         '/api/v1/me/learning/games/math/sessions', {
           grade: localResult.grade, score: localResult.score, durationSeconds: localResult.durationSeconds
         }));
-      const synced = [saved, ...this.history().filter(item => item.id !== saved.id)].slice(0, 10);
+      const synced = [saved, ...this.history().filter(item => item !== localResult && item.id !== saved.id)].slice(0, 10);
       this.history.set(synced);
       try { localStorage.setItem(this.storageKey(), JSON.stringify(synced)); } catch { /* Server copy is authoritative. */ }
       this.storageError.set('نتیجه تمرین در حساب شما ذخیره شد.');
