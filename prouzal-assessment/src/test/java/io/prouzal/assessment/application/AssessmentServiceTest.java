@@ -524,4 +524,23 @@ class AssessmentServiceTest {
     .hasMessageContaining("duration policy");
  }
 
+
+ @Test void allowsClearingAnEssayDraftWhileAttemptIsInProgress(){
+  String subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Essay exam",null,70,1,30,NOW);assessment.publish(NOW);
+  var attempt=new AssessmentAttemptEntity(assessment.getId(),subject,null,NOW,NOW.plusSeconds(1800));
+  var question=new AssessmentQuestionEntity(assessment.getId(),"Explain",QuestionType.ESSAY,10,1,NOW);
+  var existing=new AssessmentAnswerEntity(attempt.getId(),question.getId(),Set.of(),"Earlier draft",NOW.minusSeconds(30));
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attempt.getId(),subject)).thenReturn(Optional.of(attempt));
+  when(questions.findByIdAndAssessmentId(question.getId(),assessment.getId())).thenReturn(Optional.of(question));
+  when(answers.findByAttemptIdAndQuestionId(attempt.getId(),question.getId())).thenReturn(Optional.of(existing));
+  when(answers.save(any(AssessmentAnswerEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  service.answer(attempt.getId(),question.getId(),new io.prouzal.assessment.api.dto.AnswerRequest(Set.of(),"   "));
+
+  assertThat(existing.getTextAnswer()).isNull();
+  verify(answers).save(existing);
+ }
+
 }
