@@ -425,7 +425,7 @@ class AssessmentServiceTest {
   String attemptId="expired-essay-attempt",assessmentId="expired-essay-assessment",subject="learner-subject";
   var attempt=new AssessmentAttemptEntity(assessmentId,subject,null,NOW.minusSeconds(1801),NOW.minusSeconds(1));
   var essay=new AssessmentQuestionEntity(assessmentId,"Explain the design",QuestionType.ESSAY,10,1,NOW);
-  when(attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(AttemptStatus.IN_PROGRESS,NOW))
+  when(attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc("IN_PROGRESS",NOW))
     .thenReturn(List.of(attempt));
   when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(essay));
   when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
@@ -443,7 +443,7 @@ class AssessmentServiceTest {
  }
 
  @Test void backgroundFinalizerDoesNotTouchUnexpiredAttempts(){
-  when(attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(AttemptStatus.IN_PROGRESS,NOW))
+  when(attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc("IN_PROGRESS",NOW))
     .thenReturn(List.of());
 
   assertThat(service.finalizeExpiredAttempts()).isZero();
