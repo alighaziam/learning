@@ -65,7 +65,6 @@ export class GamesComponent {
     try {
       const result = await firstValueFrom(this.http.get<GameHistoryResponse>(
         '/api/v1/me/learning/games/math/sessions', { params: { page: 0, size: 10 } }));
-      const serverIds = new Set(result.items.map(item => item.id).filter((id): id is string => !!id));
       const unsyncedLocal = this.history().filter(item => !item.id);
       const merged = [...result.items, ...unsyncedLocal]
         .sort((left, right) => Date.parse(right.completedAt) - Date.parse(left.completedAt)).slice(0, 10);
