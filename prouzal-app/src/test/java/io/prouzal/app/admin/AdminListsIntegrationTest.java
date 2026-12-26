@@ -9,6 +9,7 @@ import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.learning.infrastructure.persistence.entity.EnrollmentEntity;
 import io.prouzal.learning.infrastructure.persistence.repository.EnrollmentRepository;
 import io.prouzal.notification.application.AdminNotificationQueryService;
+import io.prouzal.notification.application.NotificationCommandService;
 import io.prouzal.notification.domain.model.NotificationStatus;
 import io.prouzal.notification.infrastructure.persistence.entity.NotificationEntity;
 import io.prouzal.notification.infrastructure.persistence.repository.NotificationRepository;
@@ -23,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 @DataJpaTest(properties = {"spring.datasource.url=jdbc:h2:mem:admin-lists;DB_CLOSE_DELAY=-1;MODE=Oracle", "spring.jpa.hibernate.ddl-auto=create-drop", "spring.flyway.enabled=false"})
 class AdminListsIntegrationTest {
@@ -38,7 +40,7 @@ class AdminListsIntegrationTest {
 
     private AdminListsController controller() {
         return new AdminListsController(new AdminEnrollmentQueryService(enrollments),
-                new AdminNotificationQueryService(notifications), new AdminInvoiceQueryService(invoices));
+                new AdminNotificationQueryService(notifications), new AdminInvoiceQueryService(invoices), mock(NotificationCommandService.class));
     }
 
     @Test

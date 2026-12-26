@@ -52,6 +52,30 @@ class NotificationDeliveryLifecycleTest {
     }
 
     @Test
+    void manuallyRetriesOnlyTerminalFailuresAndPreservesAttemptHistory() {
+        Instant now = Instant.parse("2026-12-24T10:00:00Z");
+        NotificationEntity terminal = NotificationEntity.pending(
+                "oidc-subject", "EMAIL", "assignment-created", "{}", "terminal-1", now);
+        terminal.markSending(now.plusSeconds(1));
+        terminal.markFailed("SMTP unavailable", null);
+
+        terminal.retryManually();
+
+        assertEquals(NotificationStatus.PENDING, terminal.getStatus());
+        assertEquals(1, terminal.getAttempts());
+        assertEquals("SMTP unavailable", terminal.getLastError());
+        assertNull(terminal.getNextAttemptAt());
+        terminal.markSending(now.plusSeconds(2));
+        assertEquals(NotificationStatus.SENDING, terminal.getStatus());
+
+        NotificationEntity scheduled = NotificationEntity.pending(
+                "oidc-subject", "EMAIL", "assignment-created", "{}", "scheduled-1", now);
+        scheduled.markSending(now.plusSeconds(1));
+        scheduled.markFailed("temporary", now.plusSeconds(30));
+        assertThrows(IllegalStateException.class, scheduled::retryManually);
+    }
+
+    @Test
     void readNotificationsCannotBeClaimedAgain() {
         Instant now = Instant.now();
         NotificationEntity notification = NotificationEntity.pending(

@@ -46,6 +46,10 @@ public class NotificationEntity {
   attempts++;lastError=error==null?"Delivery failed":error.substring(0,Math.min(error.length(),1000));
   nextAttemptAt=retryAt;claimedAt=null;status=NotificationStatus.FAILED;
  }
+ public void retryManually(){
+  if(status!=NotificationStatus.FAILED||nextAttemptAt!=null)throw new IllegalStateException("Only terminal failed notifications can be retried manually");
+  status=NotificationStatus.PENDING;claimedAt=null;nextAttemptAt=null;
+ }
  public void markRead(Instant now){if(status!=NotificationStatus.SENT&&status!=NotificationStatus.READ)throw new IllegalStateException("Only sent notifications can be read");status=NotificationStatus.READ;if(readAt==null)readAt=now;}
  public String getId(){return id;} public String getRecipientSubject(){return recipientSubject;} public String getChannel(){return channel;}
  public String getTemplateKey(){return templateKey;} public String getPayload(){return payload;} public String getIdempotencyKey(){return idempotencyKey;}

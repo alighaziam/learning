@@ -59,6 +59,14 @@ public class NotificationCommandService {
         return notification.getId();
     }
 
+    @Transactional
+    public void retryTerminalFailure(String id) {
+        NotificationEntity notification = notifications.findById(id)
+                .orElseThrow(NoSuchElementException::new);
+        notification.retryManually();
+        notifications.save(notification);
+    }
+
     @Transactional(readOnly = true)
     public boolean matchesPersistedNotification(String id, String recipientSubject,
                                                 String channel, String templateKey, String payload) {

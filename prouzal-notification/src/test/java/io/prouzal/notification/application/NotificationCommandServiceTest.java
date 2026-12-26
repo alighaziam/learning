@@ -50,6 +50,30 @@ class NotificationCommandServiceTest {
     }
 
     @Test
+    void manuallyRequeuesTerminalFailureWithoutLosingAttemptHistory() {
+        var failed = NotificationEntity.pending("learner-1", "EMAIL", "welcome", "{}", "key-retry", Instant.now());
+        failed.markSending(Instant.now());
+        failed.markFailed("SMTP unavailable", null);
+        when(repository.findById(failed.getId())).thenReturn(Optional.of(failed));
+        when(repository.save(failed)).thenReturn(failed);
+
+        service.retryTerminalFailure(failed.getId());
+
+        assertThat(failed.getStatus()).isEqualTo(io.prouzal.notification.domain.model.NotificationStatus.PENDING);
+        assertThat(failed.getAttempts()).isEqualTo(1);
+        verify(repository).save(failed);
+    }
+
+    @Test
+    void rejectsRetryForUnknownNotification() {
+        when(repository.findById("missing")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.retryTerminalFailure("missing"))
+                .isInstanceOf(java.util.NoSuchElementException.class);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
     void validatesPersistedNotificationBeforeAcknowledgingEvent() {
         var existing = NotificationEntity.pending("learner-1", "EMAIL", "welcome", "payload", "key-2", Instant.now());
         when(repository.findById(existing.getId())).thenReturn(Optional.of(existing));

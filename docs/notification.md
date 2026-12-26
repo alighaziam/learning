@@ -25,6 +25,8 @@ IN_APP notifications become visible in the recipient's inbox after the delivery 
 
 The unread count includes delivered SENT records only. A recipient can only read or mark their own notifications.
 
+Administrators can inspect delivery state through `GET /api/v1/admin/lists/notifications`. A terminal failure (FAILED with no scheduled next-attempt time) can be manually requeued through `POST /api/v1/admin/lists/notifications/{id}/retry`. This action is ADMIN-only, preserves the prior attempt count and last error for operational context, and rejects notifications that are already scheduled for automatic retry or are not in a terminal FAILED state. The worker then claims the requeued record through its normal database-locked polling path.
+
 ### Email (SMTP)
 
 SMTP delivery resolves the recipient email from the active user profile; an email address is never accepted from the notification payload. The JSON payload must contain non-empty `subject` and `body` text fields. Example:

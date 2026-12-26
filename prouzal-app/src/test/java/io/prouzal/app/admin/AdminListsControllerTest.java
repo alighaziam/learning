@@ -5,6 +5,7 @@ import io.prouzal.billing.domain.model.InvoiceStatus;
 import io.prouzal.learning.application.AdminEnrollmentQueryService;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.notification.application.AdminNotificationQueryService;
+import io.prouzal.notification.application.NotificationCommandService;
 import io.prouzal.notification.domain.model.NotificationStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -22,8 +23,9 @@ class AdminListsControllerTest {
     private final AdminEnrollmentQueryService enrollments = mock(AdminEnrollmentQueryService.class);
     private final AdminNotificationQueryService notifications = mock(AdminNotificationQueryService.class);
     private final AdminInvoiceQueryService invoices = mock(AdminInvoiceQueryService.class);
+    private final NotificationCommandService notificationCommands = mock(NotificationCommandService.class);
     private final AdminListsController controller =
-            new AdminListsController(enrollments, notifications, invoices);
+            new AdminListsController(enrollments, notifications, invoices, notificationCommands);
 
     @Test
     void delegatesEnrollmentFiltersAndPaginationToAdminQueryService() {
@@ -49,6 +51,13 @@ class AdminListsControllerTest {
         assertThat(result).isSameAs(expected);
         verify(notifications).search(2, 25, NotificationStatus.FAILED, "delivery");
         verifyNoInteractions(enrollments, invoices);
+    }
+
+    @Test
+    void allowsAdministratorsToRetryTerminalNotificationFailures() {
+        controller.retryNotification("notification-1");
+        verify(notificationCommands).retryTerminalFailure("notification-1");
+        verifyNoMoreInteractions(notificationCommands);
     }
 
     @Test

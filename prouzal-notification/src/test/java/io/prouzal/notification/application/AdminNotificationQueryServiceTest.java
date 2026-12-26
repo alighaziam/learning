@@ -40,7 +40,24 @@ class AdminNotificationQueryServiceTest {
         assertThat(row.status()).isEqualTo(NotificationStatus.FAILED);
         assertThat(row.attempts()).isEqualTo(1);
         assertThat(row.createdAt()).isEqualTo(now);
+        assertThat(row.retryable()).isFalse();
         verify(repository).findAll(any(Specification.class), any(Pageable.class));
+    }
+
+    @Test
+    void marksOnlyTerminalFailedNotificationsAsRetryable() {
+        var repository = mock(NotificationRepository.class);
+        var now = Instant.parse("2026-12-25T10:00:00Z");
+        var terminal = NotificationEntity.pending("learner-1", "EMAIL", "welcome", "{}", "terminal", now);
+        terminal.markSending(now);
+        terminal.markFailed("permanent", null);
+        when(repository.findAll(any(Specification.class), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(terminal), Pageable.ofSize(20), 1));
+
+        var result = new AdminNotificationQueryService(repository)
+                .search(0, 20, NotificationStatus.FAILED, null);
+
+        assertThat(result.getContent().getFirst().retryable()).isTrue();
     }
 
     @Test
