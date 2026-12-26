@@ -212,6 +212,26 @@ class AssessmentServiceTest {
  }
 
 
+ @Test void setsExactExpiryTimestampWhenStartingTimedAssessment(){
+  String assessmentId="assessment-timed-start",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Timed exam",null,70,2,45,NOW);assessment.publish(NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(assessments.findByIdForUpdate(assessmentId)).thenReturn(Optional.of(assessment));
+  when(courses.isPublished("course-1")).thenReturn(true);
+  when(enrollments.canAccess(subject,"course-1")).thenReturn(true);
+  when(enrollments.offeringId(subject,"course-1")).thenReturn(Optional.empty());
+  when(attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId)).thenReturn(0L);
+  when(questions.countByAssessmentId(assessmentId)).thenReturn(1L);
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  var result=service.startAttempt(assessmentId);
+
+  assertThat(result.startedAt()).isEqualTo(NOW);
+  assertThat(result.expiresAt()).isEqualTo(NOW.plusSeconds(45*60L));
+  assertThat(result.timedOut()).isFalse();
+  assertThat(result.status()).isEqualTo(AttemptStatus.IN_PROGRESS);
+ }
+
  @Test void capturesExplicitlySelectedOfferingWhenLearnerHasMultipleClassEnrollments(){
   String assessmentId="assessment-selected-offering",subject="learner-subject";
   String offeringId="f4f4f4f4-1111-4111-8111-f4f4f4f4f4f4";
