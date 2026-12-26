@@ -33,7 +33,7 @@ class OracleFlywayMigrationIntegrationTest {
         flyway.migrate();
 
         MigrationInfo[] applied = flyway.info().applied();
-        assertThat(applied).hasSize(29);
+        assertThat(applied).hasSize(30);
         assertThat(applied)
                 .extracting(MigrationInfo::getState)
                 .containsOnly(MigrationState.SUCCESS);
