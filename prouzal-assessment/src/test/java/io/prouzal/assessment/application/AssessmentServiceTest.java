@@ -357,7 +357,7 @@ class AssessmentServiceTest {
   String attemptId="essay-attempt",subject="learner-subject";
   var assessment=new AssessmentEntity("course-1","Written exam",null,60,1,NOW);
   var attempt=new AssessmentAttemptEntity(assessment.getId(),subject,NOW);
-  attempt.awaitReview(4,10,NOW);
+  Instant originalSubmission=NOW.minusSeconds(30);attempt.awaitReview(4,10,originalSubmission);
   var essay=new AssessmentQuestionEntity(assessment.getId(),"Explain",QuestionType.ESSAY,6,1,NOW);
   when(attempts.findById(attemptId)).thenReturn(Optional.of(attempt));
   when(questions.findAllByAssessmentIdOrderByOrderAsc(assessment.getId())).thenReturn(List.of(essay));
@@ -374,6 +374,7 @@ class AssessmentServiceTest {
   assertThat(result.totalPoints()).isEqualTo(10);
   assertThat(result.scorePercent()).isEqualTo(90);
   assertThat(result.passed()).isTrue();
+  assertThat(result.submittedAt()).isEqualTo(originalSubmission);
   var saved=org.mockito.ArgumentCaptor.forClass(AssessmentAnswerEntity.class);
   verify(answers).save(saved.capture());
   assertThat(saved.getValue().getManualScore()).isEqualTo(5);
