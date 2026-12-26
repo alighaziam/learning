@@ -3,6 +3,7 @@ package io.prouzal.learning.infrastructure.persistence.repository;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.learning.infrastructure.persistence.entity.EnrollmentEntity;
 import io.prouzal.learning.infrastructure.persistence.entity.LessonProgressEntity;
+import io.prouzal.learning.infrastructure.persistence.entity.MathGameSessionEntity;
 import io.prouzal.learning.infrastructure.persistence.specification.EnrollmentSpecifications;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,8 +41,12 @@ class LearningRepositoryIntegrationTest {
     @Autowired
     private LessonProgressRepository progress;
 
+    @Autowired
+    private MathGameSessionRepository gameSessions;
+
     @BeforeEach
     void cleanDatabase() {
+        gameSessions.deleteAll();
         progress.deleteAll();
         enrollments.deleteAll();
     }
@@ -191,6 +196,26 @@ class LearningRepositoryIntegrationTest {
         assertThat(rows).singleElement().satisfies(row -> {
             assertThat(row.getCourseId()).isEqualTo("course-alpha");
             assertThat(row.getEnrollmentCount()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void persistsMathGameSessionsAndScopesHistoryToTheCurrentLearner() {
+        Instant now = Instant.parse("2026-01-20T00:00:00Z");
+        gameSessions.save(new MathGameSessionEntity("learner-a", 3, 8, 95, now));
+        gameSessions.save(new MathGameSessionEntity("learner-a", 4, 10, 80, now.plusSeconds(10)));
+        gameSessions.save(new MathGameSessionEntity("learner-b", 2, 6, 120, now.plusSeconds(20)));
+
+        var page = gameSessions.findAllByLearnerSubject("learner-a",
+                PageRequest.of(0, 1, Sort.by(Sort.Direction.DESC, "completedAt")
+                        .and(Sort.by(Sort.Direction.DESC, "id"))));
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).singleElement().satisfies(session -> {
+            assertThat(session.getLearnerSubject()).isEqualTo("learner-a");
+            assertThat(session.getGrade()).isEqualTo(4);
+            assertThat(session.getScore()).isEqualTo(10);
+            assertThat(session.getDurationSeconds()).isEqualTo(80);
         });
     }
 
