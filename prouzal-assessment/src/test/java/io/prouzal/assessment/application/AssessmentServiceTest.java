@@ -543,4 +543,24 @@ class AssessmentServiceTest {
   verify(answers).save(existing);
  }
 
+
+ @Test void allowsClearingSelectedOptionsInMultipleChoiceDraft(){
+  String attemptId="multi-choice-attempt",assessmentId="multi-choice-assessment",questionId="multi-choice-question",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,NOW);
+  var question=new AssessmentQuestionEntity(assessmentId,"Choose all",QuestionType.MULTIPLE_CHOICE,5,1,NOW);
+  var option=new AssessmentOptionEntity(questionId,"Java",true,1);
+  var existing=new AssessmentAnswerEntity(attemptId,questionId,Set.of(option.getId()),NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
+  when(questions.findByIdAndAssessmentId(questionId,assessmentId)).thenReturn(Optional.of(question));
+  when(options.findAllByQuestionIdOrderByOrderAsc(questionId)).thenReturn(List.of(option));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,questionId)).thenReturn(Optional.of(existing));
+  when(answers.save(any(AssessmentAnswerEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  service.answer(attemptId,questionId,new io.prouzal.assessment.api.dto.AnswerRequest(Set.of()));
+
+  assertThat(existing.getSelectedOptionIds()).isEmpty();
+  verify(answers).save(existing);
+ }
+
 }
