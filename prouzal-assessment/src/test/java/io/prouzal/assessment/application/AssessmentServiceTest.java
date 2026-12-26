@@ -406,8 +406,8 @@ class AssessmentServiceTest {
   when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
   when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(question));
   when(options.findAllByQuestionIdOrderByOrderAsc(question.getId())).thenReturn(List.of(correct));
-  when(answers.findByAttemptIdAndQuestionId(attemptId,question.getId()))
-    .thenReturn(Optional.of(new AssessmentAnswerEntity(attemptId,question.getId(),Set.of(correct.getId()),NOW.minusSeconds(10))));
+  when(answers.findByAttemptIdAndQuestionId(attempt.getId(),question.getId()))
+    .thenReturn(Optional.of(new AssessmentAnswerEntity(attempt.getId(),question.getId(),Set.of(correct.getId()),NOW.minusSeconds(10))));
   when(assessments.findById(assessmentId)).thenReturn(Optional.of(assessment));
 
   var result=service.getAttempt(attemptId);
@@ -484,8 +484,8 @@ class AssessmentServiceTest {
   when(attempts.findByIdAndLearnerSubject(attemptId,subject)).thenReturn(Optional.of(attempt));
   when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(question));
   when(options.findAllByQuestionIdOrderByOrderAsc(question.getId())).thenReturn(List.of(correct));
-  when(answers.findByAttemptIdAndQuestionId(attemptId,question.getId()))
-    .thenReturn(Optional.of(new AssessmentAnswerEntity(attemptId,question.getId(),Set.of(correct.getId()),NOW.minusSeconds(10))));
+  when(answers.findByAttemptIdAndQuestionId(attempt.getId(),question.getId()))
+    .thenReturn(Optional.of(new AssessmentAnswerEntity(attempt.getId(),question.getId(),Set.of(correct.getId()),NOW.minusSeconds(10))));
   when(assessments.findById(assessmentId)).thenReturn(Optional.of(assessment));
 
   var result=service.submit(attemptId);
