@@ -40,6 +40,7 @@ public class ResourceServerSecurityConfiguration {
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/api/v1/certificates/verify/**").permitAll()
+                        .requestMatchers("/api/v1/catalog/courses", "/api/v1/catalog/courses/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().access((authentication, context) -> {
                             var principal = authentication.get();
