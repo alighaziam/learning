@@ -216,7 +216,7 @@ public class AssessmentService {
  @Transactional public AttemptPageResponse myAttempts(int page,int size,String sort,Sort.Direction direction){validatePage(page,size);if(!ATTEMPT_SORTS.contains(sort))bad("Unsupported attempt sort field");var p=attempts.findAllByLearnerSubject(requireLearner(),PageRequest.of(page,size,Sort.by(direction,sort).and(Sort.by("id"))));return new AttemptPageResponse(p.getContent().stream().map(a->{var owned=ownedAttempt(a.getId());finalizeExpiredAttempt(owned);return attemptResponse(owned);}).toList(),p.getNumber(),p.getSize(),p.getTotalElements(),p.getTotalPages());}
 
  @Transactional public int finalizeExpiredAttempts(){
-  var expired=attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(AttemptStatus.IN_PROGRESS,clock.instant());
+  var expired=attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(AttemptStatus.IN_PROGRESS.name(),clock.instant());
   int finalized=0;
   for(var attempt:expired)if(finalizeExpiredAttempt(attempt))finalized++;
   return finalized;
