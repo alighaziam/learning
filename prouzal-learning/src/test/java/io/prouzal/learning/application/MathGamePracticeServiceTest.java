@@ -15,7 +15,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -89,7 +88,7 @@ class MathGamePracticeServiceTest {
 
         var result = service.history(0, 10);
 
-        assertThat(result.items()).extracting("score").containsExactly(10, 7);
+        assertThat(result.items()).extracting(io.prouzal.learning.api.dto.MathGameSessionResponse::score).containsExactly(10, 7);
         assertThat(result.totalElements()).isEqualTo(2);
         verify(sessions).findAllByLearnerSubject(eq("learner-1"), any());
     }
