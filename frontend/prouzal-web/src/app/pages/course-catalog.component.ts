@@ -17,6 +17,10 @@ interface CoursePage {
   totalElements: number;
   totalPages: number;
 }
+interface EnrollmentPage {
+  items: Array<{ courseId: string; status: string }>;
+  totalPages: number;
+}
 
 @Component({
   selector: 'pz-course-catalog',
@@ -84,7 +88,28 @@ export class CourseCatalogComponent {
   readonly error = signal('');
   readonly message = signal('');
 
-  constructor() { void this.load(0); }
+  constructor() {
+    void this.load(0);
+    if (this.auth.hasRole('LEARNER')) void this.syncEnrollments();
+  }
+
+  private async syncEnrollments(): Promise<void> {
+    try {
+      const first = await firstValueFrom(this.http.get<EnrollmentPage>('/api/v1/me/learning/enrollments', {
+        params: { page: 0, size: 100 }
+      }));
+      const ids = first.items.filter(item => item.status !== 'CANCELLED').map(item => item.courseId);
+      for (let page = 1; page < first.totalPages; page++) {
+        const next = await firstValueFrom(this.http.get<EnrollmentPage>('/api/v1/me/learning/enrollments', {
+          params: { page, size: 100 }
+        }));
+        ids.push(...next.items.filter(item => item.status !== 'CANCELLED').map(item => item.courseId));
+      }
+      this.enrolledIds.set([...new Set(ids)]);
+    } catch {
+      // Catalog browsing remains available if enrollment history cannot be loaded.
+    }
+  }
 
   async load(page = this.page()): Promise<void> {
     this.loading.set(true);
