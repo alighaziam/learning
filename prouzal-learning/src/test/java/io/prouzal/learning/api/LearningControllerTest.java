@@ -5,6 +5,7 @@ import io.prouzal.learning.api.dto.EnrollmentResponse;
 import io.prouzal.learning.api.dto.LessonProgressResponse;
 import io.prouzal.learning.api.dto.RecordLessonProgressRequest;
 import io.prouzal.learning.application.LearningService;
+import io.prouzal.learning.application.MathGamePracticeService;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
@@ -18,7 +19,8 @@ import static org.mockito.Mockito.*;
 class LearningControllerTest {
 
     private final LearningService service = mock(LearningService.class);
-    private final LearningController controller = new LearningController(service);
+    private final MathGamePracticeService games = mock(MathGamePracticeService.class);
+    private final LearningController controller = new LearningController(service, games);
 
     @Test
     void enrollsInCourseWithOptionalOffering() {
@@ -101,6 +103,30 @@ class LearningControllerTest {
 
         verify(service).progress("enrollment-1");
         verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void recordsMathGameResultForCurrentLearner() {
+        var request = new io.prouzal.learning.api.dto.RecordMathGameSessionRequest(3, 8, 95);
+        var expected = new io.prouzal.learning.api.dto.MathGameSessionResponse(
+                "game-1", 3, 8, 95, Instant.parse("2026-01-02T00:00:00Z"));
+        when(games.record(request)).thenReturn(expected);
+
+        assertThat(controller.recordMathGame(request)).isSameAs(expected);
+
+        verify(games).record(request);
+        verifyNoMoreInteractions(games);
+    }
+
+    @Test
+    void listsMathGameHistoryWithPagination() {
+        var expected = new io.prouzal.learning.api.dto.MathGameSessionPageResponse(List.of(), 1, 10, 11, 2);
+        when(games.history(1, 10)).thenReturn(expected);
+
+        assertThat(controller.mathGameHistory(1, 10)).isSameAs(expected);
+
+        verify(games).history(1, 10);
+        verifyNoMoreInteractions(games);
     }
 
     private EnrollmentResponse enrollment(String id) {
