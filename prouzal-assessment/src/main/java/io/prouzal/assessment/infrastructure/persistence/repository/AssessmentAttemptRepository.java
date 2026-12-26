@@ -63,6 +63,7 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
         java.math.BigDecimal getAverageScorePercent();
     }
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AssessmentAttemptEntity> findByIdAndLearnerSubject(String id,String learnerSubject);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
