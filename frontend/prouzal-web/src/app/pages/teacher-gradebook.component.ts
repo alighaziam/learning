@@ -1,13 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 
 interface Classroom { id:string; title:string; gradeCode:string; learnerCount:number; }
 interface GradeRow { learnerSubject:string; learnerName:string; email:string|null; submissionCount:number; gradedCount:number; earnedScore:number; maxScore:number; percentage:number|null; assessmentCount:number; assessmentEarnedPoints:number; assessmentTotalPoints:number; assessmentPercentage:number|null; }
 interface GradePage { items:GradeRow[]; page:number; size:number; totalElements:number; }
+interface MathGameProgressRow { learnerSubject:string; learnerName:string; email:string|null; sessionCount:number; averageScore:number; bestScore:number; totalDurationSeconds:number; lastPlayedAt:string|null; }
+interface MathGameProgressPage { items:MathGameProgressRow[]; page:number; size:number; totalElements:number; }
 
 @Component({
-  selector:'pz-teacher-gradebook',standalone:true,
+  selector:'pz-teacher-gradebook',standalone:true, imports:[DatePipe],
   template:`
     <div class="page-heading"><div><h1>دفتر نمرات کلاس</h1><p>خلاصه عملکرد دانش‌آموزان بر اساس ارزیابی تکالیف ثبت‌شده</p></div><button class="btn btn-quiet" [disabled]="loading()" (click)="load()">بروزرسانی</button></div>
     @if(error()){<p class="notice error" role="alert">{{error()}}</p>}
@@ -38,6 +41,11 @@ interface GradePage { items:GradeRow[]; page:number; size:number; totalElements:
         <div class="pagination"><button class="btn btn-quiet" [disabled]="loading() || page()===0" (click)="load(page()-1)">صفحه قبل</button><span>نمایش {{rows().length}} از {{total()}}</span><button class="btn btn-quiet" [disabled]="loading() || (page()+1)*size()>=total()" (click)="load(page()+1)">صفحه بعد</button></div>
         <p class="hint">درصد تکالیف جداگانه محاسبه می‌شود. برای هر آزمون، بهترین تلاش ارسال‌شده دانش‌آموز لحاظ شده و درصد آزمون‌ها بر اساس مجموع امتیازها محاسبه می‌شود.</p>
       </section>
+      <section class="panel">
+        <div class="summary"><div><h2>پیشرفت بازی ریاضی</h2><p class="hint">عملکرد بازی‌های تمرینی دانش‌آموزان این کلاس</p></div><span>دانش‌آموزان: <strong>{{gameTotal()}}</strong></span></div>
+        <div class="table-wrap"><table><thead><tr><th>دانش‌آموز</th><th>تعداد بازی</th><th>میانگین امتیاز از ۱۰</th><th>بهترین امتیاز</th><th>زمان تمرین</th><th>آخرین فعالیت</th></tr></thead>
+          <tbody>@for(row of gameRows();track row.learnerSubject){<tr><td><strong>{{row.learnerName}}</strong><small dir="ltr">{{row.email || row.learnerSubject}}</small></td><td>{{row.sessionCount}}</td><td>{{row.averageScore}}</td><td>{{row.bestScore}} / ۱۰</td><td>{{formatDuration(row.totalDurationSeconds)}}</td><td>{{row.lastPlayedAt ? (row.lastPlayedAt | date:'yyyy/MM/dd HH:mm') : 'بدون فعالیت'}}</td></tr>} @empty {<tr><td colspan="6" class="empty">اطلاعاتی برای نمایش وجود ندارد.</td></tr>}</tbody></table></div>
+      </section>
     } @else {<section class="panel empty">برای مشاهده دفتر نمرات، کلاس را انتخاب کنید.</section>}
   `,
   styles:[`
@@ -50,6 +58,8 @@ export class TeacherGradebookComponent {
   private readonly http=inject(HttpClient);
   readonly classrooms=signal<Classroom[]>([]);
   readonly rows=signal<GradeRow[]>([]);
+  readonly gameRows=signal<MathGameProgressRow[]>([]);
+  readonly gameTotal=signal(0);
   readonly classId=signal('');
   readonly query=signal('');
   readonly page=signal(0);
@@ -65,13 +75,19 @@ export class TeacherGradebookComponent {
     catch{this.error.set('دریافت کلاس‌های شما ناموفق بود.');}
     finally{this.loading.set(false);}
   }
-  async selectClass(id:string):Promise<void>{this.classId.set(id);this.rows.set([]);this.page.set(0);this.total.set(0);if(id)await this.load(0);}
+  async selectClass(id:string):Promise<void>{this.classId.set(id);this.rows.set([]);this.gameRows.set([]);this.gameTotal.set(0);this.page.set(0);this.total.set(0);if(id)await this.load(0);}
+  formatDuration(seconds:number):string{const minutes=Math.floor(seconds/60);const remaining=seconds%60;return minutes?minutes+' دقیقه '+remaining+' ثانیه':remaining+' ثانیه';}
   async load(page=this.page()):Promise<void>{
     const id=this.classId();if(!id)return;
     this.loading.set(true);this.error.set('');
     try{
-      const result=await firstValueFrom(this.http.get<GradePage>('/api/v1/teacher/classes/'+encodeURIComponent(id)+'/gradebook',{params:{page,size:this.size(),...(this.query().trim()?{q:this.query().trim()}:{})}}));
+      const params={page,size:this.size(),...(this.query().trim()?{q:this.query().trim()}:{})};
+      const [result,games]=await Promise.all([
+        firstValueFrom(this.http.get<GradePage>('/api/v1/teacher/classes/'+encodeURIComponent(id)+'/gradebook',{params})),
+        firstValueFrom(this.http.get<MathGameProgressPage>('/api/v1/teacher/classes/'+encodeURIComponent(id)+'/math-game-progress',{params}))
+      ]);
       this.rows.set(result.items);this.page.set(result.page);this.total.set(result.totalElements);
+      this.gameRows.set(games.items);this.gameTotal.set(games.totalElements);
     }catch{this.error.set('دریافت دفتر نمرات ناموفق بود. دسترسی معلم به کلاس را بررسی کنید.');}
     finally{this.loading.set(false);}
   }
