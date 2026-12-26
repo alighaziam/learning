@@ -151,7 +151,7 @@ class AdminAssessmentControllerTest {
     private AssessmentResponse assessment(String id) {
         var now = Instant.parse("2026-01-02T00:00:00Z");
         return new AssessmentResponse(id, "course-1", "Midterm", "Core concepts",
-                60, 2, AssessmentStatus.DRAFT, now, now, 0);
+                60, 2, 0, AssessmentStatus.DRAFT, now, now, 0);
     }
 
     private QuestionResponse question(String id) {
