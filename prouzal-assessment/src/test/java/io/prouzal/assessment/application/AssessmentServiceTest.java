@@ -497,4 +497,31 @@ class AssessmentServiceTest {
   verify(attempts).save(attempt);
  }
 
+
+ @Test void leavesAttemptDeadlineNullForUnlimitedAssessment(){
+  String assessmentId="assessment-unlimited",subject="learner-subject";
+  var assessment=new AssessmentEntity("course-1","Unlimited exam",null,70,2,0,NOW);assessment.publish(NOW);
+  when(learner.subject()).thenReturn(subject);
+  when(assessments.findByIdForUpdate(assessmentId)).thenReturn(Optional.of(assessment));
+  when(courses.isPublished("course-1")).thenReturn(true);
+  when(enrollments.canAccess(subject,"course-1")).thenReturn(true);
+  when(enrollments.offeringId(subject,"course-1")).thenReturn(Optional.empty());
+  when(attempts.countByLearnerSubjectAndAssessmentId(subject,assessmentId)).thenReturn(0L);
+  when(questions.countByAssessmentId(assessmentId)).thenReturn(1L);
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  var result=service.startAttempt(assessmentId);
+
+  assertThat(result.expiresAt()).isNull();
+  assertThat(result.timedOut()).isFalse();
+  assertThat(result.status()).isEqualTo(AttemptStatus.IN_PROGRESS);
+ }
+
+ @Test void rejectsAssessmentDurationBeyondEightHours(){
+  org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+    new AssessmentEntity("course-1","Too long",null,70,2,481,NOW))
+    .isInstanceOf(IllegalArgumentException.class)
+    .hasMessageContaining("duration policy");
+ }
+
 }
