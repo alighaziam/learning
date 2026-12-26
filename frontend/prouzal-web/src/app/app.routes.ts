@@ -24,6 +24,7 @@ import { MyNotificationsComponent } from './pages/my-notifications.component';
 import { AnalyticsDashboardComponent } from './pages/analytics-dashboard.component';
 import { FamilyLinksComponent } from './pages/family-links.component';
 import { GuardianPortalComponent } from './pages/guardian-portal.component';
+import { CourseCatalogComponent } from './pages/course-catalog.component';
 
 const protectedRoutes: Routes = [
   { path: 'my-lessons', component: MyLessonsComponent, title: 'درس‌های من | پروزال' },
@@ -58,5 +59,5 @@ const protectedRoutes: Routes = [
   { path: '**', redirectTo: '' }
 ];
 
-export const routes: Routes = [{ path: 'login', component: LoginComponent, title: 'ورود | پروزال' }, ...protectedRoutes.map(route =>
+export const routes: Routes = [{ path: 'login', component: LoginComponent, title: 'ورود | پروزال' }, { path: 'catalog', component: CourseCatalogComponent, title: 'دوره‌های آموزشی | پروزال' }, ...protectedRoutes.map(route =>
   route.redirectTo ? route : { ...route, canActivate: [authGuard] })];
