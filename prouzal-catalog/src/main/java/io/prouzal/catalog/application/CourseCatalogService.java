@@ -94,6 +94,20 @@ public class CourseCatalogService {
     }
 
     @Transactional(readOnly = true)
+    public CoursePageResponse searchPublished(String query, int page, int size) {
+        return search(query, CourseStatus.PUBLISHED, page, size, "title", Sort.Direction.ASC);
+    }
+
+    @Transactional(readOnly = true)
+    public CourseResponse getPublished(String id) {
+        CourseEntity course = findCourse(id);
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Published course not found");
+        }
+        return toResponse(course);
+    }
+
+    @Transactional(readOnly = true)
     public CourseResponse get(String id) {
         return toResponse(findCourse(id));
     }
