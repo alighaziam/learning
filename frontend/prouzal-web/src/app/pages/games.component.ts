@@ -1,7 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 
-interface GameResult { grade: number; score: number; completedAt: string; }
+interface GameResult { id?: string; grade: number; score: number; completedAt: string; durationSeconds?: number; }
+interface GameHistoryResponse { items: GameResult[]; page: number; size: number; totalElements: number; totalPages: number; }
 
 @Component({
   selector: 'pz-games',
@@ -37,28 +40,64 @@ interface GameResult { grade: number; score: number; completedAt: string; }
 })
 export class GamesComponent {
   private readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private startedAt = Date.now();
   readonly grade = signal(1); readonly questionNumber = signal(1); readonly score = signal(0);
   readonly left = signal(0); readonly right = signal(0); readonly operator = signal('+');
   readonly result = signal(0); readonly options = signal<number[]>([]); readonly answered = signal(false);
   readonly correct = signal(false); readonly finished = signal(false);
   readonly history = signal<GameResult[]>([]); readonly storageError = signal('');
-  constructor() { this.loadHistory(); this.generate(); }
+  constructor() { this.loadHistory(); this.generate(); void this.loadServerHistory(); }
   changeGrade(value: number): void { this.grade.set(value); this.restart(); }
-  restart(): void { this.questionNumber.set(1); this.score.set(0); this.finished.set(false); this.generate(); }
+  restart(): void { this.startedAt = Date.now(); this.questionNumber.set(1); this.score.set(0); this.finished.set(false); this.generate(); }
   answer(value: number): void { if (this.answered()) return; this.correct.set(value === this.result()); if (this.correct()) this.score.update(score => score + 1); this.answered.set(true); }
-  next(): void { if (!this.answered() || this.finished()) return; if (this.questionNumber() === 10) { this.finished.set(true); this.saveResult(); return; } this.questionNumber.update(value => value + 1); this.generate(); }
+  next(): void { if (!this.answered() || this.finished()) return; if (this.questionNumber() === 10) { this.finished.set(true); void this.saveResult(); return; } this.questionNumber.update(value => value + 1); this.generate(); }
   formatDate(value: string): string { return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)); }
   private storageKey(): string { return 'prouzal-game-history:' + encodeURIComponent(this.auth.subject ?? 'anonymous'); }
   private loadHistory(): void {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(this.storageKey()) ?? '[]');
       if (Array.isArray(saved)) this.history.set(saved.filter((item): item is GameResult => item && Number.isInteger(item.grade) && item.grade >= 1 && item.grade <= 6 && Number.isInteger(item.score) && item.score >= 0 && item.score <= 10 && typeof item.completedAt === 'string' && !Number.isNaN(Date.parse(item.completedAt))).slice(0, 10));
-    } catch { this.storageError.set('سابقه بازی در این دستگاه در دسترس نیست.'); }
+    } catch { this.storageError.set('سابقه محلی بازی در این دستگاه در دسترس نیست.'); }
   }
-  private saveResult(): void {
-    const results = [{ grade: this.grade(), score: this.score(), completedAt: new Date().toISOString() }, ...this.history()].slice(0, 10);
-    try { localStorage.setItem(this.storageKey(), JSON.stringify(results)); this.history.set(results); this.storageError.set(''); }
-    catch { this.storageError.set('ذخیره نتیجه در این دستگاه ممکن نشد.'); }
+  private async loadServerHistory(): Promise<void> {
+    if (!this.auth.authenticated) return;
+    try {
+      const result = await firstValueFrom(this.http.get<GameHistoryResponse>(
+        '/api/v1/me/learning/games/math/sessions', { params: { page: 0, size: 10 } }));
+      this.history.set(result.items);
+      try { localStorage.setItem(this.storageKey(), JSON.stringify(result.items)); } catch { /* Server history remains available. */ }
+      this.storageError.set('');
+    } catch {
+      this.storageError.set('اتصال به سابقه حساب برقرار نشد؛ سابقه محلی نمایش داده می‌شود.');
+    }
+  }
+  private async saveResult(): Promise<void> {
+    const localResult: GameResult = {
+      grade: this.grade(), score: this.score(),
+      completedAt: new Date().toISOString(),
+      durationSeconds: Math.min(3600, Math.max(0, Math.floor((Date.now() - this.startedAt) / 1000)))
+    };
+    const results = [localResult, ...this.history()].slice(0, 10);
+    this.history.set(results);
+    try { localStorage.setItem(this.storageKey(), JSON.stringify(results)); }
+    catch { this.storageError.set('ذخیره محلی نتیجه ممکن نشد.'); }
+    if (!this.auth.authenticated) {
+      this.storageError.set('نتیجه فقط روی همین دستگاه ذخیره شد؛ برای همگام‌سازی وارد حساب شو.');
+      return;
+    }
+    try {
+      const saved = await firstValueFrom(this.http.post<GameResult>(
+        '/api/v1/me/learning/games/math/sessions', {
+          grade: localResult.grade, score: localResult.score, durationSeconds: localResult.durationSeconds
+        }));
+      const synced = [saved, ...this.history().filter(item => item.id !== saved.id)].slice(0, 10);
+      this.history.set(synced);
+      try { localStorage.setItem(this.storageKey(), JSON.stringify(synced)); } catch { /* Server copy is authoritative. */ }
+      this.storageError.set('نتیجه تمرین در حساب شما ذخیره شد.');
+    } catch {
+      this.storageError.set('نتیجه روی این دستگاه ذخیره شد؛ همگام‌سازی با حساب ناموفق بود.');
+    }
   }
   private generate(): void {
     this.answered.set(false);
