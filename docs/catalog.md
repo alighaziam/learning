@@ -19,6 +19,15 @@ All endpoints require the `ADMIN` role.
 
 List query parameters: `q`, `status`, `page` (zero-based), `size` (1–100), `sort` (title, slug, status, createdAt, updatedAt), and `direction` (ASC/DESC). Results are sorted with ID as a stable tie-breaker.
 
+### Published catalog
+
+The read-only learner-facing catalog is available without an authenticated session:
+
+- GET `/api/v1/catalog/courses?q=&page=0&size=20`: published courses only, with bounded search and server-side pagination (maximum 100).
+- GET `/api/v1/catalog/courses/{id}`: details for a published course only. Draft and archived courses return 404.
+
+The anonymous security exception is restricted to this exact catalog API namespace. Enrollment remains authenticated and learner-only through `POST /api/v1/me/learning/enrollments?courseId={id}`; the Learning module rechecks publication and derives the learner identity from the validated OIDC token. The Angular `/catalog` page uses these APIs and never exposes draft or archived records.
+
 ### Lifecycle
 
 New courses start as `DRAFT`. They may be published or archived. Archived courses cannot be edited or reactivated. Deletion is a soft lifecycle operation and preserves referential history.
@@ -31,7 +40,7 @@ The module owns `CATALOG_COURSES` and its Flyway migration. Entity versioning is
 
 ### Current limitations
 
-- Course authoring/content and public catalog browsing are not implemented.
-- Audit event persistence for course changes is pending.
-- A database-backed integration test for Specification filtering and Oracle migration execution is pending.
-- Angular management screens are not implemented yet.
+- Course metadata authoring, lifecycle management, public published-course browsing, and Angular administration screens are implemented.
+- Lesson authoring and media management belong to the Content module and are documented separately.
+- Course change events are written through the transactional outbox.
+- Oracle migration and database-backed Specification filtering tests remain part of the backend CI verification.

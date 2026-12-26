@@ -16,6 +16,7 @@ import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
@@ -32,6 +33,13 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 class BearerApiCsrfPolicyTest {
     @Autowired MockMvc mvc;
     @Autowired UserProfileService profiles;
+
+    @Test
+    void allowsAnonymousReadsOnlyForPublishedCourseCatalog() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/catalog/courses"))
+                .andExpect(status().isOk());
+        verifyNoInteractions(profiles);
+    }
 
     @Test
     void acceptsBearerAuthenticatedApiMutationWithoutCookieCsrfToken() throws Exception {
@@ -76,6 +84,9 @@ class BearerApiCsrfPolicyTest {
 
     @RestController
     static class ProbeController {
+        @GetMapping("/api/v1/catalog/courses")
+        String publicCatalog() { return "catalog"; }
+
         @PostMapping("/api/security-probe")
         String mutate() { return "ok"; }
     }

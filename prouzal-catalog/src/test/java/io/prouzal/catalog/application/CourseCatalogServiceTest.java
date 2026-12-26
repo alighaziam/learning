@@ -96,6 +96,26 @@ class CourseCatalogServiceTest {
     }
 
     @Test
+    void publishedCatalogHidesDraftCoursesAndReturnsOnlyPublishedDetails() {
+        var published = new CourseEntity("Java", "java", "Basics", NOW);
+        published.changeStatus(CourseStatus.PUBLISHED, NOW);
+        var draft = new CourseEntity("Draft", "draft", null, NOW);
+        when(repository.findById("published")).thenReturn(Optional.of(published));
+        when(repository.findById("draft")).thenReturn(Optional.of(draft));
+        when(repository.findById("missing")).thenReturn(Optional.empty());
+
+        assertThat(service.getPublished("published").title()).isEqualTo("Java");
+        assertThatThrownBy(() -> service.getPublished("draft"))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(error -> ((ResponseStatusException) error).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThatThrownBy(() -> service.getPublished("missing"))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(error -> ((ResponseStatusException) error).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
     void createsCourseWithNormalizedFieldsAndFixedClock() {
         when(repository.existsBySlug("java")).thenReturn(false);
         when(repository.save(any(CourseEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
