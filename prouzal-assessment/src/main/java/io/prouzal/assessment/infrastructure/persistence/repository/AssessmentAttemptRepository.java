@@ -5,6 +5,8 @@ import io.prouzal.assessment.infrastructure.persistence.entity.AssessmentAttempt
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import io.prouzal.assessment.infrastructure.persistence.entity.AssessmentEntity;
@@ -62,6 +64,9 @@ public interface AssessmentAttemptRepository extends JpaRepository<AssessmentAtt
     }
 
     Optional<AssessmentAttemptEntity> findByIdAndLearnerSubject(String id,String learnerSubject);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<AssessmentAttemptEntity> findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(AttemptStatus status, Instant deadline);
     long countByLearnerSubjectAndAssessmentId(String learnerSubject,String assessmentId);
     Page<AssessmentAttemptEntity> findAllByLearnerSubject(String learnerSubject,Pageable pageable);
     List<AssessmentAttemptEntity> findAllByLearnerSubjectAndStatus(String learnerSubject, AttemptStatus status);
