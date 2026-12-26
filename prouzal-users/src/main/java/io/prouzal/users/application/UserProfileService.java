@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Locale;
 
 @Service
 public class UserProfileService {
@@ -76,7 +77,7 @@ public class UserProfileService {
         UserEntity user = userRepository.findByExternalSubject(subject)
                 .map(existing -> {
                     ensureActive(existing);
-                    existing.updateEmail(email.trim().toLowerCase(), now);
+                    existing.updateEmail(email.trim().toLowerCase(Locale.ROOT), now);
                     return existing;
                 })
                 .orElseGet(() -> new UserEntity(subject, email.trim().toLowerCase(), safeName, now));
