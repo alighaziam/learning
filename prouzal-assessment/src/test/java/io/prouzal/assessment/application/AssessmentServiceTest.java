@@ -400,4 +400,37 @@ class AssessmentServiceTest {
   verify(attempts).save(attempt);
   verify(answers,never()).save(any());
  }
+
+ @Test void backgroundFinalizerMovesExpiredEssayAttemptsToManualReviewAndKeepsAnswers(){
+  String attemptId="expired-essay-attempt",assessmentId="expired-essay-assessment",subject="learner-subject";
+  var attempt=new AssessmentAttemptEntity(assessmentId,subject,null,NOW.minusSeconds(1801),NOW.minusSeconds(1));
+  var essay=new AssessmentQuestionEntity(assessmentId,"Explain the design",QuestionType.ESSAY,10,1,NOW);
+  var savedAnswer=new AssessmentAnswerEntity(attemptId,essay.getId(),Set.of(),"The design separates responsibilities.",NOW.minusSeconds(20));
+  when(attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(AttemptStatus.IN_PROGRESS,NOW))
+    .thenReturn(List.of(attempt));
+  when(questions.findAllByAssessmentIdOrderByOrderAsc(assessmentId)).thenReturn(List.of(essay));
+  when(answers.findByAttemptIdAndQuestionId(attemptId,essay.getId())).thenReturn(Optional.of(savedAnswer));
+  when(attempts.save(any(AssessmentAttemptEntity.class))).thenAnswer(invocation->invocation.getArgument(0));
+
+  int finalized=service.finalizeExpiredAttempts();
+
+  assertThat(finalized).isEqualTo(1);
+  assertThat(attempt.getStatus()).isEqualTo(AttemptStatus.AWAITING_REVIEW);
+  assertThat(attempt.isTimedOut()).isTrue();
+  assertThat(attempt.getEarnedPoints()).isZero();
+  assertThat(attempt.getTotalPoints()).isEqualTo(10);
+  assertThat(savedAnswer.getTextAnswer()).contains("separates responsibilities");
+  verify(attempts).save(attempt);
+  verify(answers,never()).save(any());
+ }
+
+ @Test void backgroundFinalizerDoesNotTouchUnexpiredAttempts(){
+  when(attempts.findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(AttemptStatus.IN_PROGRESS,NOW))
+    .thenReturn(List.of());
+
+  assertThat(service.finalizeExpiredAttempts()).isZero();
+
+  verify(attempts,never()).save(any());
+  verifyNoInteractions(questions,options,answers);
+ }
 }
