@@ -54,6 +54,17 @@ class HomeworkAttachmentControllerTest {
     }
 
     @Test
+    void rejectsSpoofedWebmWithoutChangingReviewedSubmission() {
+        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
+        var file = new MockMultipartFile("file", "lesson.webm", "video/webm", "not a video".getBytes());
+        assertThatThrownBy(() -> controller.upload(courseId, homeworkId, file, auth("learner-1")))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(415));
+        verify(jdbc, never()).update(anyString(), any(Object[].class));
+    }
+
+    @Test
     void returnsNotFoundWhenLearnerHasNoAttachmentMetadata() {
         when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
         when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);

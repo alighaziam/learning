@@ -23,6 +23,14 @@ const SAMPLE_LESSONS: Lesson[] = [
         @if (item.status !== 'CANCELLED') { <button class="btn btn-quiet" [class.selected]="enrollmentId() === item.id" (click)="openCourse(item)">دوره {{item.courseId}}</button> }
       } @empty { @if (!loading()) { <p>هنوز در دوره‌ای ثبت‌نام نکرده‌ای.</p> } }</div>
       @if (totalPages() > 1) { <div class="pager"><button class="btn btn-quiet" [disabled]="page() === 0" (click)="loadEnrollments(page() - 1)">صفحه قبل</button><span>صفحه {{page() + 1}} از {{totalPages()}}</span><button class="btn btn-quiet" [disabled]="page() + 1 >= totalPages()" (click)="loadEnrollments(page() + 1)">صفحه بعد</button></div> }
+      <section class="sample-videos" aria-label="ویدئوهای آموزشی نمونه">
+        <h2>🎬 ویدئوهای آموزشی نمونه</h2>
+        <p>این ویدئوهای نمونه را برای یادگیری تماشا کن.</p>
+        <div class="video-list">
+          <article><h3>سفر اعداد صحیح</h3><video controls preload="metadata" src="videos/safar-adad-sahih-charon.mp4">مرورگر شما امکان پخش ویدئو را ندارد.</video></article>
+          <article><h3>مأموریت تخریب</h3><video controls preload="metadata" src="videos/mission-taghrib-charon-clean-intro.mp4">مرورگر شما امکان پخش ویدئو را ندارد.</video></article>
+        </div>
+      </section>
       <h2>🌈 چند درس نمونه</h2><p>این نمونه‌ها برای آشنایی با محیط درس هستند و پیشرفت آن‌ها در کارنامه ثبت نمی‌شود.</p>
       <div class="choices">@for (lesson of samples; track lesson.id) { <button class="btn btn-quiet" (click)="openSample(lesson)">{{lesson.title}}</button> }</div>
       @if (courseId()) {
@@ -58,7 +66,7 @@ const SAMPLE_LESSONS: Lesson[] = [
     .choices{display:flex;flex-wrap:wrap;gap:.7rem;margin:1rem 0}.pager{display:flex;align-items:center;justify-content:center;gap:1rem;margin:1rem 0}
     .search{display:flex;gap:.6rem;margin:1rem 0}.search input{flex:1;min-width:0;padding:.75rem 1rem;border:1px solid var(--border,#ddd);border-radius:10px;font:inherit}
     .lesson-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.65rem}.lesson-choice{display:flex;justify-content:space-between;align-items:center;gap:.7rem;text-align:right;padding:.85rem 1rem;border:1px solid var(--border,#ddd);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer}.lesson-choice.active{border-color:var(--primary,#287b68);background:color-mix(in srgb,var(--primary,#287b68) 9%,transparent)}.lesson-choice small{white-space:nowrap;color:var(--muted,#777)}
-    article{margin-top:2rem}.blackboard{background:#17483e;color:#fff9dd;border:10px solid #a66b39;border-radius:14px;padding:clamp(1rem,4vw,2.5rem);box-shadow:inset 0 0 32px #102f29,0 8px 20px #0002}.lesson-body{white-space:pre-wrap;line-height:2.1;font-size:1.12rem;margin:0}
+    article{margin-top:2rem}.video-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem}.video-list article{margin:0}.video-list video{width:100%;border-radius:10px;background:#111}.blackboard{background:#17483e;color:#fff9dd;border:10px solid #a66b39;border-radius:14px;padding:clamp(1rem,4vw,2.5rem);box-shadow:inset 0 0 32px #102f29,0 8px 20px #0002}.lesson-body{white-space:pre-wrap;line-height:2.1;font-size:1.12rem;margin:0}
     .lesson-actions{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:1rem 0}.lesson-actions span{color:var(--muted,#777)}img,video{display:block;max-width:100%;max-height:500px;margin:1rem auto}
     @media(max-width:600px){.search,.lesson-actions{flex-direction:column;align-items:stretch}.search button,.lesson-actions button{width:100%}}
   `]

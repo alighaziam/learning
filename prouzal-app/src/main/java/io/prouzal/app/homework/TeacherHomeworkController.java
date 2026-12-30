@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -64,6 +66,75 @@ public class TeacherHomeworkController {
         }
         return new HomeworkSummary(id, courseId, title, description, request.dueAt(), Instant.now());
     }
+    @PostMapping("/classes/{classId}/courses/{courseId}/missions")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public HomeworkSummary createMission(@PathVariable String classId, @PathVariable String courseId, @Valid @RequestBody CreateMission request, JwtAuthenticationToken authentication) {
+        validateId(classId); validateId(courseId); String teacher = subject(authentication);
+        Integer allowed = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_COURSES cc JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID WHERE cc.CLASSROOM_ID=? AND cc.COURSE_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER'", Integer.class, classId, courseId, teacher);
+        if (allowed == null || allowed == 0 || !courses.isPublished(courseId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        validateMission(request, classId);
+        String id = UUID.randomUUID().toString(); String title = request.title().trim();
+        String description = missionDescription(request);
+        jdbc.update("INSERT INTO SCHOOL_HOMEWORK (ID,COURSE_ID,TITLE,DESCRIPTION,CREATED_AT,DUE_AT) VALUES (?,?,?,?,SYSTIMESTAMP,?)", id, courseId, title, description, request.dueAt() == null ? null : java.sql.Timestamp.from(request.dueAt()));
+        jdbc.update("INSERT INTO SCHOOL_CLASS_MISSIONS (HOMEWORK_ID,CLASSROOM_ID,POINTS,TARGET_SUBJECT,MIN_PERCENT,CLOSE_AT_DUE) VALUES (?,?,?,?,?,?)", id, classId, request.points(), target(request), request.minPercent(), request.closeAtDue() ? 1 : 0);
+        for (String learner : jdbc.queryForList("SELECT USER_SUBJECT FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER' AND (? IS NULL OR USER_SUBJECT=?)", String.class, classId, target(request), target(request))) {
+            notifications.requestInApp(learner, "homework.created", "مأموریت جدید: " + title, "یک مأموریت جدید برای کلاس شما ثبت شده است.", "mission:" + id + ":" + UUID.nameUUIDFromBytes((id + learner).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        }
+        return new HomeworkSummary(id, courseId, title, description, request.dueAt(), Instant.now());
+    }
+    @GetMapping("/classes/{classId}/mission-learners")
+    public List<String> missionLearners(@PathVariable String classId, JwtAuthenticationToken authentication) {
+        requireClassTeacher(classId, subject(authentication));
+        return jdbc.queryForList("SELECT USER_SUBJECT FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER' ORDER BY USER_SUBJECT FETCH FIRST 500 ROWS ONLY", String.class, classId);
+    }
+    @GetMapping("/classes/{classId}/missions/{homeworkId}")
+    public MissionDetails mission(@PathVariable String classId, @PathVariable String homeworkId, JwtAuthenticationToken authentication) {
+        requireClassTeacher(classId, subject(authentication)); validateId(homeworkId);
+        return jdbc.query("SELECT h.TITLE,h.DESCRIPTION,h.DUE_AT,m.POINTS,m.TARGET_SUBJECT,m.MIN_PERCENT,m.CLOSE_AT_DUE FROM SCHOOL_CLASS_MISSIONS m JOIN SCHOOL_HOMEWORK h ON h.ID=m.HOMEWORK_ID WHERE m.CLASSROOM_ID=? AND m.HOMEWORK_ID=?", (row,index) -> new MissionDetails(row.getString(1), row.getString(2).split("\\n\\nامتیاز مأموریت:",2)[0], row.getTimestamp(3)==null?null:row.getTimestamp(3).toInstant(), row.getInt(4), row.getString(5), row.getInt(6), row.getInt(7)==1), classId, homeworkId).stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+    @PutMapping("/classes/{classId}/missions/{homeworkId}")
+    @Transactional
+    public void editMission(@PathVariable String classId, @PathVariable String homeworkId, @Valid @RequestBody CreateMission request, JwtAuthenticationToken authentication) {
+        requireEditableMission(classId, homeworkId, subject(authentication)); validateMission(request, classId);
+        jdbc.update("UPDATE SCHOOL_HOMEWORK SET TITLE=?,DESCRIPTION=?,DUE_AT=? WHERE ID=?", request.title().trim(), missionDescription(request), request.dueAt()==null?null:java.sql.Timestamp.from(request.dueAt()), homeworkId);
+        jdbc.update("UPDATE SCHOOL_CLASS_MISSIONS SET POINTS=?,TARGET_SUBJECT=?,MIN_PERCENT=?,CLOSE_AT_DUE=? WHERE HOMEWORK_ID=?", request.points(), target(request), request.minPercent(), request.closeAtDue()?1:0, homeworkId);
+    }
+    @DeleteMapping("/classes/{classId}/missions/{homeworkId}")
+    @Transactional
+    public void deleteMission(@PathVariable String classId, @PathVariable String homeworkId, JwtAuthenticationToken authentication) {
+        requireEditableMission(classId, homeworkId, subject(authentication));
+        jdbc.update("DELETE FROM SCHOOL_CLASS_MISSIONS WHERE HOMEWORK_ID=?", homeworkId);
+        jdbc.update("DELETE FROM SCHOOL_HOMEWORK WHERE ID=?", homeworkId);
+    }
+    private void requireClassTeacher(String classId, String teacher) {
+        validateId(classId); Integer allowed=jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER'", Integer.class, classId, teacher);
+        if (allowed==null || allowed==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+    }
+    private void requireEditableMission(String classId, String homeworkId, String teacher) {
+        requireClassTeacher(classId, teacher); validateId(homeworkId);
+        List<String> rows=jdbc.query("SELECT h.ID FROM SCHOOL_HOMEWORK h JOIN SCHOOL_CLASS_MISSIONS m ON m.HOMEWORK_ID=h.ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.CLASSROOM_ID=m.CLASSROOM_ID AND cc.COURSE_ID=h.COURSE_ID WHERE h.ID=? AND m.CLASSROOM_ID=? FOR UPDATE OF h.ID", (row,index)->row.getString(1), homeworkId, classId);
+        if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        Integer used=jdbc.queryForObject("SELECT (SELECT COUNT(*) FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE HOMEWORK_ID=?)+(SELECT COUNT(*) FROM SCHOOL_HOMEWORK_ATTACHMENTS WHERE HOMEWORK_ID=?) FROM DUAL", Integer.class, homeworkId, homeworkId);
+        if(used!=null && used>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"Mission already has submissions or attachments");
+    }
+    private void validateMission(CreateMission request, String classId) {
+        if(request.dueAt()!=null && !request.dueAt().isAfter(Instant.now()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Deadline must be in the future");
+        if(request.closeAtDue() && request.dueAt()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Deadline is required");
+        if(target(request)!=null){Integer exists=jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='LEARNER'",Integer.class,classId,target(request));if(exists==null||exists==0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Learner is not in this class");}
+    }
+    private String target(CreateMission request) { return request.targetSubject()==null||request.targetSubject().isBlank()?null:request.targetSubject().trim(); }
+    private String missionDescription(CreateMission request) { return request.description().trim()+"\n\nامتیاز مأموریت: "+request.points()+"؛ حداقل نمره: "+request.minPercent()+" درصد"+(request.closeAtDue()?"؛ پس از مهلت بسته می‌شود":"؛ تحویل دیرهنگام مجاز است"); }
+    @GetMapping("/classes/{classId}/courses/{courseId}/homework")
+    public PageResult<HomeworkSummary> classHomework(@PathVariable String classId, @PathVariable String courseId, @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size, JwtAuthenticationToken authentication) {
+        validateId(classId); validateId(courseId); validatePage(page, size); String teacher = subject(authentication);
+        Integer allowed = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_COURSES cc JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID WHERE cc.CLASSROOM_ID=? AND cc.COURSE_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER'", Integer.class, classId, courseId, teacher);
+        if (allowed == null || allowed == 0 || !courses.isPublished(courseId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        String filter = " FROM SCHOOL_HOMEWORK h WHERE h.COURSE_ID=? AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID AND m.CLASSROOM_ID=?))";
+        Long total = jdbc.queryForObject("SELECT COUNT(*)" + filter, Long.class, courseId, classId);
+        List<HomeworkSummary> items = jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,h.CREATED_AT" + filter + " ORDER BY h.CREATED_AT DESC,h.ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY", (row, index) -> new HomeworkSummary(row.getString(1), row.getString(2), row.getString(3), row.getString(4), row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(), row.getTimestamp(6).toInstant()), courseId, classId, (long) page * size, size);
+        return new PageResult<>(items, page, size, total == null ? 0 : total);
+    }
     @GetMapping("/courses/{courseId}/homework")
     public PageResult<HomeworkSummary> homework(@PathVariable String courseId, @RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="20") int size, JwtAuthenticationToken authentication) {
         validateId(courseId);
@@ -72,11 +143,12 @@ public class TeacherHomeworkController {
         if (!courses.isPublished(courseId) || !teachesCourse(teacher, courseId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-        Long total = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_HOMEWORK h WHERE h.COURSE_ID=?", Long.class, courseId);
-        List<HomeworkSummary> items = jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,h.CREATED_AT FROM SCHOOL_HOMEWORK h WHERE h.COURSE_ID=? ORDER BY h.CREATED_AT DESC,h.ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
+        String visibility = " FROM SCHOOL_HOMEWORK h WHERE h.COURSE_ID=? AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=m.CLASSROOM_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' WHERE m.HOMEWORK_ID=h.ID))";
+        Long total = jdbc.queryForObject("SELECT COUNT(*)" + visibility, Long.class, courseId, teacher);
+        List<HomeworkSummary> items = jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,h.CREATED_AT" + visibility + " ORDER BY h.CREATED_AT DESC,h.ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
                 (row, number) -> new HomeworkSummary(row.getString(1), row.getString(2), row.getString(3),
                         row.getString(4), row.getTimestamp(5) == null ? null : row.getTimestamp(5).toInstant(),
-                        row.getTimestamp(6).toInstant()), courseId, (long) page * size, size);
+                        row.getTimestamp(6).toInstant()), courseId, teacher, (long) page * size, size);
         return new PageResult<>(items, page, size, total == null ? 0 : total);
     }
 
@@ -89,7 +161,7 @@ public class TeacherHomeworkController {
         String filter = " FROM SCHOOL_HOMEWORK_SUBMISSIONS s JOIN SCHOOL_HOMEWORK h ON h.ID=s.HOMEWORK_ID " +
                         "WHERE h.ID=? AND EXISTS (SELECT 1 FROM SCHOOL_CLASSROOM_COURSES cc JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID WHERE cc.COURSE_ID=h.COURSE_ID AND cc.CLASSROOM_ID=? " +
-                        "AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER')";
+                        "AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID AND m.CLASSROOM_ID=cc.CLASSROOM_ID)))";
         Long total = jdbc.queryForObject("SELECT COUNT(*)" + filter, Long.class, homeworkId, classId, teacher);
         List<Submission> items = jdbc.query("SELECT s.ID,s.LEARNER_SUBJECT,s.ANSWER_TEXT,s.SUBMITTED_AT,s.SCORE,s.MAX_SCORE,s.FEEDBACK,s.REVIEWED_AT,s.REVIEWED_BY" + filter +
                         " ORDER BY s.SUBMITTED_AT DESC,s.ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
@@ -113,7 +185,7 @@ public class TeacherHomeworkController {
                         "JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID " +
                         "WHERE h.ID=s.HOMEWORK_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' " +
-                        "AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER')",
+                        "AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID AND m.CLASSROOM_ID=cc.CLASSROOM_ID)))",
                 request.score(), request.maxScore(), request.feedback() == null ? null : request.feedback().trim(),
                 teacher, submissionId, homeworkId, teacher);
         if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -150,6 +222,8 @@ public class TeacherHomeworkController {
     public record CreateHomework(@NotBlank @Size(max=180) String title,
                                  @NotBlank @Size(max=2000) String description,
                                  Instant dueAt) {}
+    public record CreateMission(@NotBlank @Size(max=180) String title, @NotBlank @Size(max=1900) String description, Instant dueAt, @Min(1) @Max(1000) int points, @Size(max=255) String targetSubject, @Min(0) @Max(100) int minPercent, boolean closeAtDue) {}
+    public record MissionDetails(String title,String description,Instant dueAt,int points,String targetSubject,int minPercent,boolean closeAtDue) {}
     public record ReviewSubmission(@NotNull @DecimalMin("0.00") @Digits(integer=6, fraction=2) BigDecimal score,
                                    @NotNull @DecimalMin("0.01") @Digits(integer=6, fraction=2) BigDecimal maxScore,
                                    @Size(max=2000) String feedback) {}

@@ -14,6 +14,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.io.ByteArrayInputStream;
@@ -39,13 +40,19 @@ public class HomeworkAttachmentController {
 
     @PostMapping(value="/me/courses/{courseId}/homework/{homeworkId}/attachment", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(CREATED)
+    @Transactional
     public AttachmentMetadata upload(@PathVariable String courseId, @PathVariable String homeworkId,
                                      @RequestPart("file") MultipartFile file, JwtAuthenticationToken authentication) throws IOException {
         String learner = requireLearnerAccess(courseId, authentication);
         validateId(homeworkId);
         Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_HOMEWORK WHERE ID=? AND COURSE_ID=?", Integer.class, homeworkId, courseId);
         if (exists == null || exists == 0) throw new ResponseStatusException(NOT_FOUND);
+        MissionAccess.requireOpen(jdbc, homeworkId);
+        MissionAccess.requireLearner(jdbc, homeworkId, learner);
         ValidatedFile validated = validateFile(file);
+        jdbc.query("SELECT ID FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=? FOR UPDATE", (row, number) -> row.getString(1), homeworkId, learner);
+        jdbc.update("DELETE FROM SCHOOL_SHARED_STUDENT_LESSONS WHERE SUBMISSION_ID IN (SELECT ID FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=?)", homeworkId, learner);
+        jdbc.update("UPDATE SCHOOL_HOMEWORK_SUBMISSIONS SET SCORE=NULL,MAX_SCORE=NULL,FEEDBACK=NULL,REVIEWED_AT=NULL,REVIEWED_BY=NULL WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=?", homeworkId, learner);
         String id = UUID.randomUUID().toString();
         String sql = "MERGE INTO SCHOOL_HOMEWORK_ATTACHMENTS target USING (SELECT ? HOMEWORK_ID, ? LEARNER_SUBJECT FROM DUAL) source " +
                 "ON (target.HOMEWORK_ID=source.HOMEWORK_ID AND target.LEARNER_SUBJECT=source.LEARNER_SUBJECT) " +
@@ -73,9 +80,9 @@ public class HomeworkAttachmentController {
     @GetMapping("/me/courses/{courseId}/homework/attachments")
     public java.util.List<AttachmentMetadata> learnerAttachments(@PathVariable String courseId, JwtAuthenticationToken authentication) {
         String learner = requireLearnerAccess(courseId, authentication);
-        return jdbc.query("SELECT ID,HOMEWORK_ID,LEARNER_SUBJECT,FILE_NAME,CONTENT_TYPE,FILE_SIZE,UPLOADED_AT " +
+        return jdbc.query("SELECT a.ID,a.HOMEWORK_ID,a.LEARNER_SUBJECT,a.FILE_NAME,a.CONTENT_TYPE,a.FILE_SIZE,a.UPLOADED_AT " +
                         "FROM SCHOOL_HOMEWORK_ATTACHMENTS a JOIN SCHOOL_HOMEWORK h ON h.ID=a.HOMEWORK_ID " +
-                        "WHERE h.COURSE_ID=? AND a.LEARNER_SUBJECT=? ORDER BY a.UPLOADED_AT DESC",
+                        "WHERE h.COURSE_ID=? AND a.LEARNER_SUBJECT=? AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=m.CLASSROOM_ID AND lm.USER_SUBJECT=a.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' WHERE m.HOMEWORK_ID=h.ID AND (m.TARGET_SUBJECT IS NULL OR m.TARGET_SUBJECT=lm.USER_SUBJECT))) ORDER BY a.UPLOADED_AT DESC",
                 (row, n) -> new AttachmentMetadata(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
                         row.getString(5), row.getLong(6), row.getTimestamp(7).toInstant()), courseId, learner);
     }
@@ -87,6 +94,7 @@ public class HomeworkAttachmentController {
         validateId(homeworkId);
         Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_HOMEWORK WHERE ID=? AND COURSE_ID=?", Integer.class, homeworkId, courseId);
         if (exists == null || exists == 0) throw new ResponseStatusException(NOT_FOUND);
+        MissionAccess.requireLearner(jdbc, homeworkId, learner);
         return metadata(homeworkId, learner);
     }
 
@@ -97,7 +105,23 @@ public class HomeworkAttachmentController {
         validateId(homeworkId);
         Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_HOMEWORK WHERE ID=? AND COURSE_ID=?", Integer.class, homeworkId, courseId);
         if (exists == null || exists == 0) throw new ResponseStatusException(NOT_FOUND);
+        MissionAccess.requireLearner(jdbc, homeworkId, learner);
         return download(homeworkId, learner);
+    }
+
+    @DeleteMapping("/me/courses/{courseId}/homework/{homeworkId}/attachment")
+    @Transactional
+    public void deleteForLearner(@PathVariable String courseId, @PathVariable String homeworkId, JwtAuthenticationToken authentication) {
+        String learner = requireLearnerAccess(courseId, authentication);
+        validateId(homeworkId);
+        Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_HOMEWORK WHERE ID=? AND COURSE_ID=?", Integer.class, homeworkId, courseId);
+        if(exists==null || exists==0)throw new ResponseStatusException(NOT_FOUND);
+        MissionAccess.requireLearner(jdbc, homeworkId, learner);
+        jdbc.query("SELECT ID FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=? FOR UPDATE", (row, number) -> row.getString(1), homeworkId, learner);
+        int deleted=jdbc.update("DELETE FROM SCHOOL_HOMEWORK_ATTACHMENTS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=?", homeworkId, learner);
+        if(deleted==0)throw new ResponseStatusException(NOT_FOUND);
+        jdbc.update("DELETE FROM SCHOOL_SHARED_STUDENT_LESSONS WHERE SUBMISSION_ID IN (SELECT ID FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=?)", homeworkId, learner);
+        jdbc.update("UPDATE SCHOOL_HOMEWORK_SUBMISSIONS SET SCORE=NULL,MAX_SCORE=NULL,FEEDBACK=NULL,REVIEWED_AT=NULL,REVIEWED_BY=NULL WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=?", homeworkId, learner);
     }
 
     @GetMapping("/teacher/homework/{homeworkId}/submissions/{submissionId}/attachment")
@@ -112,7 +136,7 @@ public class HomeworkAttachmentController {
                         "JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=h.COURSE_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' " +
-                        "WHERE s.ID=? AND s.HOMEWORK_ID=? AND cc.CLASSROOM_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER'",
+                        "WHERE s.ID=? AND s.HOMEWORK_ID=? AND cc.CLASSROOM_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID AND m.CLASSROOM_ID=cc.CLASSROOM_ID))",
                 Integer.class, submissionId, homeworkId, classId, teacher);
         if (allowed == null || allowed == 0) throw new ResponseStatusException(NOT_FOUND);
         String learner = jdbc.queryForObject("SELECT LEARNER_SUBJECT FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE ID=? AND HOMEWORK_ID=?",
@@ -133,7 +157,7 @@ public class HomeworkAttachmentController {
                         "JOIN SCHOOL_HOMEWORK h ON h.ID=s.HOMEWORK_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=h.COURSE_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' " +
-                        "WHERE a.HOMEWORK_ID=? AND cc.CLASSROOM_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' ORDER BY a.UPLOADED_AT DESC",
+                        "WHERE a.HOMEWORK_ID=? AND cc.CLASSROOM_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID AND m.CLASSROOM_ID=cc.CLASSROOM_ID)) ORDER BY a.UPLOADED_AT DESC",
                 (row, n) -> new AttachmentMetadata(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
                         row.getString(5), row.getLong(6), row.getTimestamp(7).toInstant()), homeworkId, classId, teacher);
     }
@@ -151,7 +175,7 @@ public class HomeworkAttachmentController {
                         "JOIN SCHOOL_HOMEWORK h ON h.ID=s.HOMEWORK_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=h.COURSE_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID " +
                         "JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=s.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' " +
-                        "WHERE a.HOMEWORK_ID=? AND s.ID=? AND cc.CLASSROOM_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER'",
+                        "WHERE a.HOMEWORK_ID=? AND s.ID=? AND cc.CLASSROOM_ID=? AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID AND m.CLASSROOM_ID=cc.CLASSROOM_ID))",
                 (row, n) -> new AttachmentMetadata(row.getString(1), row.getString(2), row.getString(3), row.getString(4),
                         row.getString(5), row.getLong(6), row.getTimestamp(7).toInstant()), homeworkId, submissionId, classId, teacher)
                 .stream().findFirst().orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
@@ -191,7 +215,8 @@ public class HomeworkAttachmentController {
         else if (("jpg".equals(extension) || "jpeg".equals(extension)) && bytes.length >= 3 && (bytes[0]&255)==0xFF && (bytes[1]&255)==0xD8 && (bytes[2]&255)==0xFF) contentType = "image/jpeg";
         else if ("png".equals(extension) && startsWith(bytes, new byte[]{(byte)0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A})) contentType = "image/png";
         else if ("txt".equals(extension) && isPlainText(bytes)) contentType = "text/plain";
-        else throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE, "Only PDF, PNG, JPG and TXT files are supported");
+        else if ("webm".equals(extension) && startsWith(bytes, new byte[]{0x1a,0x45,(byte)0xdf,(byte)0xa3})) contentType = "video/webm";
+        else throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE, "Only PDF, PNG, JPG, TXT and WebM files are supported");
         return new ValidatedFile(name, contentType, bytes);
     }
 

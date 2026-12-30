@@ -47,6 +47,7 @@ const protectedRoutes: Routes = [
   { path: 'teacher/schedule', component: TeacherScheduleComponent, title: 'برنامه هفتگی من | پروزال' },
   { path: 'academic', component: AcademicManagementComponent, title: 'سال تحصیلی و کلاس‌ها | پروزال' },
   { path: 'games', component: GamesComponent, title: 'شهر بازی | پروزال' },
+  { path: 'lesson-studio', loadComponent: () => import('./pages/lesson-studio.component').then(module => module.LessonStudioComponent), title: 'کارگاه آموزش | پروزال' },
   { path: 'tutor', component: TutorComponent, title: 'یار تمرین ریاضی | پروزال' },
   { path: 'access', component: AccessManagementComponent, title: 'کاربران و دسترسی‌ها | پروزال' },
   { path: '', component: DashboardComponent, title: 'نمای کلی | پروزال' },
