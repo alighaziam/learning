@@ -1,0 +1,218 @@
+Option 'host' has been specified multiple times. The value '127.0.0.1' will be used.
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2551: Property 'invalidatePreview' does not exist on type 'LessonStudioComponent'. Did you mean 'invalidateVideo'? [plugin angular-compiler]
+
+    src/app/pages/lesson-studio.component.ts:57:88:
+      57 │ ...l)]="correct" (ngModelChange)="invalidatePreview()" maxlength="...
+         ╵                           ~~~~~~~~~~~~~~~~~
+
+
+X [ERROR] TS2551: Property 'invalidatePreview' does not exist on type 'LessonStudioComponent'. Did you mean 'invalidateVideo'? [plugin angular-compiler]
+
+    src/app/pages/lesson-studio.component.ts:58:84:
+      58 │ ...del)]="wrong" (ngModelChange)="invalidatePreview()" maxlength="...
+         ╵                           ~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:370:
+      21 │ ...<h3>{{game.title}}</h3><p class="text">{{game.scenario}}</p><h4...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:427:
+      21 │ .../p><h4>بازی: {{game.quiz[gameIndexes()[lesson.id] ?? 0].que...
+         ╵                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:514:
+      21 │ ...{{(gameIndexes()[lesson.id] ?? 0)+1}} از {{game.quiz.length}}...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:860:
+      21 │ ...ole="status">{{gameAnswers()[lesson.id] ? 'آفرین، پاس�...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:1004:
+      21 │ ... 0].correct}}</p><button type="button" class="btn btn-quiet" (c...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:370:
+      21 │ ...<h3>{{game.title}}</h3><p class="text">{{game.scenario}}</p><h4...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:427:
+      21 │ .../p><h4>بازی: {{game.quiz[gameIndexes()[lesson.id] ?? 0].que...
+         ╵                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:514:
+      21 │ ...{{(gameIndexes()[lesson.id] ?? 0)+1}} از {{game.quiz.length}}...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:860:
+      21 │ ...ole="status">{{gameAnswers()[lesson.id] ? 'آفرین، پاس�...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:1004:
+      21 │ ... 0].correct}}</p><button type="button" class="btn btn-quiet" (c...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:370:
+      21 │ ...<h3>{{game.title}}</h3><p class="text">{{game.scenario}}</p><h4...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:427:
+      21 │ .../p><h4>بازی: {{game.quiz[gameIndexes()[lesson.id] ?? 0].que...
+         ╵                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:514:
+      21 │ ...{{(gameIndexes()[lesson.id] ?? 0)+1}} از {{game.quiz.length}}...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:860:
+      21 │ ...ole="status">{{gameAnswers()[lesson.id] ? 'آفرین، پاس�...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/homework.component.ts:21:1004:
+      21 │ ... 0].correct}}</p><button type="button" class="btn btn-quiet" (c...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
+
+    src/app/pages/my-assessments.component.ts:38:413:
+      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
+         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+

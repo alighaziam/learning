@@ -1,0 +1,21 @@
+
+> prouzal-web@0.1.0 start
+> ng serve --host 0.0.0.0 --host 127.0.0.1 --proxy-config ../../tmp/local-proxy.json
+
+> Building...
+√ Building...
+Initial chunk files | Names                   |  Raw size
+main.js             | main                    |   1.53 MB | 
+styles.css          | styles                  |  36.84 kB | 
+chunk-RYIY2MP7.js   | -                       |   4.12 kB | 
+
+                    | Initial total           |   1.57 MB
+
+Lazy chunk files    | Names                   |  Raw size
+chunk-JV6LM443.js   | lesson-studio-component | 136.31 kB | 
+
+Application bundle generation complete. [20.450 seconds]
+
+Watch mode enabled. Watching for file changes...
+NOTE: Raw file sizes do not reflect development server per-request transformations.
+  ➜  Local:   http://127.0.0.1:4200/
