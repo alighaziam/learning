@@ -169,7 +169,7 @@ public class LearningService {
 
     @Transactional
     public EnrollmentResponse cancel(String id) {
-        var enrollment = owned(id);
+        var enrollment = ownedForUpdate(id);
         if (enrollment.getStatus() == EnrollmentStatus.COMPLETED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Completed enrollment cannot be cancelled");
         }
@@ -186,7 +186,7 @@ public class LearningService {
 
     @Transactional
     public LessonProgressResponse record(String id, RecordLessonProgressRequest request) {
-        var enrollment = owned(id);
+        var enrollment = ownedForUpdate(id);
         if (enrollment.getStatus() != EnrollmentStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Progress can only be changed for an active enrollment");
@@ -354,6 +354,15 @@ public class LearningService {
 
     private EnrollmentEntity owned(String id) {
         return enrollments.findByIdAndLearnerSubject(id, learner.subject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enrollment not found"));
+    }
+
+    /**
+     * Serializes state transitions and lesson-progress writes for one learner-owned
+     * enrollment. The row lock is held until the surrounding transaction commits.
+     */
+    private EnrollmentEntity ownedForUpdate(String id) {
+        return enrollments.findWithLockByIdAndLearnerSubject(id, learner.subject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Enrollment not found"));
     }
 
