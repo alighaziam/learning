@@ -1,5 +1,6 @@
 package io.prouzal.users.application;
 
+import io.prouzal.kernel.audit.AuditService;
 import io.prouzal.users.api.dto.UserPageResponse;
 import io.prouzal.users.api.dto.UserProfileResponse;
 import io.prouzal.users.application.mapper.UserMapper;
@@ -25,15 +26,17 @@ public class AdminUserService {
     private final UserRepository repository;
     private final UserMapper mapper;
     private final Clock clock;
+    private final AuditService auditService;
 
     @Autowired
-    public AdminUserService(UserRepository repository, UserMapper mapper) {
-        this(repository, mapper, Clock.systemUTC());
+    public AdminUserService(UserRepository repository, UserMapper mapper, AuditService auditService) {
+        this(repository, mapper, auditService, Clock.systemUTC());
     }
 
-    AdminUserService(UserRepository repository, UserMapper mapper, Clock clock) {
+    AdminUserService(UserRepository repository, UserMapper mapper, AuditService auditService, Clock clock) {
         this.repository = repository;
         this.mapper = mapper;
+        this.auditService = auditService;
         this.clock = clock;
     }
 
@@ -63,8 +66,12 @@ public class AdminUserService {
         if (status == UserStatus.SUSPENDED && Objects.equals(user.getExternalSubject(), actorSubject)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot suspend your own account");
         }
+        UserStatus previousStatus = user.getStatus();
         user.changeStatus(status, clock.instant());
-        return mapper.toResponse(repository.save(user));
+        UserEntity saved = repository.save(user);
+        auditService.record(actorSubject, "USER_STATUS_CHANGED", "USER", saved.getId(),
+                "SUCCESS", null, "from=" + previousStatus.name() + ";to=" + status.name());
+        return mapper.toResponse(saved);
     }
 
     private UserEntity findUser(String id) {
