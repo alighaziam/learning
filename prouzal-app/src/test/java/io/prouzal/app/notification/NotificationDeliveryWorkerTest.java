@@ -39,8 +39,8 @@ class NotificationDeliveryWorkerTest {
 
         worker.deliverBatch();
 
-        verify(claims).markSent(eq("n-1"), any(Instant.class));
-        verify(claims, never()).markFailed(anyString(), anyString(), any(), any());
+        verify(claims).markSent(eq("n-1"), eq("claim-1"), any(Instant.class));
+        verify(claims, never()).markFailed(anyString(), anyString(), anyString(), any(), any());
         verifyNoInteractions(users, senders);
     }
 
@@ -71,7 +71,7 @@ class NotificationDeliveryWorkerTest {
 
         worker("no-reply@example.test").deliverBatch();
 
-        verify(claims).markFailed(eq("n-1"), contains("SMTP"), any(Instant.class), any(Instant.class));
+        verify(claims).markFailed(eq("n-1"), eq("claim-1"), contains("SMTP"), any(Instant.class), any(Instant.class));
         verify(claims, never()).markSent(anyString(), any());
     }
 
@@ -82,7 +82,7 @@ class NotificationDeliveryWorkerTest {
         worker("no-reply@example.test").deliverBatch();
 
         var retryAt = org.mockito.ArgumentCaptor.forClass(Instant.class);
-        verify(claims).markFailed(eq("n-1"), contains("SMS provider"), retryAt.capture(), any(Instant.class));
+        verify(claims).markFailed(eq("n-1"), eq("claim-1"), contains("SMS provider"), retryAt.capture(), any(Instant.class));
         assertNull(retryAt.getValue());
     }
 
@@ -97,7 +97,7 @@ class NotificationDeliveryWorkerTest {
         worker("no-reply@example.test").deliverBatch();
 
         verify(sender, never()).send(any(SimpleMailMessage.class));
-        verify(claims).markFailed(eq("n-1"), contains("Recipient email"), any(Instant.class), any(Instant.class));
+        verify(claims).markFailed(eq("n-1"), eq("claim-1"), contains("Recipient email"), any(Instant.class), any(Instant.class));
         verify(claims, never()).markSent(anyString(), any());
     }
 
@@ -111,7 +111,7 @@ class NotificationDeliveryWorkerTest {
         worker("no-reply@example.test").deliverBatch();
 
         verify(sender, never()).send(any(SimpleMailMessage.class));
-        verify(claims).markFailed(eq("n-1"), contains("Unexpected character"), any(Instant.class), any(Instant.class));
+        verify(claims).markFailed(eq("n-1"), eq("claim-1"), contains("Unexpected character"), any(Instant.class), any(Instant.class));
     }
 
     @Test
@@ -122,7 +122,7 @@ class NotificationDeliveryWorkerTest {
 
         var retryAt = org.mockito.ArgumentCaptor.forClass(Instant.class);
         var failedAt = org.mockito.ArgumentCaptor.forClass(Instant.class);
-        verify(claims).markFailed(eq("n-1"), contains("Push provider"), retryAt.capture(), failedAt.capture());
+        verify(claims).markFailed(eq("n-1"), eq("claim-1"), contains("Push provider"), retryAt.capture(), failedAt.capture());
         long delaySeconds = retryAt.getValue().getEpochSecond() - failedAt.getValue().getEpochSecond();
         assertTrue(delaySeconds >= 59 && delaySeconds <= 60, "expected approximately 60 seconds of retry delay");
     }
@@ -130,12 +130,12 @@ class NotificationDeliveryWorkerTest {
     @Test
     void continuesProcessingTheBatchAfterOneDeliveryFails() {
         when(claims.claimBatch(any(), eq(20))).thenReturn(List.of(
-                task("SMS", "{}", 0), new NotificationDeliveryTask("n-2", "subject-2", "IN_APP", "assignment-created", "{}", 0)));
+                task("SMS", "{}", 0), new NotificationDeliveryTask("n-2", "claim-2", "subject-2", "IN_APP", "assignment-created", "{}", 0)));
 
         worker("no-reply@example.test").deliverBatch();
 
-        verify(claims).markFailed(eq("n-1"), contains("SMS provider"), any(Instant.class), any(Instant.class));
-        verify(claims).markSent(eq("n-2"), any(Instant.class));
+        verify(claims).markFailed(eq("n-1"), eq("claim-1"), contains("SMS provider"), any(Instant.class), any(Instant.class));
+        verify(claims).markSent(eq("n-2"), eq("claim-2"), any(Instant.class));
     }
 
     private NotificationDeliveryWorker worker(String from) {
@@ -143,6 +143,6 @@ class NotificationDeliveryWorkerTest {
     }
 
     private NotificationDeliveryTask task(String channel, String payload, int attempts) {
-        return new NotificationDeliveryTask("n-1", "subject-1", channel, "assignment-created", payload, attempts);
+        return new NotificationDeliveryTask("n-1", "claim-1", "subject-1", channel, "assignment-created", payload, attempts);
     }
 }
