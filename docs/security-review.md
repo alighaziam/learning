@@ -25,6 +25,8 @@
 
 ### Files and personal data
 - Lesson media uses generated UUID object names, file-signature validation, a 100 MB upload limit, no-store responses and authorization checks on upload/read.
+- Homework attachments are limited to 10 MB, validated against a small extension/signature allowlist, and associated with the authenticated learner's existing submission.
+- Homework attachment downloads set `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store`.
 - Analytics read models store event metadata rather than learner names, email addresses, answers or course content; learner-facing reports are scoped to the authenticated learner.
 - Outbox events are written in the same transaction as the corresponding business mutation, and consumers use event IDs for idempotency.
 
@@ -39,6 +41,18 @@
 - Normalize OIDC email addresses with `Locale.ROOT`, avoiding locale-dependent identity data.
 - Added a regression test for the bounded user-search input.
 
+## Follow-up media-storage review
+
+The following observations are based on the current `LessonMediaController`, `HomeworkAttachmentController`, `FileSystemLessonMediaStorage` and `S3LessonMediaStorage` implementations.
+
+- **Upload validation is not malware scanning.** JPEG/PNG/MP4/WebM and PDF/TXT signatures/extensions reduce accidental type confusion, but do not detect malicious payloads, parser exploits or polyglot files. Keep untrusted uploads unavailable to public delivery until an approved scanner/quarantine workflow is integrated.
+- **S3 encryption and privacy are deployment-enforced, not proven by this adapter.** The adapter does not explicitly request server-side encryption on each put. Production must enforce private bucket access, block public ACL/policy exposure, require encryption at rest (preferably KMS where mandated), require TLS, and scope the application's IAM role to the required bucket/prefix/actions. Verify these controls from the actual bucket/IAM configuration.
+- **S3 lifecycle and recovery are external controls.** Configure versioning/retention/deletion policy, lifecycle expiry where appropriate, backup/replication and restore tests. The Java adapter alone does not establish recoverability.
+- **Filesystem storage is a local-volume adapter.** The default `./data/media` path must be outside the web root, on a persistent volume with restrictive ownership/permissions, capacity monitoring and backup/restore. It is not a multi-instance shared-storage solution unless the deployment provides a safe shared filesystem.
+- **Multipart limits must be enforced before controller execution.** Retain the controller-level 100 MB/10 MB checks and configure matching or lower reverse-proxy and Spring multipart request/file limits to prevent oversized request buffering before application validation.
+- **Homework BLOB handling is memory-backed.** The current 10 MB cap bounds each attachment, but `MultipartFile.getBytes()` and JDBC BLOB persistence allocate the payload in application memory. Load tests must verify concurrent upload memory pressure; consider streaming/object storage if concurrency or file limits increase.
+- **Media response headers should remain conservative.** Keep `nosniff` and `no-store`; do not serve uploaded HTML/SVG or arbitrary content types inline. If inline video delivery is needed, validate range-request behavior and content-type handling in the deployed browser/proxy path.
+
 ## Residual risks and production gates
 
 These cannot be truthfully marked complete from repository-only work:
@@ -46,7 +60,7 @@ These cannot be truthfully marked complete from repository-only work:
 1. **Runtime identity verification:** execute browser login/logout, PKCE redirect, issuer/JWKS rotation, role mapping, suspended-user denial and session-expiry tests against the deployed production Keycloak realm.
 2. **Abuse protection:** configure and verify Keycloak brute-force protections and ingress/API rate limits for authentication, search, enrollment, uploads and administrative endpoints.
 3. **Administrative auditability:** define retention and access controls for a durable audit trail of user/role/status changes, course publication, invoice lifecycle and other privileged actions. Analytics events are not a substitute for an audit log.
-4. **Media safety:** add malware scanning and verify private S3 bucket policy, encryption, least-privilege credentials, object retention, backups and recovery.
+4. **Media safety:** integrate malware scanning/quarantine before public delivery; verify private S3 bucket policy, encryption, least-privilege credentials, object retention, backups and recovery; verify filesystem volume permissions and backup policy where filesystem storage is used.
 5. **Secrets and infrastructure:** verify production secret-manager configuration, TLS termination, trusted forwarded headers, network isolation and non-public database/broker/cache/storage administration ports.
 6. **Payment and notification providers:** payment settlement/webhook verification, SMS and push delivery require an explicitly selected provider, credentials, sender identity and consent policy. An invoice must never become PAID from a browser-only success response.
 7. **Online-class recording:** recording remains disabled until the school approves participant consent, retention, deletion, access, guardian notice and storage policies. No recording is started or stored by the current application.
