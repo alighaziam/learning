@@ -1,5 +1,6 @@
 package io.prouzal.users.application;
 
+import io.prouzal.kernel.audit.AuditService;
 import io.prouzal.users.api.dto.UserPageResponse;
 import io.prouzal.users.api.dto.UserProfileResponse;
 import io.prouzal.users.application.mapper.UserMapper;
@@ -23,6 +24,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -36,11 +39,14 @@ class AdminUserServiceTest {
     @Mock
     UserMapper mapper;
 
+    @Mock
+    AuditService auditService;
+
     AdminUserService service;
 
     @BeforeEach
     void setUp() {
-        service = new AdminUserService(repository, mapper);
+        service = new AdminUserService(repository, mapper, auditService);
     }
 
     @Test
@@ -59,6 +65,8 @@ class AdminUserServiceTest {
         assertThat(result.status()).isEqualTo("SUSPENDED");
         assertThat(result.externalSubject()).isEqualTo("subject-admin-test");
         verify(repository).save(user);
+        verify(auditService).record(eq("another-admin-subject"), eq("USER_STATUS_CHANGED"), eq("USER"),
+                eq(user.getId()), eq("SUCCESS"), isNull(), eq("from=ACTIVE;to=SUSPENDED"));
     }
 
     @Test
@@ -75,6 +83,7 @@ class AdminUserServiceTest {
 
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
         verify(repository, never()).save(any(UserEntity.class));
+        verify(auditService, never()).record(any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -94,6 +103,8 @@ class AdminUserServiceTest {
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
         assertThat(result.status()).isEqualTo("ACTIVE");
         verify(repository).save(user);
+        verify(auditService).record(eq(user.getExternalSubject()), eq("USER_STATUS_CHANGED"), eq("USER"),
+                eq(user.getId()), eq("SUCCESS"), isNull(), eq("from=SUSPENDED;to=ACTIVE"));
     }
 
     @Test
