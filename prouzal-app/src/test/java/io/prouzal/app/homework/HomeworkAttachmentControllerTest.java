@@ -74,7 +74,8 @@ class HomeworkAttachmentControllerTest {
 
     @Test
     void returnsNotFoundWhenLearnerHasNoAttachmentMetadata() {
-        stubHomeworkAndSubmission(1);
+        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
         when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
                 .thenReturn(java.util.List.of());
 
@@ -84,7 +85,8 @@ class HomeworkAttachmentControllerTest {
     }
 
     private void stubHomeworkAndSubmission(int submissionCount) {
-        stubHomeworkAndSubmission(1);
+        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
         when(jdbc.queryForObject(contains("SCHOOL_HOMEWORK_SUBMISSIONS"), eq(Integer.class), eq(homeworkId), eq("learner-1")))
                 .thenReturn(submissionCount);
     }
