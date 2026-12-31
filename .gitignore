@@ -17,3 +17,5 @@ infra/docker-compose.local.yml
 .env.*
 !.env.example
 /data/media/
+# Local build and diagnostic output
+/tmp/
