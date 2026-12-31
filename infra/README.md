@@ -64,6 +64,82 @@ backup verification, CDN/range-request support for large videos, and
 monitoring. The S3 adapter does not enable public object access or generate
 presigned URLs.
 
+## PDF lesson videos
+
+Teachers and learners can import a PDF of up to 10 pages and 10 MB, enter a
+scenario, import a UTF-8 TXT file of up to 3,000 characters, or provide audio
+without text. When audio is the only input, the server transcribes Persian speech
+locally before selecting an illustration; the user should review the approximate
+transcript and regenerate the video if necessary. A scanned PDF requires audio or
+manually entered text because it is not OCRed.
+The server renders its pages and extracts text. Scenario headings can be split
+into editable scenes (up to 20); teachers should review suggested narration,
+remove production notes, and optionally provide an image for each scene. The
+browser creates a portrait WebM with an uploaded or recorded audio track. An
+audio file can instead be supplied for every scene; these tracks are timed to
+their respective scenes. If no scene image is supplied, a lightweight animated
+illustration is chosen from a small set of educational images for mathematics,
+or drawn locally using a keyword-selected theme. These are reusable assets and
+procedural artwork, not newly generated images for arbitrary descriptions.
+Captions are revealed gradually; their timing is approximate.
+
+An optional Python diffusion model can generate a new image for an editable
+scene using the "ساخت تصویر صحنه" button. On Windows, run
+`powershell -ExecutionPolicy Bypass -File infra/lesson-voice/install-image.ps1`
+after the voice installer. It downloads approximately 1.7 GB of pinned
+`nota-ai/bk-sdm-tiny` weights and its safety checker into `tmp/lesson-image`.
+Inference runs locally on CPU and may take many minutes and substantial memory.
+The model is English-oriented: Persian descriptions are mapped through a small
+keyword list rather than translated fully, and English image descriptions can
+work better. Image quality and fidelity are limited; inspect each result before
+using it. Generated images are session-only and are not automatically saved to
+the project. See the model card and license before deployment.
+PDF pages, scene edits and scene
+images are held only in the current browser session; select and edit them again
+after reopening a project. Scanned PDFs are not OCRed and extracted text can be
+incomplete or reordered. Timing with a single uploaded track is approximate.
+
+If no audio is supplied, the backend can generate WAV narration. Scene narration
+is generated separately to align with each scene.
+The optional local Python voice engine uses the Apache-2.0 `oddadmix/tiny-voca-persian`
+model and MIT `mehdi-hf/persian-g2p-tiny` pronunciation model. It offers male
+and female voices; the child option is a pitch-shifted female voice, not a
+separately trained child voice. The backend expects `.venv-lesson-voice` and
+the model files under `tmp/lesson-voice` in the project root; the Java properties
+`lesson.voice.python` and `lesson.voice.script` can override executable and
+script paths. The Python script uses the project-relative model directories.
+On Windows, run `powershell -ExecutionPolicy Bypass -File infra/lesson-voice/install.ps1`
+from the project root to install the dependencies and pinned model revisions.
+Start the backend from the project root or set the Java properties above.
+No external speech service is used during synthesis. On Windows, a System.Speech
+Persian voice is a fallback only when no specific voice was requested and the
+Python executable is absent. If the selected engine is unavailable, upload or
+record audio. Browser speech preview is separate and is not recorded into video.
+
+The optional `Charon` voice uses Google's Gemini API through `google-genai`,
+not the local voice model. Set `GEMINI_API_KEY` in the backend environment and
+restart it to enable this option. Scene text is sent to Google when Charon is
+selected, and service availability, quotas, pricing and Persian voice quality
+depend on the account and model. `PROUZAL_CHARON_MODEL` can override the model.
+
+Audio-only transcription uses the MIT `Systran/faster-whisper-tiny` model on CPU
+via `faster-whisper`. The installer downloads a pinned revision into
+`tmp/lesson-voice/asr`; `lesson.transcribe.script` overrides the script path.
+It accepts audio up to 10 MB and five minutes, and rejects transcripts longer
+than 3,000 characters. Recognition may be inaccurate, especially with noise,
+and timing with the original audio remains approximate. No external service is
+contacted during transcription.
+
+Ordinary lesson text is divided locally into short editable scenes by
+`infra/lesson-voice/plan_scenes.py`; the original text is retained. The browser
+still renders the project's WebM video. A separate experimental Python/FFmpeg
+renderer can create a simple MP4 from a UTF-8 text file and an existing audio
+file using `python infra/lesson-voice/render_video.py --text-file lesson.txt
+--audio lesson.wav --output lesson.mp4`. It requires FFmpeg, ffprobe and a font
+(on Windows, Tahoma by default; override with `--font`). Its graphics are simple
+templates, not generated story images. A single audio track is divided among
+scenes by text length, so timing is approximate.
+
 ## Local sample data
 
 node infra/seed-demo-identity.cjs previews the separate local Keycloak demo

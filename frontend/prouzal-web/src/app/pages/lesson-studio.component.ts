@@ -2,9 +2,10 @@ import { Component, inject, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { AuthService } from '../core/auth.service';
-import { createLessonVideo } from './lesson-video';
+import { createLessonImage, createLessonVideo } from './lesson-video';
+import { extractStoryboard, StoryboardScene, suggestedVoice } from './pdf-storyboard';
 
 @Component({
   selector: 'pz-lesson-studio',
@@ -32,26 +33,38 @@ import { createLessonVideo } from './lesson-video';
       <div class="layout">
         <form class="panel editor" (ngSubmit)="preview()">
           <h2>۱. درس خودت را بساز</h2>
+            <div class="video-export"><h3>صحنه‌های داستان آموزشی</h3><label>فایل PDF <input type="file" accept="application/pdf,.pdf" [disabled]="pdfBusy || videoGenerating" (change)="importPdf($event)"></label><p class="note">حداکثر ۱۰ صفحه و ۱۰ مگابایت. فایل سناریودار به صحنه‌های قابل ویرایش تقسیم می‌شود. متن را حتماً با PDF تطبیق بده؛ فایل تصویری به متن تبدیل نمی‌شود. بعد از باز کردن پروژه باید PDF و تصاویر صحنه‌ها را دوباره انتخاب کنی.</p>@if(pdfBusy){<p role="status">در حال آماده‌سازی صفحات…</p>}@if(pdfMessage){<p role="status">{{pdfMessage}}</p>}@if(pdfError){<p class="error" role="alert">{{pdfError}}</p>}
+              @if(pdfPages.length){<label>شیوه ساخت <select name="pdfMode" [(ngModel)]="pdfMode" (ngModelChange)="invalidateVideo()"><option value="pages">نمایش صفحه‌های PDF</option>@if(storyScenes.length){<option value="story">صحنه‌های سناریو</option>}</select></label>}
+              @if(pdfMode === 'pages'){@for(page of pdfPages;track $index;let index=$index){<div class="pdf-slide"><h4>صفحه {{index+1}}</h4><img [src]="page.image" [alt]="'پیش‌نمایش صفحه '+(index+1)"><label>متن کوتاه روی ویدئو <textarea [name]="'pdfCaption'+index" [(ngModel)]="page.caption" (ngModelChange)="invalidateVideo()" maxlength="160" rows="3"></textarea></label><label>زمان نسبی صفحه (۳ تا ۱۲۰ ثانیه) <input type="number" [name]="'pdfSeconds'+index" [(ngModel)]="page.seconds" (ngModelChange)="invalidateVideo()" min="3" max="120"></label></div>}}
+              @if(pdfMode === 'story'){@for(scene of storyScenes;track $index;let index=$index){<div class="pdf-slide"><h4>صحنه {{index+1}}</h4><label>عنوان صحنه <input [name]="'storyTitle'+index" [(ngModel)]="scene.title" (ngModelChange)="invalidateVideo()" maxlength="100"></label><details><summary>متن اصلی سناریو</summary><p class="source-text">{{scene.source}}</p></details><label>گویندگی و زیرنویس <textarea [name]="'storyNarration'+index" [(ngModel)]="scene.narration" (ngModelChange)="invalidateVideo()" maxlength="3000" rows="5"></textarea></label>@if(scene.narrationTruncated){<p class="note">متن گویندگی پیشنهادی طولانی بود؛ بخش کامل را در متن اصلی ببین و بازبینی کن.</p>}<label>تصویر صحنه <input type="file" accept="image/png,image/jpeg" (change)="selectStoryImage($event, index)"></label>@if(scene.imageUrl){<img [src]="scene.imageUrl" [alt]="'تصویر صحنه '+(index+1)"><button type="button" class="btn btn-quiet" (click)="removeStoryImage(index)">حذف تصویر</button>}<label>صدای این صحنه <input type="file" accept="audio/*" (change)="selectStoryAudio($event, index)"></label>@if(scene.audioUrl){<audio controls [src]="scene.audioUrl"></audio><button type="button" class="btn btn-quiet" (click)="removeStoryAudio(index)">حذف صدای صحنه</button>}<label>زمان نسبی صحنه با صدای بارگذاری‌شده (۳ تا ۱۲۰ ثانیه) <input type="number" [name]="'storySeconds'+index" [(ngModel)]="scene.seconds" (ngModelChange)="invalidateVideo()" min="3" max="120"></label><button type="button" class="btn btn-quiet" (click)="removeStoryScene(index)">حذف صحنه</button></div>}<button type="button" class="btn btn-quiet" [disabled]="storyScenes.length >= 20" (click)="addStoryScene()">افزودن صحنه</button>}
+              @if(pdfMode === 'story' && storyScenes.length){<p class="note">اگر تصویری انتخاب نکنی، برای هر صحنه یک تصویرسازی متحرک ساده بر اساس موضوع متن ساخته می‌شود. این تصویرسازی هوش مصنوعی نیست؛ متن و تصویر را بازبینی کن. تغییرهای صحنه در پروژه ذخیره نمی‌شوند.</p>}
+              @if(pdfPages.length){<p class="note">استخراج صحنه و دیالوگ تقریبی است؛ متن را با PDF تطبیق بده و بخش‌های غیرآموزشی را حذف کن. با صدای سیستم زمان هر صحنه بر اساس همان صدا است؛ با یک فایل صوتی زمان‌بندی تقریبی است.</p><button type="button" class="btn btn-quiet" (click)="clearPdf()">حذف PDF و استفاده از سناریو</button>}</div>
           <div class="video-export"><h3>پروژه‌های من</h3><p class="note">برای نگهداری چند درس، هر پروژه را ذخیره کن. باز کردن پروژه جایگزین پیش‌نویس فعلی می‌شود؛ ابتدا تغییراتت را ذخیره کن.</p><select name="project" [(ngModel)]="projectId"><option value="">پروژه جدید</option>@for(project of projects;track project.id){<option [value]="project.id">{{project.title || 'بدون عنوان'}}</option>}</select> <button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="saveProject()">ذخیره پروژه</button> <button type="button" class="btn btn-quiet" [disabled]="draftBusy || !projectId" (click)="openProject()">باز کردن</button> <button type="button" class="btn btn-quiet" [disabled]="draftBusy || !projectId" (click)="deleteProject()">حذف پروژه</button></div>
           <div><button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="saveDraft()">ذخیره پیش‌نویس</button> <button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="loadDraft()">باز کردن پیش‌نویس</button> <button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="deleteDraft()">حذف پیش‌نویس</button><p class="note">هر حساب یک پیش‌نویس دارد؛ ذخیره دوباره متن و فایل‌های انتخاب‌شده را جایگزین می‌کند. عکس و صدا هر کدام حداکثر ۱۰ مگابایت هستند؛ ویدئوی ساخته‌شده با تکلیف ارسال می‌شود. حذف پیش‌نویس پروژه‌های ذخیره‌شده را حذف نمی‌کند.</p>@if(draftMessage){<p role="status">{{draftMessage}}</p>}@if(draftError){<p class="error" role="alert">{{draftError}}</p>}</div>
           <label>عنوان درس <input name="title" [(ngModel)]="title" (ngModelChange)="invalidateVideo()" maxlength="100" required placeholder="مثلاً سفر به دنیای کسرها"></label>
           <label>سناریوی آموزشی <textarea name="scenario" [(ngModel)]="scenario" (ngModelChange)="invalidateVideo()" maxlength="3000" required rows="5" placeholder="مثل یک معلم، موضوع را برای دوستانت توضیح بده..."></textarea></label>
+          <label>یا فایل متنی UTF-8 <input type="file" accept="text/plain,.txt" (change)="importText($event)"></label>@if(textImportError){<p class="error" role="alert">{{textImportError}}</p>}
+          <button type="button" class="btn btn-quiet" (click)="storyFromText()">تبدیل سناریوی متنی به صحنه</button>@if(storyTextMessage){<p role="status">{{storyTextMessage}}</p>}
+          @if(pdfMode === 'story' && storyScenes.length){<div class="video-export"><h3>صدای شخصیت‌ها</h3><p class="note">صدای کودک تغییر یافتهٔ صدای زن است. گزینه Charon آنلاین است، متن صحنه را به گوگل می‌فرستد و به حساب و کلید GEMINI_API_KEY روی سرور نیاز دارد؛ ممکن است مشمول هزینه باشد. صدای فایل انتخاب‌شده اولویت دارد.</p>@for(scene of storyScenes;track $index;let index=$index){<label>گوینده صحنه {{index+1}} <select [name]="'storyVoice'+index" [(ngModel)]="scene.voice" (ngModelChange)="invalidateVideo()"><option value="fa_female">زن محلی</option><option value="fa_male">مرد محلی</option><option value="fa_child">کودک (شبیه‌سازی‌شده)</option><option value="fa_charon">Charon آنلاین گوگل</option></select></label>}</div>}
+          @if(pdfMode === 'story' && storyScenes.length){<div class="video-export"><h3>تصویرسازی با پایتون</h3><p class="note">برای هر صحنه تصویر جدید روی سرور ساخته می‌شود. مدل سبک است و تصویر دقیق یا متن فارسی را تضمین نمی‌کند؛ توضیح انگلیسی نتیجه بهتری می‌دهد. روی CPU ممکن است ساخت چند دقیقه طول بکشد.</p>@for(scene of storyScenes;track $index;let index=$index){<label>توضیح تصویر صحنه {{index+1}} <input [name]="'imagePrompt'+index" [(ngModel)]="scene.imagePrompt" maxlength="1000" placeholder="اختیاری؛ مثلاً children learning math in a classroom"></label><button type="button" class="btn btn-quiet" [disabled]="imageBusy !== -1 || videoGenerating" (click)="generateStoryImage(index)">{{imageBusy === index ? 'در حال ساخت تصویر…' : 'ساخت تصویر صحنه '+(index+1)}}</button> <button type="button" class="btn btn-quiet" (click)="downloadStoryImage(index)">دریافت تصویر ساده {{index+1}}</button>}@if(illustrationError){<p class="error" role="alert">{{illustrationError}}</p>}</div>}
           <div class="video-export"><h3>صحنه‌های دلخواه ویدئو</h3><p class="note">اختیاری: برای هر صحنه متن و زمان جداگانه تعیین کن. با فعال بودن صحنه‌ها، متن آنها در ویدئو استفاده می‌شود.</p>@for(scene of scenes;track $index;let index=$index){<label>متن صحنه {{index+1}} <textarea [name]="'sceneText'+index" [(ngModel)]="scene.text" (ngModelChange)="invalidateVideo()" maxlength="1000" rows="3"></textarea></label><label>زمان صحنه (۳ تا ۲۰ ثانیه) <input type="number" [name]="'sceneTime'+index" [(ngModel)]="scene.seconds" (ngModelChange)="invalidateVideo()" min="3" max="20"></label><button type="button" class="btn btn-quiet" (click)="removeScene(index)">حذف صحنه</button>}<button type="button" class="btn btn-quiet" [disabled]="scenes.length >= 20" (click)="addScene()">افزودن صحنه</button></div>
           <div class="uploads">
             <label>عکس معلم کوچک <input type="file" accept="image/png,image/jpeg" (change)="selectFile($event, 'image')"><small>اختیاری؛ PNG یا JPEG که اجازه استفاده از آن را داری.</small></label>
             @if(imageUrl){<button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="removeDraftMedia('image')">حذف عکس از پیش‌نویس</button>}
-            <label>صدای درس <input type="file" accept="audio/*" (change)="selectFile($event, 'audio')"><small>اختیاری؛ فایل صدای ضبط‌شده یا آماده را انتخاب کن.</small></label>
-            <div><button type="button" class="btn btn-quiet" [disabled]="recording || recordingBusy" (click)="startRecording()">ضبط صدا با میکروفون</button> @if(recording){<button type="button" class="btn btn-quiet" (click)="stopRecording()">پایان ضبط</button>} <button type="button" class="btn btn-quiet" (click)="speakScenario()">خواندن سناریو با صدای دستگاه</button><p class="note">صدای دستگاه فقط برای شنیدن پیش‌نمایش است و به ویدئو افزوده نمی‌شود. برای ویدئو صدای ضبط‌شده یا فایل انتخاب کن.</p>@if(recordingError){<p class="error" role="alert">{{recordingError}}</p>}</div>
+            <label>صدای درس <input type="file" accept="audio/*" (change)="selectFile($event, 'audio')"><small>برای صدای طبیعی‌تر، صدای واقعی خودت یا گوینده را بارگذاری یا در پایین ضبط کن؛ صدای انتخاب‌شده در ویدئو استفاده می‌شود.</small></label>
+            @if(audioUrl){<audio controls [src]="audioUrl">مرورگر شما پخش صدا را پشتیبانی نمی‌کند.</audio>}
+            <div><button type="button" class="btn btn-quiet" [disabled]="recording || recordingBusy" (click)="startRecording()">ضبط صدا با میکروفون</button> @if(recording){<button type="button" class="btn btn-quiet" (click)="stopRecording()">پایان ضبط</button>} <button type="button" class="btn btn-quiet" (click)="speakScenario()">خواندن سناریو با صدای دستگاه</button><p class="note">دکمه خواندن فقط پیش‌نمایش است. اگر برای ویدئو صدا انتخاب نکنی، موتور صدای فارسی نصب‌شده روی سرور گویندگی می‌سازد.</p>@if(recordingError){<p class="error" role="alert">{{recordingError}}</p>}</div>
             @if(audioUrl){<button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="removeDraftMedia('audio')">حذف صدا از پیش‌نویس</button>}
           </div>
-          <div class="video-export"><h2>ساخت ویدئوی آموزشی</h2><p>متن به چند صحنه تقسیم می‌شود و عکس و صدای انتخابی در ویدئو قرار می‌گیرند. ساخت به اندازه زمان ویدئو طول می‌کشد؛ صفحه را باز نگه دار.</p>
+          <div class="video-export"><h2>ساخت ویدئوی آموزشی</h2><p>متن، PDF یا فایل صدا را انتخاب کن. اگر فقط صدا بدهی، متن آن به‌صورت محلی و تقریبی استخراج می‌شود. ساخت به اندازه زمان ویدئو طول می‌کشد؛ صفحه را باز نگه دار.</p>
             <label>حداقل زمان هر صحنه (۳ تا ۲۰ ثانیه)<input type="number" name="sceneSeconds" min="3" max="20" step="1" [(ngModel)]="sceneSeconds" (ngModelChange)="invalidateVideo()"></label>
             <button type="button" class="btn btn-primary" [disabled]="videoGenerating" (click)="generateVideo()">{{videoGenerating ? 'در حال ساخت ویدئو…' : 'ساخت ویدئوی WebM'}}</button>
-            @if(videoGenerating){<button type="button" class="btn" (click)="cancelVideo()">لغو ساخت</button>}
+            @if(videoGenerating){<p role="status">{{videoStage}}</p><button type="button" class="btn" (click)="cancelVideo()">لغو ساخت</button>}
             @if(videoError){<p class="error" role="alert">{{videoError}}</p>}
+            @if(transcriptionNotice){<p role="status">{{transcriptionNotice}}</p>}
             @if(videoUrl){<p role="status">ویدئو آماده است.</p><video controls [src]="videoUrl"></video><a class="btn" [href]="videoUrl" download="lesson.webm">دریافت ویدئو</a>}
             @if(auth.hasRole('TEACHER')){<div><h3>انتشار برای کلاس</h3><label>کلاس <select name="teacherClass" [ngModel]="teacherClassId" (ngModelChange)="selectTeacherClass($event)"><option value="">انتخاب کلاس</option>@for(room of teacherClasses;track room.id){<option [value]="room.id">{{room.title}}</option>}</select></label><label>درس <select name="teacherCourse" [(ngModel)]="teacherCourseId"><option value="">انتخاب درس</option>@for(course of teacherCourses;track course.courseId){<option [value]="course.courseId">{{course.title}}</option>}</select></label><p class="note">ویدئو فقط برای دانش‌آموزان همین کلاس که به درس دسترسی دارند منتشر می‌شود.</p><label><input type="checkbox" name="teacherPermission" [(ngModel)]="teacherPermission"> تأیید می‌کنم اجازه لازم برای انتشار تصویر، صدا و محتوا را بررسی کرده‌ام.</label><button type="button" class="btn btn-primary" [disabled]="!teacherPermission || !videoBlob || !teacherClassId || !teacherCourseId || publishBusy" (click)="publishTeacherVideo()">انتشار ویدئو</button>@if(publishMessage){<p role="status">{{publishMessage}}</p>}@if(publishError){<p class="error" role="alert">{{publishError}}</p>}@for(video of teacherVideos;track video.id){<p>{{video.title}} <button type="button" class="btn btn-quiet" [disabled]="publishBusy" (click)="deleteTeacherVideo(video.id)">توقف انتشار</button></p>}</div>}
-            <p class="note">صدا اختیاری و حداکثر دو دقیقه است. اگر صدا طولانی‌تر باشد، زمان صحنه‌ها به نسبت افزایش می‌یابد. این ویدئو از عکس ثابت استفاده می‌کند.</p>
+            <p class="note">صدا حداکثر پنج دقیقه است. خروجی از تصاویر انتخاب‌شده یا تصویرسازی متحرک ساده استفاده می‌کند.</p>
           </div>
           <h2>۲. یک بازی کوتاه بساز</h2>
           <label>پرسش <input name="question" [(ngModel)]="question" (ngModelChange)="invalidateVideo()" maxlength="200" required placeholder="دوستت چه چیزی یاد گرفته است؟"></label>
@@ -89,6 +102,7 @@ import { createLessonVideo } from './lesson-video';
     </section>
   `,
   styles: [`
+    .pdf-slide{margin:1rem 0;padding:1rem;border:1px solid #d9e3f1;border-radius:.8rem;background:#f6f9ff}.pdf-slide h4{margin:0 0 .75rem}.pdf-slide img{display:block;max-width:100%;max-height:220px;margin:auto;border-radius:.4rem;box-shadow:0 2px 8px #12284420}.source-text{white-space:pre-wrap;line-height:1.9;max-height:20rem;overflow:auto}
     .studio{max-width:1200px;margin:auto}.studio header{margin-bottom:1.5rem}.studio h1{margin:.4rem 0}.eyebrow{color:#6557d9;font-weight:700}.journey{padding:1.5rem;margin-bottom:1.25rem}.journey-heading{display:flex;justify-content:space-between;gap:1rem;align-items:center}.points{background:#eeeaff;color:#5144ac;border-radius:2rem;padding:.6rem 1rem;white-space:nowrap}.skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.75rem}.skill{border:1px solid #ded9f5;border-radius:1rem;padding:1rem}.skill span{color:#6557d9}.layout{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;align-items:start}.editor,.preview{padding:1.5rem}.editor label{display:block;font-weight:600;margin:1rem 0}.editor input:not([type=file]),textarea{display:block;width:100%;margin-top:.4rem;padding:.7rem;border:1px solid #cbd0df;border-radius:.6rem;font:inherit;box-sizing:border-box}.editor input[type=file]{display:block;width:100%;margin-top:.5rem;font:inherit}.editor small,.note{display:block;font-size:.85rem;font-weight:400;color:#687086;margin-top:.5rem}.uploads{display:grid;gap:.5rem}.video-export{margin:1.5rem 0;padding:1rem;border:1px solid #ded9f5;border-radius:1rem}.video-export video{display:block;width:100%;margin:1rem 0}.preview{text-align:center;min-height:360px}.preview img,.avatar{width:150px;height:150px;object-fit:cover;border-radius:50%;margin:1rem auto}.avatar,.empty span{display:grid;place-items:center;background:#eeeaff;color:#6557d9;font-size:4rem}.scenario{white-space:pre-wrap;line-height:1.9}.preview audio{max-width:100%}.quiz,.submission{margin-top:1.5rem;padding:1rem;background:#f4f2ff;border-radius:1rem;color:#26233e}.submission label{display:block;margin:.7rem 0}.submission select{max-width:100%;padding:.5rem;font:inherit}.answer{display:block;width:100%;padding:.75rem;margin:.5rem 0;border:1px solid #d5cffa;border-radius:.6rem;background:white;color:#26233e;cursor:pointer}.answer:disabled{cursor:default;opacity:.7}.empty{padding:3rem 0}.empty span{width:90px;height:90px;border-radius:50%;margin:auto}.error{color:#b42318}@media(max-width:800px){.layout{grid-template-columns:1fr}}
   `]
 })
@@ -156,7 +170,9 @@ export class LessonStudioComponent implements OnDestroy {
     finally { this.progressLoading = false; }
   }
   title = ''; scenario = ''; question = ''; correct = ''; wrong = ''; error = '';
-  videoGenerating = false; videoError = ''; videoUrl = ''; videoBlob?: Blob; sceneSeconds = 5; private videoAbort?: AbortController;
+  videoGenerating = false; videoError = ''; videoStage = ''; transcriptionNotice = ''; videoUrl = ''; videoBlob?: Blob; sceneSeconds = 5; private videoAbort?: AbortController;
+  pdfPages: {image:string; caption:string; seconds:number}[] = []; pdfBusy = false; pdfMessage = ''; pdfError = '';
+  storyScenes: StoryboardScene[] = []; pdfMode: 'pages' | 'story' = 'pages'; storyTextMessage = ''; illustrationError = ''; imageBusy = -1; textImportError = '';
   draftBusy = false; draftMessage = ''; draftError = '';
   projects: {id:string; title:string|null}[] = []; projectId = '';
   scenes: {text:string; seconds:number}[] = [];
@@ -168,6 +184,100 @@ export class LessonStudioComponent implements OnDestroy {
   lesson: { title: string; scenario: string; question: string; correct: string; options: string[]; extraQuestions:{question:string;correct:string;wrong:string}[]; quiz:{question:string;correct:string;options:string[]}[] } | null = null;
 
   addQuestion():void {this.extraQuestions.push({question:'',correct:'',wrong:''});this.invalidatePreview();}
+  async importPdf(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0]; input.value = '';
+    if (!file || this.pdfBusy) return;
+    if (file.size === 0 || file.size > 10 * 1024 * 1024 || !file.name.toLowerCase().endsWith('.pdf')) { this.pdfError = 'یک فایل PDF با حجم حداکثر ۱۰ مگابایت انتخاب کنید.'; return; }
+    this.pdfBusy = true; this.pdfError = ''; this.pdfMessage = '';
+    try {
+      const data = new FormData(); data.append('file', file);
+      const result = await firstValueFrom(this.http.post<{pages:{image:string;text:string}[]}>('/api/v1/me/lesson-studio/pdf', data));
+      if (!result.pages?.length) throw new Error('empty');
+      this.invalidateVideo(); this.releaseStoryImages(); this.pdfPages = result.pages.map(page => ({image:page.image, caption:page.text.replace(/\s+/g, ' ').slice(0, 160), seconds:15}));
+      if (!this.title.trim()) this.title = file.name.replace(/\.pdf$/i, '').slice(0, 100);
+      const extracted = result.pages.map(page => page.text).filter(Boolean).join('\n\n');
+      const detectedScenes = extractStoryboard(extracted);
+      this.storyScenes = detectedScenes.slice(0, 20).map(scene => ({...scene, voice:suggestedVoice(scene.narration)})); this.pdfMode = this.storyScenes.length ? 'story' : 'pages';
+      if (!this.scenario.trim() && extracted.trim()) this.scenario = extracted.slice(0, 3000);
+      this.pdfMessage = `${result.pages.length} صفحه و ${detectedScenes.length} صحنه شناسایی شد. ${detectedScenes.length > 20 ? 'فقط ۲۰ صحنه اول وارد شده‌اند؛ برای بقیه، فایل را جداگانه آماده کنید. ' : ''}متن استخراج‌شده و گویندگی پیشنهادی را بررسی کنید.`;
+    } catch (error) { this.pdfError = error instanceof HttpErrorResponse && error.status === 400 ? 'فایل باید سالم، بدون رمز و حداکثر ۱۰ صفحه باشد.' : 'آماده‌سازی PDF ناموفق بود؛ اتصال و دسترسی معلم را بررسی کنید.'; }
+    finally { this.pdfBusy = false; }
+  }
+  clearPdf(): void { this.invalidateVideo(); this.releaseStoryImages(); this.storyScenes = []; this.pdfPages = []; this.pdfMode = 'pages'; this.pdfMessage = ''; this.pdfError = ''; }
+  async importText(event:Event):Promise<void> {
+    const input = event.target as HTMLInputElement; const file = input.files?.[0]; input.value = ''; this.textImportError = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.txt') || file.size > 100 * 1024) { this.textImportError = 'فایل متنی با حجم حداکثر ۱۰۰ کیلوبایت انتخاب کنید.'; return; }
+    try {
+      const content = (await file.text()).trim();
+      if (!content || content.length > 3000 || content.includes('\ufffd')) { this.textImportError = 'فایل باید UTF-8، غیرخالی و حداکثر ۳۰۰۰ نویسه باشد.'; return; }
+      this.clearPdf(); this.scenario = content; this.scenes = [];
+      if (!this.title.trim()) this.title = file.name.replace(/\.txt$/i, '').slice(0, 100);
+    } catch { this.textImportError = 'خواندن فایل متنی ناموفق بود.'; }
+  }
+  private releaseStoryImages(): void { this.storyScenes.forEach(scene => { if (scene.imageUrl) URL.revokeObjectURL(scene.imageUrl); if (scene.audioUrl) URL.revokeObjectURL(scene.audioUrl); }); }
+  async generateStoryImage(index:number):Promise<void> {
+    if (this.imageBusy !== -1) return;
+    const scene = this.storyScenes[index];
+    const prompt = (scene.imagePrompt?.trim() || scene.source || scene.narration).trim().slice(0, 1000);
+    if (!prompt) { this.illustrationError = 'توضیح تصویر یا متن صحنه را وارد کنید.'; return; }
+    const previousImage = scene.imageUrl;
+    this.imageBusy = index; this.illustrationError = '';
+    try {
+      const image = await firstValueFrom(this.http.post('/api/v1/me/lesson-studio/generate-image', {prompt}, {responseType:'blob'}));
+      if (this.storyScenes[index] !== scene || scene.imageUrl !== previousImage) { this.illustrationError = 'صحنه تغییر کرد؛ تصویر ساخته‌شده اعمال نشد.'; return; }
+      this.invalidateVideo();
+      if (scene.imageUrl) URL.revokeObjectURL(scene.imageUrl);
+      scene.imageUrl = URL.createObjectURL(image);
+    } catch { this.illustrationError = 'ساخت تصویر ناموفق بود؛ آماده بودن مدل و حافظه دستگاه را بررسی کنید.'; }
+    finally { this.imageBusy = -1; }
+  }
+  async downloadStoryImage(index:number):Promise<void> {
+    this.illustrationError = '';
+    const scene = this.storyScenes[index];
+    try {
+      const image = await createLessonImage(`${scene.title}\n${scene.source}\n${scene.narration}`);
+      const url = URL.createObjectURL(image);
+      const link = document.createElement('a'); link.href = url; link.download = `lesson-scene-${index + 1}.png`; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { this.illustrationError = 'ساخت تصویر صحنه ناموفق بود.'; }
+  }
+  async storyFromText(): Promise<void> {
+    const text = this.scenario.trim();
+    if (!text) { this.storyTextMessage = 'ابتدا متن سناریو را وارد کنید.'; return; }
+    const detected = extractStoryboard(text);
+    if (detected.length > 20) { this.storyTextMessage = 'سناریو بیش از ۲۰ صحنه دارد؛ آن را به چند بخش تقسیم کنید.'; return; }
+    let planned: StoryboardScene[] = detected;
+    if (!planned.length) {
+      try {
+        this.storyTextMessage = 'در حال تقسیم متن به صحنه…';
+        const result = await firstValueFrom(this.http.post<{scenes:{text:string;seconds:number}[]}>('/api/v1/me/lesson-studio/plan-scenes', {text}));
+        if (this.scenario.trim() !== text) { this.storyTextMessage = 'متن تغییر کرد؛ دوباره صحنه‌بندی را اجرا کنید.'; return; }
+        planned = result.scenes.map((scene, index) => ({title:`صحنه ${index + 1}`,source:scene.text,narration:scene.text,seconds:scene.seconds,imageUrl:'',narrationTruncated:false,narrationFallback:true}));
+      } catch { this.storyTextMessage = 'صحنه‌بندی محلی در دسترس نیست؛ دوباره تلاش کنید.'; return; }
+    }
+    this.invalidateVideo(); this.releaseStoryImages(); this.pdfPages = [];
+    this.storyScenes = planned.map(scene => ({...scene, voice:suggestedVoice(scene.narration)}));
+    this.pdfMode = 'story';
+    this.storyTextMessage = `${this.storyScenes.length} صحنه آماده ویرایش است؛ برای هر صحنه می‌توانید تصویر و صدای جداگانه انتخاب کنید.`;
+  }
+  selectStoryAudio(event:Event, index:number):void {
+    const input = event.target as HTMLInputElement; const file = input.files?.[0]; input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('audio/') || file.size === 0 || file.size > 10 * 1024 * 1024) { this.videoError = 'فایل صوتی معتبر با حجم حداکثر ۱۰ مگابایت انتخاب کنید.'; return; }
+    this.removeStoryAudio(index); this.storyScenes[index].audioUrl = URL.createObjectURL(file); this.videoError = '';
+  }
+  removeStoryAudio(index:number):void { this.invalidateVideo(); const scene = this.storyScenes[index]; if (scene.audioUrl) URL.revokeObjectURL(scene.audioUrl); scene.audioUrl = ''; }
+  selectStoryImage(event:Event, index:number):void {
+    const input=event.target as HTMLInputElement; const file=input.files?.[0]; input.value='';
+    if (!file) return;
+    if (!['image/jpeg','image/png'].includes(file.type) || file.size === 0 || file.size > 10 * 1024 * 1024) { this.pdfError='تصویر هر صحنه باید PNG یا JPEG و حداکثر ۱۰ مگابایت باشد.'; return; }
+    this.invalidateVideo(); this.pdfError=''; this.removeStoryImage(index); this.storyScenes[index].imageUrl=URL.createObjectURL(file);
+  }
+  removeStoryImage(index:number):void { this.invalidateVideo(); const scene=this.storyScenes[index]; if(scene.imageUrl)URL.revokeObjectURL(scene.imageUrl); scene.imageUrl=''; }
+  removeStoryScene(index:number):void { this.removeStoryImage(index); this.removeStoryAudio(index); this.storyScenes.splice(index,1); if(!this.storyScenes.length)this.pdfMode='pages'; }
+  addStoryScene():void { this.invalidateVideo(); this.storyScenes.push({title:'صحنه جدید',source:'',narration:'',seconds:15,imageUrl:'',voice:'fa_female',narrationTruncated:false,narrationFallback:false}); }
   removeQuestion(index:number):void {this.extraQuestions.splice(index,1);this.invalidatePreview();}
   nextQuestion():void {if(this.lesson && this.quizIndex+1<this.lesson.quiz.length){this.quizIndex++;this.answered=false;}}
   restartQuiz():void {this.quizIndex=0;this.answered=false;}
@@ -184,7 +294,7 @@ export class LessonStudioComponent implements OnDestroy {
       recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
       recorder.onerror=()=>{this.recordingError='ضبط صدا ناموفق بود.';this.stopRecording();};
       recorder.onstop=()=>{stream.getTracks().forEach(track=>track.stop());if(this.microphone===stream)this.microphone=undefined;this.recording=false;this.voiceRecorder=undefined;if(this.recordingTimer!==undefined)clearTimeout(this.recordingTimer);if(chunks.length){const blob=new Blob(chunks,{type:mimeType});if(blob.size<=10*1024*1024){if(this.audioUrl)URL.revokeObjectURL(this.audioUrl);this.audioFile=new File([blob],'voice.'+(mimeType==='audio/ogg'?'ogg':mimeType==='audio/mp4'?'m4a':'webm'),{type:mimeType});this.audioUrl=URL.createObjectURL(this.audioFile);this.invalidateVideo();}else this.recordingError='حجم صدای ضبط‌شده بیش از ۱۰ مگابایت است.';}};
-      recorder.start();this.recording=true;this.recordingTimer=window.setTimeout(()=>this.stopRecording(),120000);
+      recorder.start();this.recording=true;this.recordingTimer=window.setTimeout(()=>this.stopRecording(),300000);
     } catch(error) { this.recordingError=error instanceof Error ? error.message : 'دسترسی به میکروفون ممکن نشد.'; }
     finally { this.recordingBusy=false; }
   }
@@ -194,7 +304,7 @@ export class LessonStudioComponent implements OnDestroy {
 
   async loadTeacherClasses():Promise<void> { try { this.teacherClasses = await firstValueFrom(this.http.get<{id:string;title:string}[]>('/api/v1/teacher/classes')); } catch { this.publishError = 'دریافت کلاس‌ها ناموفق بود.'; } }
   async selectTeacherClass(id:string):Promise<void> { this.teacherClassId=id; this.teacherCourseId=''; this.teacherCourses=[]; this.teacherVideos=[]; this.publishError=''; if(!id)return; try { const [courses,videos] = await Promise.all([firstValueFrom(this.http.get<{courseId:string;title:string}[]>('/api/v1/teacher/classes/'+encodeURIComponent(id)+'/courses')), firstValueFrom(this.http.get<{id:string;title:string}[]>('/api/v1/teacher/classes/'+encodeURIComponent(id)+'/studio-videos'))]); if(this.teacherClassId===id){this.teacherCourses=courses;this.teacherVideos=videos;} } catch { if(this.teacherClassId===id)this.publishError='دریافت درس‌ها یا ویدئوها ناموفق بود.'; } }
-  async publishTeacherVideo():Promise<void> { if(!this.videoBlob || !this.teacherClassId || !this.teacherCourseId || !this.teacherPermission || this.publishBusy)return; if(this.videoBlob.size>10*1024*1024){this.publishError='حجم ویدئو باید حداکثر ۱۰ مگابایت باشد.';return;} this.publishBusy=true;this.publishError='';this.publishMessage=''; const room=this.teacherClassId; try { const data=new FormData();data.append('courseId',this.teacherCourseId);data.append('title',this.title.trim());data.append('scenario',this.scenario.trim());data.append('permissionConfirmed','true');data.append('file',this.videoBlob,'lesson.webm');await firstValueFrom(this.http.post('/api/v1/teacher/classes/'+encodeURIComponent(room)+'/studio-videos',data));this.teacherPermission=false;this.publishMessage='ویدئو برای کلاس منتشر شد.';await this.selectTeacherClass(room); } catch {this.publishError='انتشار ویدئو ناموفق بود.';} finally {this.publishBusy=false;} }
+  async publishTeacherVideo():Promise<void> { if(!this.videoBlob || !this.teacherClassId || !this.teacherCourseId || !this.teacherPermission || this.publishBusy)return; if(this.videoBlob.size>10*1024*1024){this.publishError='حجم ویدئو باید حداکثر ۱۰ مگابایت باشد.';return;} this.publishBusy=true;this.publishError='';this.publishMessage=''; const room=this.teacherClassId; try { const data=new FormData();data.append('courseId',this.teacherCourseId);data.append('title',this.title.trim() || (this.scenario.trim() ? 'درس آموزشی' : 'آموزش صوتی'));data.append('scenario',this.scenario.trim() || 'محتوای صوتی آموزشی؛ متن صدا استخراج نشده است.');data.append('permissionConfirmed','true');data.append('file',this.videoBlob,'lesson.webm');await firstValueFrom(this.http.post('/api/v1/teacher/classes/'+encodeURIComponent(room)+'/studio-videos',data));this.teacherPermission=false;this.publishMessage='ویدئو برای کلاس منتشر شد.';await this.selectTeacherClass(room); } catch {this.publishError='انتشار ویدئو ناموفق بود.';} finally {this.publishBusy=false;} }
   async deleteTeacherVideo(id:string):Promise<void> {if(!this.teacherClassId || !confirm('انتشار این ویدئو متوقف شود؟'))return;this.publishBusy=true;this.publishError='';try{await firstValueFrom(this.http.delete('/api/v1/teacher/classes/'+encodeURIComponent(this.teacherClassId)+'/studio-videos/'+encodeURIComponent(id)));this.teacherVideos=this.teacherVideos.filter(video=>video.id!==id);this.publishMessage='انتشار ویدئو متوقف شد.';}catch{this.publishError='توقف انتشار ناموفق بود.';}finally{this.publishBusy=false;}}
 
   addScene(): void { this.scenes.push({text: this.scenes.length ? '' : this.scenario, seconds: this.sceneSeconds}); this.invalidateVideo(); }
@@ -218,13 +328,15 @@ export class LessonStudioComponent implements OnDestroy {
   async deleteProject(): Promise<void> { if (!this.projectId || !confirm('این پروژه ذخیره‌شده حذف شود؟')) return; this.draftBusy = true; this.draftError = ''; try { await firstValueFrom(this.http.delete('/api/v1/me/lesson-studio/projects/'+encodeURIComponent(this.projectId))); this.projectId = ''; await this.listProjects(); if (!this.draftError) this.draftMessage = 'پروژه حذف شد.'; } catch { this.draftError = 'حذف پروژه ناموفق بود.'; } finally { this.draftBusy = false; } }
 
   selectFile(event: Event, kind: 'image' | 'audio'): void {
-    this.invalidateVideo();
     const file = (event.target as HTMLInputElement).files?.[0];
+    (event.target as HTMLInputElement).value = '';
+    if (!file) return;
+    if (kind === 'audio' && (file.size === 0 || file.size > 10 * 1024 * 1024 || !file.type.startsWith('audio/'))) { this.videoError = 'فایل صوتی معتبر با حجم حداکثر ۱۰ مگابایت انتخاب کنید.'; return; }
+    this.invalidateVideo(); this.videoError = '';
     const previous = kind === 'image' ? this.imageUrl : this.audioUrl;
     if (previous) URL.revokeObjectURL(previous);
-    const url = file ? URL.createObjectURL(file) : '';
+    const url = URL.createObjectURL(file);
     if (kind === 'image') { this.imageUrl = url; this.imageFile = file; } else { this.audioUrl = url; this.audioFile = file; }
-    (event.target as HTMLInputElement).value = '';
   }
 
   preview(): void {
@@ -262,6 +374,7 @@ export class LessonStudioComponent implements OnDestroy {
       const extra:unknown=JSON.parse(draft.extraQuiz||'[]');
       if(!Array.isArray(extra)||extra.length>4||extra.some(item=>typeof item?.question!=='string'||typeof item?.correct!=='string'||typeof item?.wrong!=='string'||item.question.length>200||item.correct.length>120||item.wrong.length>120))throw new Error('invalid quiz');
       this.title = draft.title ?? ''; this.scenario = draft.scenario ?? ''; this.question = draft.question ?? ''; this.correct = draft.correct ?? ''; this.wrong = draft.wrong ?? ''; this.sceneSeconds = draft.sceneSeconds;
+      this.clearPdf();
       this.scenes = scenes;
       this.extraQuestions=extra;
       this.invalidateVideo();
@@ -272,7 +385,7 @@ export class LessonStudioComponent implements OnDestroy {
     } catch { this.draftError = 'پیش‌نویسی پیدا نشد یا دریافت آن ناموفق بود.'; }
     finally { this.draftBusy = false; }
   }
-  async deleteDraft():Promise<void>{if(!confirm('پیش‌نویس و فایل‌های آن حذف شود؟ پروژه‌های ذخیره‌شده باقی می‌مانند.'))return;this.draftBusy=true;this.draftError='';try{await firstValueFrom(this.http.delete('/api/v1/me/lesson-studio/draft'));this.title='';this.scenario='';this.question='';this.correct='';this.wrong='';this.scenes=[];this.extraQuestions=[];this.sceneSeconds=5;this.invalidateVideo();if(this.imageUrl)URL.revokeObjectURL(this.imageUrl);if(this.audioUrl)URL.revokeObjectURL(this.audioUrl);this.imageUrl='';this.audioUrl='';this.imageFile=undefined;this.audioFile=undefined;this.draftMessage='پیش‌نویس حذف شد.';}catch{this.draftError='حذف پیش‌نویس ناموفق بود.';}finally{this.draftBusy=false;}}
+  async deleteDraft():Promise<void>{if(!confirm('پیش‌نویس و فایل‌های آن حذف شود؟ پروژه‌های ذخیره‌شده باقی می‌مانند.'))return;this.draftBusy=true;this.draftError='';try{await firstValueFrom(this.http.delete('/api/v1/me/lesson-studio/draft'));this.title='';this.scenario='';this.question='';this.correct='';this.wrong='';this.scenes=[];this.extraQuestions=[];this.sceneSeconds=5;this.clearPdf();if(this.imageUrl)URL.revokeObjectURL(this.imageUrl);if(this.audioUrl)URL.revokeObjectURL(this.audioUrl);this.imageUrl='';this.audioUrl='';this.imageFile=undefined;this.audioFile=undefined;this.draftMessage='پیش‌نویس حذف شد.';}catch{this.draftError='حذف پیش‌نویس ناموفق بود.';}finally{this.draftBusy=false;}}
   private async readDraftMedia(kind: 'image' | 'audio'): Promise<Blob | undefined> {
     try { return await firstValueFrom(this.http.get('/api/v1/me/lesson-studio/draft/media/' + kind, {responseType:'blob'})); }
     catch (error) { if (error instanceof HttpErrorResponse && error.status === 404) return undefined; throw error; }
@@ -289,19 +402,74 @@ export class LessonStudioComponent implements OnDestroy {
   }
   async generateVideo(): Promise<void> {
     if (this.videoGenerating) return;
-    const title = this.title.trim(), scenario = this.scenario.trim();
-    if (!title || !scenario) { this.videoError = 'برای ساخت ویدئو عنوان و سناریو را وارد کن.'; return; }
+    if (!this.scenario.trim() && !this.pdfPages.length && !this.storyScenes.length && !this.scenes.length && this.audioFile) {
+      this.videoError = ''; this.transcriptionNotice = ''; this.videoGenerating = true;
+      const controller = new AbortController(); this.videoAbort = controller;
+      let transcript = '';
+      try {
+        this.videoStage = 'در حال تبدیل صدای فارسی به متن؛ این مرحله ممکن است چند دقیقه طول بکشد…';
+        const data = new FormData(); data.append('file', this.audioFile, this.audioFile.name);
+        const response = await firstValueFrom(this.http.post<{text:string}>('/api/v1/me/lesson-studio/transcribe', data).pipe(takeUntil(fromEvent(controller.signal, 'abort'))));
+        if (!controller.signal.aborted) transcript = response.text;
+      } catch (error) {
+        if (!controller.signal.aborted) this.videoError = error instanceof HttpErrorResponse && error.error?.message ? error.error.message : 'تبدیل صدا به متن ناموفق بود؛ متن درس را دستی وارد کنید یا دوباره تلاش کنید.';
+      } finally {
+        this.videoStage = ''; this.videoGenerating = false;
+        if (this.videoAbort === controller) this.videoAbort = undefined;
+      }
+      if (transcript && !controller.signal.aborted) {
+        this.scenario = transcript;
+        this.transcriptionNotice = 'متن استخراج‌شده تقریبی است؛ آن را بررسی و در صورت نیاز اصلاح کنید و ویدئو را دوباره بسازید.';
+        await this.generateVideo();
+      }
+      return;
+    }
+    const scenario = this.scenario.trim();
+    const title = this.title.trim() || (scenario ? 'درس آموزشی' : 'آموزش صوتی');
+    if (!scenario && !this.pdfPages.length && !this.storyScenes.length && !this.audioUrl && !this.scenes.length) { this.videoError = 'متن، فایل PDF یا صدای آموزشی وارد کنید.'; return; }
+    if (this.pdfPages.length && this.pdfMode === 'pages' && !scenario && !this.audioUrl) { this.videoError = 'متن PDF استخراج نشد؛ متن درس را وارد یا صدای آن را انتخاب کنید.'; return; }
     if (!Number.isInteger(this.sceneSeconds) || this.sceneSeconds < 3 || this.sceneSeconds > 20) { this.videoError = 'زمان هر صحنه باید عددی بین ۳ و ۲۰ ثانیه باشد.'; return; }
-    if (this.scenes.some(scene => !scene.text.trim() || !Number.isInteger(scene.seconds) || scene.seconds < 3 || scene.seconds > 20)) { this.videoError = 'متن و زمان ۳ تا ۲۰ ثانیه‌ای هر صحنه را کامل کن.'; return; }
+    let videoScenes: StoryboardScene[] = this.pdfMode === 'story' ? this.storyScenes : [];
+    if (!this.pdfPages.length && !videoScenes.length) {
+      const extracted = extractStoryboard(scenario);
+      if (extracted.length > 20) { this.videoError = 'سناریو بیش از ۲۰ صحنه دارد؛ آن را به چند بخش تقسیم کنید.'; return; }
+      videoScenes = this.scenes.length ? this.scenes.map((scene, index) => ({title:`صحنه ${index + 1}`, source:scene.text, narration:scene.text, seconds:scene.seconds, imageUrl:'', narrationTruncated:false, narrationFallback:true, voice:suggestedVoice(scene.text)})) : extracted.length ? extracted.map(scene => ({...scene, voice:suggestedVoice(scene.narration)})) : [{title:'درس آموزشی', source:scenario, narration:scenario, seconds:scenario ? 15 : 3, imageUrl:this.imageUrl, narrationTruncated:false, narrationFallback:true, voice:'fa_female'}];
+    }
+    const useStory = videoScenes.length > 0;
+    if (useStory && videoScenes.some(scene => !scene.title.trim() || (!scene.narration.trim() && !this.audioUrl && !scene.audioUrl) || !Number.isInteger(scene.seconds) || scene.seconds < 3 || scene.seconds > 120)) { this.videoError = 'عنوان، متن یا صدای هر صحنه و زمان ۳ تا ۱۲۰ ثانیه‌ای آن را کامل کنید.'; return; }
+    if (!useStory && this.pdfPages.some(page => !Number.isInteger(page.seconds) || page.seconds < 3 || page.seconds > 120)) { this.videoError = 'زمان هر صفحه PDF باید عددی بین ۳ و ۱۲۰ ثانیه باشد.'; return; }
+    if (!useStory && !this.pdfPages.length && this.scenes.some(scene => !scene.text.trim() || !Number.isInteger(scene.seconds) || scene.seconds < 3 || scene.seconds > 20)) { this.videoError = 'متن و زمان ۳ تا ۲۰ ثانیه‌ای هر صحنه را کامل کن.'; return; }
+    if (useStory && videoScenes.some(scene => scene.audioUrl) && !videoScenes.every(scene => scene.audioUrl)) { this.videoError = 'برای استفاده از صدای جداگانه، صدای همه صحنه‌ها را انتخاب کنید.'; return; }
     this.videoError = ''; this.videoGenerating = true;
     if (this.videoUrl) { URL.revokeObjectURL(this.videoUrl); this.videoUrl = ''; } this.videoBlob = undefined;
     const controller = new AbortController(); this.videoAbort = controller;
+    const generatedAudioUrls:string[] = [];
     try {
-      const video = await createLessonVideo({ title, scenario, question: this.question.trim(), imageUrl: this.imageUrl, audioUrl: this.audioUrl, secondsPerScene: this.sceneSeconds, scenes: this.scenes }, controller.signal);
+      if (scenario && !this.pdfPages.length && !this.storyScenes.length && !this.scenes.length && !extractStoryboard(scenario).length) {
+        this.videoStage = 'در حال تقسیم متن درس به صحنه‌های آموزشی…';
+        const plan = await firstValueFrom(this.http.post<{scenes:{text:string;seconds:number}[]}>('/api/v1/me/lesson-studio/plan-scenes', {text:scenario}).pipe(takeUntil(fromEvent(controller.signal, 'abort'))));
+        if (controller.signal.aborted) return;
+        if (!plan.scenes.length || plan.scenes.length > 20) throw new Error('صحنه‌بندی متن ناموفق بود.');
+        videoScenes = plan.scenes.map((scene, index) => ({title:`صحنه ${index + 1}`,source:scene.text,narration:scene.text,seconds:scene.seconds,imageUrl:this.imageUrl,narrationTruncated:false,narrationFallback:true,voice:suggestedVoice(scene.text)}));
+      }
+      const sceneAudioUrls = useStory && videoScenes.every(scene => scene.audioUrl) ? videoScenes.map(scene => scene.audioUrl!) : [];
+      if ((this.pdfPages.length || useStory) && !this.audioUrl && !sceneAudioUrls.length) {
+        try {
+          const texts = useStory ? videoScenes.map(scene => scene.narration.trim()) : [scenario];
+          for (let index=0; index<texts.length; index++) {
+            this.videoStage = `در حال ساخت صدای صحنه ${index+1} از ${texts.length}…`;
+            const speech = await firstValueFrom(this.http.post('/api/v1/me/lesson-studio/system-speech', {text:texts[index], ...(useStory ? {voice:videoScenes[index].voice || 'fa_female'} : {})}, {responseType:'blob'}).pipe(takeUntil(fromEvent(controller.signal, 'abort'))));
+            if (controller.signal.aborted) return;
+            generatedAudioUrls.push(URL.createObjectURL(speech));
+          }
+        } catch { throw new Error('ساخت صدا ناموفق بود. برای Charon کلید API و اتصال سرویس لازم است؛ یا فایل صدا بارگذاری و ضبط کنید.'); }
+      }
+      this.videoStage = 'در حال ضبط ویدئو؛ صفحه را باز نگه دارید.';
+      const video = await createLessonVideo({ title, scenario, question: this.question.trim(), imageUrl: this.imageUrl, audioUrl: sceneAudioUrls.length ? '' : this.audioUrl || (!useStory ? generatedAudioUrls[0] || '' : ''), secondsPerScene: this.sceneSeconds, scenes: this.scenes, pdfPages: this.pdfPages, storyScenes:useStory ? videoScenes : undefined, sceneAudioUrls:useStory ? (sceneAudioUrls.length ? sceneAudioUrls : generatedAudioUrls.length ? generatedAudioUrls : undefined) : undefined }, controller.signal);
       if (!controller.signal.aborted) { this.videoBlob = video; this.videoUrl = URL.createObjectURL(video); }
     } catch (error) {
       if (!controller.signal.aborted) this.videoError = error instanceof Error ? error.message : 'ساخت ویدئو ناموفق بود.';
-    } finally { this.videoGenerating = false; if (this.videoAbort === controller) this.videoAbort = undefined; }
+    } finally { generatedAudioUrls.forEach(url => URL.revokeObjectURL(url)); this.videoStage = ''; this.videoGenerating = false; if (this.videoAbort === controller) this.videoAbort = undefined; }
   }
   hasSubmittedHomework(): boolean { return !!this.homework.find(item => item.id === this.homeworkId)?.answer; }
   async uploadVideo(): Promise<void> {
@@ -317,5 +485,5 @@ export class LessonStudioComponent implements OnDestroy {
   }
   cancelVideo(): void { this.videoAbort?.abort(); }
   invalidateVideo(): void { this.teacherPermission=false; this.invalidatePreview(); this.cancelVideo(); if (this.videoUrl) URL.revokeObjectURL(this.videoUrl); this.videoUrl = ''; this.videoBlob = undefined; }
-  ngOnDestroy(): void { this.cancelVideo(); if(this.voiceRecorder){this.voiceRecorder.onstop=null;this.stopRecording();}this.microphone?.getTracks().forEach(track=>track.stop());if(this.recordingTimer!==undefined)clearTimeout(this.recordingTimer);if('speechSynthesis' in window)speechSynthesis.cancel(); if (this.imageUrl) URL.revokeObjectURL(this.imageUrl); if (this.audioUrl) URL.revokeObjectURL(this.audioUrl); if (this.videoUrl) URL.revokeObjectURL(this.videoUrl); }
+  ngOnDestroy(): void { this.cancelVideo(); this.releaseStoryImages(); if(this.voiceRecorder){this.voiceRecorder.onstop=null;this.stopRecording();}this.microphone?.getTracks().forEach(track=>track.stop());if(this.recordingTimer!==undefined)clearTimeout(this.recordingTimer);if('speechSynthesis' in window)speechSynthesis.cancel(); if (this.imageUrl) URL.revokeObjectURL(this.imageUrl); if (this.audioUrl) URL.revokeObjectURL(this.audioUrl); if (this.videoUrl) URL.revokeObjectURL(this.videoUrl); }
 }

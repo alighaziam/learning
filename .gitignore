@@ -1,5 +1,8 @@
 target/
 .maven-cache/
+.venv-lesson-voice/
+tmp/lesson-voice/
+tmp/lesson-image/
 .app-local.log
 .app-local.err.log
 node_modules/
