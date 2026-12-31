@@ -107,7 +107,7 @@ class EnrollmentStatusHistoryTest {
         var history = mock(EnrollmentStatusHistoryRepository.class);
         var enrollment = new EnrollmentEntity("learner-1", "course-1", NOW.minusSeconds(30));
         when(learner.subject()).thenReturn("learner-1");
-        when(enrollments.findByIdAndLearnerSubject(enrollment.getId(), "learner-1"))
+        when(enrollments.findWithLockByIdAndLearnerSubject(enrollment.getId(), "learner-1"))
                 .thenReturn(Optional.of(enrollment));
         var service = new LearningService(enrollments, progress, learner, courses, lessons,
                 Clock.fixed(NOW, ZoneOffset.UTC), null, null, history);
@@ -131,7 +131,7 @@ class EnrollmentStatusHistoryTest {
         var history = mock(EnrollmentStatusHistoryRepository.class);
         var enrollment = new EnrollmentEntity("learner-1", "course-1", NOW.minusSeconds(30));
         when(learner.subject()).thenReturn("learner-1");
-        when(enrollments.findByIdAndLearnerSubject(enrollment.getId(), "learner-1"))
+        when(enrollments.findWithLockByIdAndLearnerSubject(enrollment.getId(), "learner-1"))
                 .thenReturn(Optional.of(enrollment));
         when(lessons.isPublished("course-1", "lesson-1")).thenReturn(true);
         when(lessons.publishedLessonIds("course-1")).thenReturn(Set.of("lesson-1"));

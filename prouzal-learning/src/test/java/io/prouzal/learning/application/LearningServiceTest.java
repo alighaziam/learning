@@ -53,6 +53,8 @@ class LearningServiceTest {
         lenient().when(learner.subject()).thenReturn(LEARNER);
         lenient().when(enrollments.findByIdAndLearnerSubject(ENROLLMENT_ID, LEARNER))
                 .thenReturn(Optional.of(enrollment));
+        lenient().when(enrollments.findWithLockByIdAndLearnerSubject(ENROLLMENT_ID, LEARNER))
+                .thenReturn(Optional.of(enrollment));
     }
 
     @Test
