@@ -21,20 +21,21 @@ public class NotificationClaimService {
         notifications.recoverStaleClaims(now.minusSeconds(300), now);
         var due = notifications.lockDue(now, PageRequest.of(0, Math.min(Math.max(limit, 1), 50)));
         return due.stream().map(notification -> {
-            notification.markSending(now);
-            return new NotificationDeliveryTask(notification.getId(), notification.getRecipientSubject(),
+            String claimToken = notification.markSending(now);
+            return new NotificationDeliveryTask(notification.getId(), claimToken, notification.getRecipientSubject(),
                     notification.getChannel(), notification.getTemplateKey(), notification.getPayload(),
                     notification.getAttempts());
         }).toList();
     }
 
     @Transactional
-    public void markSent(String id, Instant now) {
-        notifications.findById(id).ifPresent(notification -> notification.markSent(now));
+    public boolean markSent(String id, String claimToken, Instant now) {
+        return notifications.completeClaim(id, claimToken, now) == 1;
     }
 
     @Transactional
-    public void markFailed(String id, String reason, Instant retryAt, Instant now) {
-        notifications.findById(id).ifPresent(notification -> notification.markFailed(reason, retryAt));
+    public boolean markFailed(String id, String claimToken, String reason, Instant retryAt, Instant now) {
+        String safeReason = reason == null ? "Delivery failed" : reason.substring(0, Math.min(reason.length(), 1000));
+        return notifications.failClaim(id, claimToken, safeReason, retryAt) == 1;
     }
 }
