@@ -49,6 +49,12 @@ public class HomeworkAttachmentController {
         if (exists == null || exists == 0) throw new ResponseStatusException(NOT_FOUND);
         MissionAccess.requireOpen(jdbc, homeworkId);
         MissionAccess.requireLearner(jdbc, homeworkId, learner);
+        Integer submissionExists = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=?",
+                Integer.class, homeworkId, learner);
+        if (submissionExists == null || submissionExists == 0) {
+            throw new ResponseStatusException(CONFLICT, "Submit the homework answer before attaching a video");
+        }
         ValidatedFile validated = validateFile(file);
         jdbc.query("SELECT ID FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=? FOR UPDATE", (row, number) -> row.getString(1), homeworkId, learner);
         jdbc.update("DELETE FROM SCHOOL_SHARED_STUDENT_LESSONS WHERE SUBMISSION_ID IN (SELECT ID FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE HOMEWORK_ID=? AND LEARNER_SUBJECT=?)", homeworkId, learner);
