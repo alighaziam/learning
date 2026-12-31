@@ -98,7 +98,7 @@ class NotificationDeliveryWorkerTest {
 
         verify(sender, never()).send(any(SimpleMailMessage.class));
         verify(claims).markFailed(eq("n-1"), eq("claim-1"), contains("Recipient email"), any(Instant.class), any(Instant.class));
-        verify(claims, never()).markSent(anyString(), any());
+        verify(claims, never()).markSent(anyString(), anyString(), any());
     }
 
     @Test
