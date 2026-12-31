@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { createLessonImage, createLessonVideo } from './lesson-video';
-import { extractStoryboard, StoryboardScene, suggestedVoice } from './pdf-storyboard';
+import { dialogueSpeech, extractStoryboard, splitDialogueScene, StoryboardScene, suggestedVoice } from './pdf-storyboard';
 
 @Component({
   selector: 'pz-lesson-studio',
@@ -42,7 +42,8 @@ import { extractStoryboard, StoryboardScene, suggestedVoice } from './pdf-storyb
           <div class="video-export"><h3>پروژه‌های من</h3><p class="note">برای نگهداری چند درس، هر پروژه را ذخیره کن. باز کردن پروژه جایگزین پیش‌نویس فعلی می‌شود؛ ابتدا تغییراتت را ذخیره کن.</p><select name="project" [(ngModel)]="projectId"><option value="">پروژه جدید</option>@for(project of projects;track project.id){<option [value]="project.id">{{project.title || 'بدون عنوان'}}</option>}</select> <button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="saveProject()">ذخیره پروژه</button> <button type="button" class="btn btn-quiet" [disabled]="draftBusy || !projectId" (click)="openProject()">باز کردن</button> <button type="button" class="btn btn-quiet" [disabled]="draftBusy || !projectId" (click)="deleteProject()">حذف پروژه</button></div>
           <div><button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="saveDraft()">ذخیره پیش‌نویس</button> <button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="loadDraft()">باز کردن پیش‌نویس</button> <button type="button" class="btn btn-quiet" [disabled]="draftBusy" (click)="deleteDraft()">حذف پیش‌نویس</button><p class="note">هر حساب یک پیش‌نویس دارد؛ ذخیره دوباره متن و فایل‌های انتخاب‌شده را جایگزین می‌کند. عکس و صدا هر کدام حداکثر ۱۰ مگابایت هستند؛ ویدئوی ساخته‌شده با تکلیف ارسال می‌شود. حذف پیش‌نویس پروژه‌های ذخیره‌شده را حذف نمی‌کند.</p>@if(draftMessage){<p role="status">{{draftMessage}}</p>}@if(draftError){<p class="error" role="alert">{{draftError}}</p>}</div>
           <label>عنوان درس <input name="title" [(ngModel)]="title" (ngModelChange)="invalidateVideo()" maxlength="100" required placeholder="مثلاً سفر به دنیای کسرها"></label>
-          <label>سناریوی آموزشی <textarea name="scenario" [(ngModel)]="scenario" (ngModelChange)="invalidateVideo()" maxlength="3000" required rows="5" placeholder="مثل یک معلم، موضوع را برای دوستانت توضیح بده..."></textarea></label>
+          <label>سناریوی آموزشی <textarea name="scenario" [(ngModel)]="scenario" (ngModelChange)="invalidateVideo()" maxlength="3000" required rows="5" placeholder="معلم: دو به علاوه سه چند می‌شود؟&#10;دانش‌آموز: پنج می‌شود!"></textarea></label>
+          <p class="note">برای گفت‌وگو، هر نوبت را در خط جداگانه با «معلم:» یا «دانش‌آموز:» بنویس. هنگام ساخت صدا، نوبت‌ها جدا خوانده می‌شوند؛ برای صدای معلم می‌توانی Charon را در بخش صدای شخصیت‌ها انتخاب کنی. صدای کودک محلی و شبیه‌سازی‌شده است. اگر صدای کامل صحنه را بارگذاری کنی، همان فایل پخش می‌شود.</p>
           <label>یا فایل متنی UTF-8 <input type="file" accept="text/plain,.txt" (change)="importText($event)"></label>@if(textImportError){<p class="error" role="alert">{{textImportError}}</p>}
           <button type="button" class="btn btn-quiet" (click)="storyFromText()">تبدیل سناریوی متنی به صحنه</button>@if(storyTextMessage){<p role="status">{{storyTextMessage}}</p>}
           @if(pdfMode === 'story' && storyScenes.length){<div class="video-export"><h3>صدای شخصیت‌ها</h3><p class="note">صدای کودک تغییر یافتهٔ صدای زن است. گزینه Charon آنلاین است، متن صحنه را به گوگل می‌فرستد و به حساب و کلید GEMINI_API_KEY روی سرور نیاز دارد؛ ممکن است مشمول هزینه باشد. صدای فایل انتخاب‌شده اولویت دارد.</p>@for(scene of storyScenes;track $index;let index=$index){<label>گوینده صحنه {{index+1}} <select [name]="'storyVoice'+index" [(ngModel)]="scene.voice" (ngModelChange)="invalidateVideo()"><option value="fa_female">زن محلی</option><option value="fa_male">مرد محلی</option><option value="fa_child">کودک (شبیه‌سازی‌شده)</option><option value="fa_charon">Charon آنلاین گوگل</option></select></label>}</div>}
@@ -452,11 +453,14 @@ export class LessonStudioComponent implements OnDestroy {
         if (!plan.scenes.length || plan.scenes.length > 20) throw new Error('صحنه‌بندی متن ناموفق بود.');
         videoScenes = plan.scenes.map((scene, index) => ({title:`صحنه ${index + 1}`,source:scene.text,narration:scene.text,seconds:scene.seconds,imageUrl:this.imageUrl,narrationTruncated:false,narrationFallback:true,voice:suggestedVoice(scene.text)}));
       }
+      if (useStory && !this.audioUrl) videoScenes = videoScenes.flatMap(scene => scene.audioUrl ? [scene] : splitDialogueScene(scene));
+      if (videoScenes.length > 24) throw new Error('تعداد نوبت‌های گفتگو بیش از ۲۴ است؛ سناریو را به چند ویدئو تقسیم کنید.');
       const sceneAudioUrls = useStory && videoScenes.every(scene => scene.audioUrl) ? videoScenes.map(scene => scene.audioUrl!) : [];
       if ((this.pdfPages.length || useStory) && !this.audioUrl && !sceneAudioUrls.length) {
         try {
-          const texts = useStory ? videoScenes.map(scene => scene.narration.trim()) : [scenario];
+          const texts = useStory ? videoScenes.map(scene => dialogueSpeech(scene.narration.trim())) : [scenario];
           for (let index=0; index<texts.length; index++) {
+            if (useStory && videoScenes[index].audioUrl) { generatedAudioUrls.push(videoScenes[index].audioUrl!); continue; }
             this.videoStage = `در حال ساخت صدای صحنه ${index+1} از ${texts.length}…`;
             const speech = await firstValueFrom(this.http.post('/api/v1/me/lesson-studio/system-speech', {text:texts[index], ...(useStory ? {voice:videoScenes[index].voice || 'fa_female'} : {})}, {responseType:'blob'}).pipe(takeUntil(fromEvent(controller.signal, 'abort'))));
             if (controller.signal.aborted) return;
@@ -469,7 +473,7 @@ export class LessonStudioComponent implements OnDestroy {
       if (!controller.signal.aborted) { this.videoBlob = video; this.videoUrl = URL.createObjectURL(video); }
     } catch (error) {
       if (!controller.signal.aborted) this.videoError = error instanceof Error ? error.message : 'ساخت ویدئو ناموفق بود.';
-    } finally { generatedAudioUrls.forEach(url => URL.revokeObjectURL(url)); this.videoStage = ''; this.videoGenerating = false; if (this.videoAbort === controller) this.videoAbort = undefined; }
+    } finally { generatedAudioUrls.filter(url => !videoScenes.some(scene => scene.audioUrl === url)).forEach(url => URL.revokeObjectURL(url)); this.videoStage = ''; this.videoGenerating = false; if (this.videoAbort === controller) this.videoAbort = undefined; }
   }
   hasSubmittedHomework(): boolean { return !!this.homework.find(item => item.id === this.homeworkId)?.answer; }
   async uploadVideo(): Promise<void> {

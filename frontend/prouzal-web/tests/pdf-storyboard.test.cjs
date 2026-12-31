@@ -9,7 +9,16 @@ const source = fs.readFileSync(path.join(__dirname, '../src/app/pages/pdf-storyb
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const loaded = new Module('pdf-storyboard', module);
 loaded._compile(compiled, 'pdf-storyboard.js');
-const { extractStoryboard, suggestedVoice } = loaded.exports;
+const { extractStoryboard, suggestedVoice, splitDialogueScene, dialogueSpeech } = loaded.exports;
+
+test('separates teacher and student turns without losing the scene image', () => {
+  const scene = {title:'جمع', source:'', narration:'معلم: دو و سه چند می‌شود؟\nدانش‌آموز: پنج!\nمعلم: آفرین', seconds:15, imageUrl:'blob:image', voice:'fa_charon'};
+  const turns = splitDialogueScene(scene);
+  assert.deepEqual(turns.map(turn => turn.voice), ['fa_charon', 'fa_child', 'fa_charon']);
+  assert.equal(turns[1].imageUrl, 'blob:image');
+  assert.equal(dialogueSpeech(turns[0].narration), 'دو و سه چند می‌شود؟');
+  assert.equal(splitDialogueScene({...scene, narration:'توضیح معمولی'})[0].narration, 'توضیح معمولی');
+});
 
 test('suggests a scene voice from the first named speaker', () => {
   assert.equal(suggestedVoice('پدر: سلام بچه‌ها'), 'fa_male');

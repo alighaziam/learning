@@ -167,8 +167,7 @@ function drawStoryFrame(context: CanvasRenderingContext2D, input: LessonVideoInp
   const lines = wrapText(context, scene.narration.trim() || (input.audioUrl || input.sceneAudioUrls?.length ? 'صدای درس در حال پخش است.' : 'متن این صحنه را تکمیل کنید.'), 600);
   const groups = Math.ceil(lines.length / 5);
   const group = Math.min(groups - 1, Math.floor(Math.max(0, pageProgress) * groups));
-  const groupProgress = Math.min(1, Math.max(0, pageProgress * groups - group));
-  typewriterLines(lines.slice(group * 5, group * 5 + 5), groupProgress).forEach((line, index) => context.fillText(line, 662, 958 + index * 41, 600));
+  lines.slice(group * 5, group * 5 + 5).forEach((line, index) => context.fillText(line, 662, 958 + index * 41, 600));
   context.fillStyle = '#ffffff35'; context.beginPath(); context.roundRect(24, 1223, 672, 10, 5); context.fill();
   context.fillStyle = '#72dcf3'; context.beginPath(); context.roundRect(24, 1223, Math.max(1, 672 * Math.min(1, elapsed / duration)), 10, 5); context.fill();
 }

@@ -1,0 +1,17 @@
+> Building...
+√ Building...
+Initial chunk files | Names                   |  Raw size
+main.js             | main                    |   1.54 MB | 
+styles.css          | styles                  |  36.84 kB | 
+chunk-RYIY2MP7.js   | -                       |   4.12 kB | 
+
+                    | Initial total           |   1.58 MB
+
+Lazy chunk files    | Names                   |  Raw size
+chunk-OG44TPHI.js   | lesson-studio-component | 260.93 kB | 
+
+Application bundle generation complete. [11.343 seconds]
+
+Watch mode enabled. Watching for file changes...
+NOTE: Raw file sizes do not reflect development server per-request transformations.
+  ➜  Local:   http://127.0.0.1:4200/

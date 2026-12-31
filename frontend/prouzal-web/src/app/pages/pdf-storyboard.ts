@@ -18,6 +18,28 @@ export function suggestedVoice(text: string): 'fa_male' | 'fa_female' | 'fa_chil
   return 'fa_female';
 }
 
+export function splitDialogueScene(scene: StoryboardScene): StoryboardScene[] {
+  const speakerLine = /^\s*(معلم|آموزگار|معلم مرد|معلم زن|دانش\s*آموز|دانش‌آموز|شاگرد|بچه|کودک|دختر|پسر|مادر|پدر|زن|مرد)\s*[:：]\s*(.*)$/;
+  const turns: {speaker: string; lines: string[]}[] = [];
+  let prefix = '';
+  for (const line of scene.narration.split(/\r?\n/)) {
+    const match = line.match(speakerLine);
+    if (match) turns.push({speaker: match[1], lines: [match[2]]});
+    else if (turns.length) turns[turns.length - 1].lines.push(line);
+    else prefix += `${line}\n`;
+  }
+  if (turns.length < 2 || prefix.trim() || turns.some(turn => !turn.lines.join('\n').trim())) return [scene];
+  return turns.map(turn => {
+    const isChild = /^(?:دانش\s*آموز|دانش‌آموز|شاگرد|بچه|کودک|دختر|پسر)$/.test(turn.speaker);
+    return {...scene, narration: `${turn.speaker}: ${turn.lines.join('\n').trim()}`,
+      voice: isChild ? 'fa_child' : scene.voice === 'fa_charon' ? 'fa_charon' : suggestedVoice(`${turn.speaker}:`)};
+  });
+}
+
+export function dialogueSpeech(text: string): string {
+  return text.replace(/^\s*(?:معلم|آموزگار|معلم مرد|معلم زن|دانش\s*آموز|دانش‌آموز|شاگرد|بچه|کودک|دختر|پسر|مادر|پدر|زن|مرد)\s*[:：]\s*/, '');
+}
+
 export function extractStoryboard(text: string): StoryboardScene[] {
   const headings = /^(?:صحنه|بخش)\s+(?:اول|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم|دهم|یازدهم|دوازدهم|[۰-۹٠-٩\d]+)\s*[:：]/;
   const sections: {title:string; lines:string[]}[] = [];

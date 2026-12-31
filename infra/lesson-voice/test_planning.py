@@ -6,6 +6,10 @@ from generate_image import build_prompt
 
 
 class PlanningTest(unittest.TestCase):
+    def test_dialogue_speakers_remain_on_separate_lines(self):
+        scenes = plan_scenes("معلم: دو و سه چند می‌شود؟\nدانش‌آموز: پنج می‌شود!")
+        self.assertIn("\nدانش‌آموز:", scenes[0]["text"])
+
     def test_long_text_is_preserved_across_scenes(self):
         text = ("عدد دو و سه را جمع می‌کنیم. " * 80).strip()
         scenes = plan_scenes(text)

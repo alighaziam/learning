@@ -13,18 +13,19 @@ def plan_scenes(text):
     for sentence in sentences:
         remaining = sentence.strip()
         while remaining:
+            separator = "\n" if re.match(r"^(?:معلم|آموزگار|معلم مرد|معلم زن|دانش\s*آموز|دانش‌آموز|شاگرد|بچه|کودک|دختر|پسر|مادر|پدر|زن|مرد)\s*[:：]", remaining) else " "
             available = 220 - len(current) - bool(current)
             if available <= 0:
                 chunks.append(current)
                 current = ""
                 continue
             if len(remaining) <= available:
-                current += (" " if current else "") + remaining
+                current += (separator if current else "") + remaining
                 break
             split_at = remaining.rfind(" ", 0, available + 1)
             if split_at < 1:
                 split_at = available
-            current += (" " if current else "") + remaining[:split_at].strip()
+            current += (separator if current else "") + remaining[:split_at].strip()
             remaining = remaining[split_at:].strip()
             chunks.append(current)
             current = ""
