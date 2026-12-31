@@ -43,8 +43,8 @@ def main():
         use_safetensors=True, local_files_only=True,
     ).to("cpu")
     pipeline.enable_attention_slicing()
-    result = pipeline(build_prompt(description), height=256, width=256,
-                      num_inference_steps=12, guidance_scale=7.5)
+    result = pipeline(build_prompt(description), height=512, width=512,
+                      num_inference_steps=20, guidance_scale=7.5)
     if result.nsfw_content_detected and result.nsfw_content_detected[0]:
         raise ValueError("Image was rejected by the safety checker")
     result.images[0].save(os.environ["PROUZAL_IMAGE_FILE"], format="PNG")

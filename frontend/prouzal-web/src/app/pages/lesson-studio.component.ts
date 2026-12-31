@@ -58,7 +58,7 @@ import { extractStoryboard, StoryboardScene, suggestedVoice } from './pdf-storyb
           </div>
           <div class="video-export"><h2>ساخت ویدئوی آموزشی</h2><p>متن، PDF یا فایل صدا را انتخاب کن. اگر فقط صدا بدهی، متن آن به‌صورت محلی و تقریبی استخراج می‌شود. ساخت به اندازه زمان ویدئو طول می‌کشد؛ صفحه را باز نگه دار.</p>
             <label>حداقل زمان هر صحنه (۳ تا ۲۰ ثانیه)<input type="number" name="sceneSeconds" min="3" max="20" step="1" [(ngModel)]="sceneSeconds" (ngModelChange)="invalidateVideo()"></label>
-            <button type="button" class="btn btn-primary" [disabled]="videoGenerating" (click)="generateVideo()">{{videoGenerating ? 'در حال ساخت ویدئو…' : 'ساخت ویدئوی WebM'}}</button>
+            <button type="button" class="btn btn-primary" [disabled]="videoGenerating || imageBusy !== -1" (click)="generateVideo()">{{videoGenerating ? 'در حال ساخت ویدئو…' : 'ساخت ویدئوی WebM'}}</button>
             @if(videoGenerating){<p role="status">{{videoStage}}</p><button type="button" class="btn" (click)="cancelVideo()">لغو ساخت</button>}
             @if(videoError){<p class="error" role="alert">{{videoError}}</p>}
             @if(transcriptionNotice){<p role="status">{{transcriptionNotice}}</p>}
@@ -226,7 +226,7 @@ export class LessonStudioComponent implements OnDestroy {
     this.imageBusy = index; this.illustrationError = '';
     try {
       const image = await firstValueFrom(this.http.post('/api/v1/me/lesson-studio/generate-image', {prompt}, {responseType:'blob'}));
-      if (this.storyScenes[index] !== scene || scene.imageUrl !== previousImage) { this.illustrationError = 'صحنه تغییر کرد؛ تصویر ساخته‌شده اعمال نشد.'; return; }
+      if (this.storyScenes[index] !== scene || scene.imageUrl !== previousImage || (scene.imagePrompt?.trim() || scene.source || scene.narration).trim().slice(0, 1000) !== prompt) { this.illustrationError = 'صحنه تغییر کرد؛ تصویر ساخته‌شده اعمال نشد.'; return; }
       this.invalidateVideo();
       if (scene.imageUrl) URL.revokeObjectURL(scene.imageUrl);
       scene.imageUrl = URL.createObjectURL(image);
