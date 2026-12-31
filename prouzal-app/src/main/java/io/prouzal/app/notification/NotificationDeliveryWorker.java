@@ -42,13 +42,13 @@ public class NotificationDeliveryWorker {
         for (var task : tasks) {
             try {
                 deliver(task);
-                claims.markSent(task.id(), Instant.now());
+                claims.markSent(task.id(), task.claimToken(), Instant.now());
             } catch (Exception exception) {
                 int nextAttempt = task.attempts() + 1;
                 long delay = Math.min(21600L, 30L * (1L << Math.min(nextAttempt - 1, 10)));
                 String reason = exception.getMessage() == null
                         ? exception.getClass().getSimpleName() : exception.getMessage();
-                claims.markFailed(task.id(), reason, nextAttempt >= maxAttempts ? null
+                claims.markFailed(task.id(), task.claimToken(), reason, nextAttempt >= maxAttempts ? null
                         : Instant.now().plusSeconds(delay), Instant.now());
             }
         }
