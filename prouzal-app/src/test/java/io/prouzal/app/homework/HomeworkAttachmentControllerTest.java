@@ -35,10 +35,9 @@ class HomeworkAttachmentControllerTest {
 
     @Test
     void rejectsSpoofedPdfEvenWhenClientClaimsPdfContentType() {
-        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
-        when(jdbc.queryForObject(contains("SCHOOL_HOMEWORK_SUBMISSIONS"), eq(Integer.class), eq(homeworkId), eq("learner-1")))
-                .thenReturn(1);courseId, homeworkId, file, auth("learner-1")))
+        stubHomeworkAndSubmission(1);
+        var file = new MockMultipartFile("file", "answer.pdf", "application/pdf", "not a pdf".getBytes());
+        assertThatThrownBy(() -> controller.upload(courseId, homeworkId, file, auth("learner-1")))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(415));
         verify(jdbc, never()).update(anyString(), any(Object[].class));
@@ -46,19 +45,17 @@ class HomeworkAttachmentControllerTest {
 
     @Test
     void rejectsUnsupportedExtension() {
-        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
-        when(jdbc.queryForObject(contains("SCHOOL_HOMEWORK_SUBMISSIONS"), eq(Integer.class), eq(homeworkId), eq("learner-1")))
-                .thenReturn(1);oad(courseId, homeworkId, file, auth("learner-1")))
+        stubHomeworkAndSubmission(1);
+        var file = new MockMultipartFile("file", "answer.exe", "application/octet-stream", new byte[]{1,2,3});
+        assertThatThrownBy(() -> controller.upload(courseId, homeworkId, file, auth("learner-1")))
                 .isInstanceOf(ResponseStatusException.class);
     }
 
     @Test
     void rejectsSpoofedWebmWithoutChangingReviewedSubmission() {
-        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
-        when(jdbc.queryForObject(contains("SCHOOL_HOMEWORK_SUBMISSIONS"), eq(Integer.class), eq(homeworkId), eq("learner-1")))
-                .thenReturn(1);urseId, homeworkId, file, auth("learner-1")))
+        stubHomeworkAndSubmission(1);
+        var file = new MockMultipartFile("file", "lesson.webm", "video/webm", "not a video".getBytes());
+        assertThatThrownBy(() -> controller.upload(courseId, homeworkId, file, auth("learner-1")))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(415));
         verify(jdbc, never()).update(anyString(), any(Object[].class));
@@ -66,10 +63,7 @@ class HomeworkAttachmentControllerTest {
 
     @Test
     void rejectsAttachmentUntilLearnerHasSubmittedHomeworkAnswer() {
-        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
-        when(jdbc.queryForObject(contains("SCHOOL_HOMEWORK_SUBMISSIONS"), eq(Integer.class), eq(homeworkId), eq("learner-1")))
-                .thenReturn(1);
+        stubHomeworkAndSubmission(0);
         var file = new MockMultipartFile("file", "answer.pdf", "application/pdf", "%PDF-1.7".getBytes());
 
         assertThatThrownBy(() -> controller.upload(courseId, homeworkId, file, auth("learner-1")))
@@ -88,6 +82,13 @@ class HomeworkAttachmentControllerTest {
         assertThatThrownBy(() -> controller.metadataForLearner(courseId, homeworkId, auth("learner-1")))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(404));
+    }
+
+    private void stubHomeworkAndSubmission(int submissionCount) {
+        when(enrollments.canAccess("learner-1", courseId)).thenReturn(true);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(homeworkId), eq(courseId))).thenReturn(1);
+        when(jdbc.queryForObject(contains("SCHOOL_HOMEWORK_SUBMISSIONS"), eq(Integer.class), eq(homeworkId), eq("learner-1")))
+                .thenReturn(submissionCount);
     }
 
     private static JwtAuthenticationToken auth(String subject) {
