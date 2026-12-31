@@ -6,6 +6,7 @@ import io.prouzal.content.domain.model.LessonStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.file.Path;
@@ -50,6 +51,31 @@ class LessonMediaControllerTest {
         var uploaded = controller.upload(courseId, lessonId, new MockMultipartFile("file", "lesson.webm", "audio/webm;codecs=opus", bytes));
         assertThat(uploaded.contentType()).isEqualTo("audio/webm");
         assertThat(controller.get(courseId, lessonId, uploaded.name()).getBody().getInputStream().readAllBytes()).isEqualTo(bytes);
+    }
+
+    @Test
+    void rejectsOversizedMediaBeforeCallingStorage() throws Exception {
+        when(lessons.get(courseId, lessonId)).thenReturn(lesson);
+        LessonMediaStorage storage = mock(LessonMediaStorage.class);
+        MultipartFile file = mock(MultipartFile.class);
+        when(file.isEmpty()).thenReturn(false);
+        when(file.getSize()).thenReturn(100L * 1024 * 1024 + 1);
+
+        assertThatThrownBy(() -> new LessonMediaController(lessons, storage)
+                .upload(courseId, lessonId, file))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(400));
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    void rejectsMalformedCourseAndLessonIdsBeforeCatalogLookup() {
+        LessonMediaStorage storage = mock(LessonMediaStorage.class);
+        var controller = new LessonMediaController(lessons, storage);
+
+        assertThatThrownBy(() -> controller.list("../course", lessonId)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> controller.list(courseId, "../lesson")).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(lessons, storage);
     }
 
     @Test
