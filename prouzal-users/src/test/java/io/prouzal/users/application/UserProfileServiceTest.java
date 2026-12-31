@@ -69,6 +69,28 @@ class UserProfileServiceTest {
     }
 
     @Test
+    void normalizesEmailWithRootLocaleWhenProvisioningANewUser() {
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            when(userRepository.findByExternalSubject("oidc-new-locale")).thenReturn(Optional.empty());
+            when(userRepository.save(any(UserEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            when(userMapper.toResponse(any(UserEntity.class))).thenAnswer(invocation -> {
+                UserEntity user = invocation.getArgument(0);
+                return new UserProfileResponse(user.getId(), user.getExternalSubject(), user.getEmail(),
+                        user.getDisplayName(), "ACTIVE", user.getCreatedAt(), user.getUpdatedAt());
+            });
+
+            UserProfileResponse response = service.getOrProvision(
+                    "oidc-new-locale", "IDENTITY@EXAMPLE.COM", "Learner");
+
+            assertThat(response.email()).isEqualTo("identity@example.com");
+        } finally {
+            Locale.setDefault(previous);
+        }
+    }
+
+    @Test
     void refreshesEmailButPreservesExistingDisplayNameForReturningUser() {
         UserEntity existing = new UserEntity(
                 "oidc-subject-2", "old@example.com", "Old Name", Instant.now());

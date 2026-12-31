@@ -80,7 +80,7 @@ public class UserProfileService {
                     existing.updateEmail(email.trim().toLowerCase(Locale.ROOT), now);
                     return existing;
                 })
-                .orElseGet(() -> new UserEntity(subject, email.trim().toLowerCase(), safeName, now));
+                .orElseGet(() -> new UserEntity(subject, email.trim().toLowerCase(Locale.ROOT), safeName, now));
 
         return userMapper.toResponse(userRepository.save(user));
     }
