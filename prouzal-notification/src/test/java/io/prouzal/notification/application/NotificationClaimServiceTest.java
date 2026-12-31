@@ -35,21 +35,21 @@ class NotificationClaimServiceTest {
     }
 
     @Test
-    void marksDeliverySuccessAndFailureThroughNotificationAggregate() {
+    void completesOnlyTheMatchingDeliveryClaim() {
         Instant now = Instant.parse("2026-12-25T10:00:00Z");
         var sent = NotificationEntity.pending("learner-1", "EMAIL", "welcome", "{}", "key-1", now);
         sent.markSending(now);
         when(repository.completeClaim(eq("sent"), anyString(), eq(now))).thenReturn(1);
         assertThat(service.markSent("sent", sent.getClaimToken(), now)).isTrue();
-        assertThat(sent.getStatus().name()).isEqualTo("SENT");
 
         var failed = NotificationEntity.pending("learner-1", "EMAIL", "welcome", "{}", "key-2", now);
         failed.markSending(now);
         when(repository.failClaim(eq("failed"), anyString(), eq("SMTP unavailable"), eq(now.plusSeconds(30)))).thenReturn(1);
         assertThat(service.markFailed("failed", failed.getClaimToken(), "SMTP unavailable", now.plusSeconds(30), now)).isTrue();
-        assertThat(failed.getStatus().name()).isEqualTo("FAILED");
-        assertThat(failed.getLastError()).isNull();
         verify(repository).completeClaim(eq("sent"), eq(sent.getClaimToken()), eq(now));
         verify(repository).failClaim(eq("failed"), eq(failed.getClaimToken()), eq("SMTP unavailable"), eq(now.plusSeconds(30)));
+
+        when(repository.completeClaim(eq("sent"), eq("stale-token"), eq(now))).thenReturn(0);
+        assertThat(service.markSent("sent", "stale-token", now)).isFalse();
     }
 }
