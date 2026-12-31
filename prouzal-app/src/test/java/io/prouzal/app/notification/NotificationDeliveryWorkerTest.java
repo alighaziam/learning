@@ -60,7 +60,7 @@ class NotificationDeliveryWorkerTest {
         assertEquals("learner@example.test", message.getValue().getTo()[0]);
         assertEquals("New assignment", message.getValue().getSubject());
         assertEquals("A new assignment is available.", message.getValue().getText());
-        verify(claims).markSent(eq("n-1"), any(Instant.class));
+        verify(claims).markSent(eq("n-1"), eq("claim-1"), any(Instant.class));
     }
 
     @Test
@@ -72,7 +72,7 @@ class NotificationDeliveryWorkerTest {
         worker("no-reply@example.test").deliverBatch();
 
         verify(claims).markFailed(eq("n-1"), eq("claim-1"), contains("SMTP"), any(Instant.class), any(Instant.class));
-        verify(claims, never()).markSent(anyString(), any());
+        verify(claims, never()).markSent(anyString(), anyString(), any());
     }
 
     @Test
