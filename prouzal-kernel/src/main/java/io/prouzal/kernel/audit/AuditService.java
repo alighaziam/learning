@@ -1,6 +1,7 @@
 package io.prouzal.kernel.audit;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +33,8 @@ public class AuditService {
     @Transactional(propagation = Propagation.MANDATORY)
     public AuditEventEntity record(String actorSubject, String action, String entityType,
                                    String entityId, String outcome, String requestId, String details) {
+        String effectiveRequestId = requestId != null ? requestId : MDC.get("requestId");
         return repository.save(AuditEventEntity.create(actorSubject, action, entityType,
-                entityId, outcome, requestId, details, clock.instant()));
+                entityId, outcome, effectiveRequestId, details, clock.instant()));
     }
 }
