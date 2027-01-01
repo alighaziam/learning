@@ -72,4 +72,8 @@ class AdminLearnerProgressControllerTest {
         assertThrows(ResponseStatusException.class, () -> controller.learning("unknown", 0, 5, administrator()));
         verifyNoInteractions(progress, courses);
     }
+    private UsernamePasswordAuthenticationToken administrator() {
+        return new UsernamePasswordAuthenticationToken("admin-subject", "n/a");
+    }
+
 }
