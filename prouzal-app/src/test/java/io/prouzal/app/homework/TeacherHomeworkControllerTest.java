@@ -74,12 +74,21 @@ class TeacherHomeworkControllerTest {
     }
 
     @Test
-    void submissionsAreFilteredBySelectedClass() {
+    void submissionsAreFilteredBySelectedClassAndAuditedWithoutStudentContent() {
         String classId = UUID.randomUUID().toString();
-        when(jdbc.queryForObject(contains("cc.CLASSROOM_ID=?"), eq(Long.class), eq(homeworkId), eq(classId), eq("teacher-1"))).thenReturn  (25L);
-        var result = controller.submissions(homeworkId, classId, 1, 10, authentication("teacher-1"));
+        TeacherHomeworkReadAuditRecorder readAudit = mock(TeacherHomeworkReadAuditRecorder.class);
+        TeacherHomeworkController auditedController = new TeacherHomeworkController(
+                jdbc, courses, notifications, audit, readAudit);
+        when(jdbc.queryForObject(contains("cc.CLASSROOM_ID=?"), eq(Long.class),
+                eq(homeworkId), eq(classId), eq("teacher-1"))).thenReturn(25L);
+        when(jdbc.query(contains("cc.CLASSROOM_ID=?"), any(org.springframework.jdbc.core.RowMapper.class),
+                eq(homeworkId), eq(classId), eq("teacher-1"), eq(10L), eq(10)))
+                .thenReturn(java.util.List.of());
+        var result = auditedController.submissions(homeworkId, classId, 1, 10, authentication("teacher-1"));
         assertThat(result.totalElements()).isEqualTo(25);
-        verify(jdbc).query(contains("cc.CLASSROOM_ID=?"), any(org.springframework.jdbc.core.RowMapper.class), eq(homeworkId), eq(classId), eq("teacher-1"), eq(10L), eq(10));
+        verify(jdbc).query(contains("cc.CLASSROOM_ID=?"), any(org.springframework.jdbc.core.RowMapper.class),
+                eq(homeworkId), eq(classId), eq("teacher-1"), eq(10L), eq(10));
+        verify(readAudit).recordSubmissionsRead("teacher-1", homeworkId, classId, 1, 10, 0);
     }
 
     @Test
