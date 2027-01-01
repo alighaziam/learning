@@ -57,7 +57,7 @@ class IdentityAdminControllerTest {
             assertThat(controller.userCount("student", administrator())).isEqualTo(42);
             controller.updateUser(id, new IdentityAdminController.UserDetails("First", "Last", "new@example.org"), administrator());
             assertThat(updateBody.get()).contains("new@example.org", "\"emailVerified\":false");
-            assertThatThrownBy(() -> controller.userCount("x".repeat(101))).isInstanceOf(ResponseStatusException.class);
+            assertThatThrownBy(() -> controller.userCount("x".repeat(101), administrator())).isInstanceOf(ResponseStatusException.class);
         } finally { server.stop(0); }
     }
 
