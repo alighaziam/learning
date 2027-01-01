@@ -92,6 +92,7 @@ public class HomeworkController {
     }
 
     @GetMapping("/me/courses/{courseId}/homework")
+    @PreAuthorize("hasRole('LEARNER')")
     public List<Homework> learnerList(@PathVariable String courseId, JwtAuthenticationToken authentication) {
         String subject = requireAccess(courseId, authentication);
         return jdbc.query("SELECT h.ID,h.COURSE_ID,h.TITLE,h.DESCRIPTION,h.DUE_AT,s.ANSWER_TEXT,s.SCORE,s.MAX_SCORE,s.FEEDBACK,s.REVIEWED_AT FROM SCHOOL_HOMEWORK h LEFT JOIN SCHOOL_HOMEWORK_SUBMISSIONS s ON s.HOMEWORK_ID=h.ID AND s.LEARNER_SUBJECT=? WHERE h.COURSE_ID=? AND (NOT EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m WHERE m.HOMEWORK_ID=h.ID) OR EXISTS (SELECT 1 FROM SCHOOL_CLASS_MISSIONS m JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=m.CLASSROOM_ID AND lm.USER_SUBJECT=? AND lm.MEMBER_ROLE='LEARNER' WHERE m.HOMEWORK_ID=h.ID AND (m.TARGET_SUBJECT IS NULL OR m.TARGET_SUBJECT=lm.USER_SUBJECT))) ORDER BY h.CREATED_AT DESC FETCH FIRST 100 ROWS ONLY",
@@ -100,6 +101,7 @@ public class HomeworkController {
     }
 
     @PutMapping("/me/courses/{courseId}/homework/{homeworkId}/submission")
+    @PreAuthorize("hasRole('LEARNER')")
     @Transactional
     public Submission submit(@PathVariable String courseId, @PathVariable String homeworkId, @Valid @RequestBody SubmitHomework request, JwtAuthenticationToken authentication) {
         String subject = requireAccess(courseId, authentication);
@@ -120,6 +122,7 @@ public class HomeworkController {
     }
 
     @PostMapping("/me/courses/{courseId}/homework/{homeworkId}/studio-submission")
+    @PreAuthorize("hasRole('LEARNER')")
     @Transactional
     public void submitStudioLesson(@PathVariable String courseId, @PathVariable String homeworkId,
                                    @Valid @RequestBody StudioLesson request, JwtAuthenticationToken authentication) {
