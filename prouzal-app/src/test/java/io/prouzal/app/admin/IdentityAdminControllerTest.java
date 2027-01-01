@@ -54,7 +54,7 @@ class IdentityAdminControllerTest {
         server.start();
         try {
             var controller = controller("http://127.0.0.1:" + server.getAddress().getPort(), "secret");
-            assertThat(controller.userCount("student")).isEqualTo(42);
+            assertThat(controller.userCount("student", administrator())).isEqualTo(42);
             controller.updateUser(id, new IdentityAdminController.UserDetails("First", "Last", "new@example.org"), administrator());
             assertThat(updateBody.get()).contains("new@example.org", "\"emailVerified\":false");
             assertThatThrownBy(() -> controller.userCount("x".repeat(101))).isInstanceOf(ResponseStatusException.class);
@@ -109,7 +109,7 @@ class IdentityAdminControllerTest {
     @Test
     void deniesManagementWhenServiceAccountIsNotConfigured() {
         var controller = controller("http://localhost:1", "");
-        assertThatThrownBy(() -> controller.users(0, 20, "")).isInstanceOf(ResponseStatusException.class)
+        assertThatThrownBy(() -> controller.users(0, 20, "", administrator())).isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(503));
         assertThat(IdentityAdminController.class.getAnnotation(PreAuthorize.class).value()).isEqualTo("hasRole('ADMIN')");
     }
@@ -132,9 +132,9 @@ class IdentityAdminControllerTest {
         server.start();
         try {
             var controller = controller("http://127.0.0.1:" + server.getAddress().getPort(), "secret");
-            assertThat(controller.users(0, 20, "student")).extracting(IdentityAdminController.User::username).containsExactly("student");
+            assertThat(controller.users(0, 20, "student", administrator())).extracting(IdentityAdminController.User::username).containsExactly("student");
             assertThat(authHeader.get()).isEqualTo("Bearer service-token");
-            assertThatThrownBy(() -> controller.users(0, 101, "")).isInstanceOf(ResponseStatusException.class);
+            assertThatThrownBy(() -> controller.users(0, 101, "", administrator())).isInstanceOf(ResponseStatusException.class);
         } finally { server.stop(0); }
     }
 }
