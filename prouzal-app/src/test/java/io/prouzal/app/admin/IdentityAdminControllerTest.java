@@ -137,4 +137,58 @@ class IdentityAdminControllerTest {
             assertThatThrownBy(() -> controller.users(0, 101, "", administrator())).isInstanceOf(ResponseStatusException.class);
         } finally { server.stop(0); }
     }
+
+    @Test
+    void auditsSuccessfulIdentityDirectoryReadsWithoutStoringSearchTerms() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/realms/prouzal/protocol/openid-connect/token", exchange -> {
+            var body = "{\"access_token\":\"service-token\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (var output = exchange.getResponseBody()) { output.write(body); }
+        });
+        server.createContext("/admin/realms/prouzal/users", exchange -> {
+            var body = "[]".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (var output = exchange.getResponseBody()) { output.write(body); }
+        });
+        var auditRecorder = org.mockito.Mockito.spy(new IdentityAdminAuditRecorder(
+                org.mockito.Mockito.mock(io.prouzal.kernel.audit.AuditService.class)));
+        server.start();
+        try {
+            var controller = new IdentityAdminController("http://127.0.0.1:" + server.getAddress().getPort(),
+                    "prouzal", "service", "secret", auditRecorder);
+            assertThat(controller.users(0, 20, "private-search-term", administrator())).isEmpty();
+            org.mockito.Mockito.verify(auditRecorder).recordIntent("admin-subject", "IDENTITY_USERS_LIST", "REALM");
+            org.mockito.Mockito.verify(auditRecorder).recordOutcome("admin-subject", "IDENTITY_USERS_LIST", "REALM", true);
+        } finally { server.stop(0); }
+    }
+
+    @Test
+    void recordsFailedIdentityDirectoryReadsForReconciliation() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/realms/prouzal/protocol/openid-connect/token", exchange -> {
+            var body = "{\"access_token\":\"service-token\"}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (var output = exchange.getResponseBody()) { output.write(body); }
+        });
+        server.createContext("/admin/realms/prouzal/users", exchange -> {
+            exchange.sendResponseHeaders(503, -1);
+            exchange.close();
+        });
+        var auditRecorder = org.mockito.Mockito.spy(new IdentityAdminAuditRecorder(
+                org.mockito.Mockito.mock(io.prouzal.kernel.audit.AuditService.class)));
+        server.start();
+        try {
+            var controller = new IdentityAdminController("http://127.0.0.1:" + server.getAddress().getPort(),
+                    "prouzal", "service", "secret", auditRecorder);
+            assertThatThrownBy(() -> controller.users(0, 20, "", administrator()))
+                    .isInstanceOf(ResponseStatusException.class);
+            org.mockito.Mockito.verify(auditRecorder).recordIntent("admin-subject", "IDENTITY_USERS_LIST", "REALM");
+            org.mockito.Mockito.verify(auditRecorder).recordOutcome("admin-subject", "IDENTITY_USERS_LIST", "REALM", false);
+        } finally { server.stop(0); }
+    }
+
 }
