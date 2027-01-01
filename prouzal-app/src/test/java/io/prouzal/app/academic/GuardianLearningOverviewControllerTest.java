@@ -23,8 +23,8 @@ class GuardianLearningOverviewControllerTest {
 
     @Test
     void refusesToReadLearnerDataWhenGuardianLinkIsNotActive() {
-        when(jdbc.queryForObject(contains("SCHOOL_GUARDIAN_LINKS"), eq(Integer.class),
-                eq("guardian-1"), eq("learner-1"))).thenReturn(0);
+        when(jdbc.queryForList(contains("SCHOOL_GUARDIAN_LINKS"), eq(String.class),
+                eq("guardian-1"), eq("learner-1"))).thenReturn(java.util.List.of());
 
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> controller.overview(
                 "learner-1", authentication("guardian-1"))).getStatusCode().value());
