@@ -69,8 +69,6 @@ public class TeacherHomeworkController {
         }
         audit.record(teacher, "TEACHER_HOMEWORK_CREATED", "HOMEWORK", id,
                 "SUCCESS", null, "courseId=" + courseId);
-        audit.record(teacher, "TEACHER_CLASS_MISSION_CREATED", "CLASS_MISSION", id,
-                "SUCCESS", null, "classroomId=" + classId + ";courseId=" + courseId);
         return new HomeworkSummary(id, courseId, title, description, request.dueAt(), Instant.now());
     }
     @PostMapping("/classes/{classId}/courses/{courseId}/missions")
@@ -88,6 +86,8 @@ public class TeacherHomeworkController {
         for (String learner : jdbc.queryForList("SELECT USER_SUBJECT FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER' AND (? IS NULL OR USER_SUBJECT=?)", String.class, classId, target(request), target(request))) {
             notifications.requestInApp(learner, "homework.created", "مأموریت جدید: " + title, "یک مأموریت جدید برای کلاس شما ثبت شده است.", "mission:" + id + ":" + UUID.nameUUIDFromBytes((id + learner).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         }
+        audit.record(teacher, "TEACHER_CLASS_MISSION_CREATED", "CLASS_MISSION", id,
+                "SUCCESS", null, "classroomId=" + classId + ";courseId=" + courseId);
         return new HomeworkSummary(id, courseId, title, description, request.dueAt(), Instant.now());
     }
     @GetMapping("/classes/{classId}/mission-learners")
@@ -103,7 +103,9 @@ public class TeacherHomeworkController {
     @PutMapping("/classes/{classId}/missions/{homeworkId}")
     @Transactional
     public void editMission(@PathVariable String classId, @PathVariable String homeworkId, @Valid @RequestBody CreateMission request, JwtAuthenticationToken authentication) {
-        requireEditableMission(classId, homeworkId, subject(authentication)); validateMission(request, classId);
+        String teacher = subject(authentication);
+        requireEditableMission(classId, homeworkId, teacher);
+        validateMission(request, classId);
         jdbc.update("UPDATE SCHOOL_HOMEWORK SET TITLE=?,DESCRIPTION=?,DUE_AT=? WHERE ID=?", request.title().trim(), missionDescription(request), request.dueAt()==null?null:java.sql.Timestamp.from(request.dueAt()), homeworkId);
         jdbc.update("UPDATE SCHOOL_CLASS_MISSIONS SET POINTS=?,TARGET_SUBJECT=?,MIN_PERCENT=?,CLOSE_AT_DUE=? WHERE HOMEWORK_ID=?", request.points(), target(request), request.minPercent(), request.closeAtDue()?1:0, homeworkId);
         audit.record(teacher, "TEACHER_CLASS_MISSION_UPDATED", "CLASS_MISSION", homeworkId,
@@ -112,7 +114,8 @@ public class TeacherHomeworkController {
     @DeleteMapping("/classes/{classId}/missions/{homeworkId}")
     @Transactional
     public void deleteMission(@PathVariable String classId, @PathVariable String homeworkId, JwtAuthenticationToken authentication) {
-        requireEditableMission(classId, homeworkId, subject(authentication));
+        String teacher = subject(authentication);
+        requireEditableMission(classId, homeworkId, teacher);
         jdbc.update("DELETE FROM SCHOOL_CLASS_MISSIONS WHERE HOMEWORK_ID=?", homeworkId);
         jdbc.update("DELETE FROM SCHOOL_HOMEWORK WHERE ID=?", homeworkId);
         audit.record(teacher, "TEACHER_CLASS_MISSION_DELETED", "CLASS_MISSION", homeworkId,
