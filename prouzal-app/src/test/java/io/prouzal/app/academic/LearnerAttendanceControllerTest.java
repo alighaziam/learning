@@ -42,6 +42,22 @@ class LearnerAttendanceControllerTest {
     }
 
     @Test
+    void auditsLearnerAttendanceReadsWithoutPersistingPerRecordDetails() {
+        LearnerAttendanceReadAuditRecorder readAudit = mock(LearnerAttendanceReadAuditRecorder.class);
+        LearnerAttendanceController audited = new LearnerAttendanceController(jdbc, catalog, readAudit);
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
+        when(jdbc.queryForMap(anyString(), any(Object[].class))).thenReturn(Map.of(
+                "TOTAL", 0L, "PRESENT_COUNT", 0L, "ABSENT_COUNT", 0L,
+                "LATE_COUNT", 0L, "EXCUSED_COUNT", 0L));
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(List.of());
+
+        var result = audited.getAttendance(null, null, null, 1, 10, authentication("learner-123"));
+
+        assertEquals(0, result.totalElements());
+        verify(readAudit).recordRead("learner-123", 1, 10, 0);
+    }
+
+    @Test
     void delegatesCourseTitleSearchToCatalogWithoutCrossContextSql() {
         when(jdbc.queryForList(contains("SELECT DISTINCT s.COURSE_ID"), eq(String.class), any(Object[].class)))
                 .thenReturn(List.of("course-1"));

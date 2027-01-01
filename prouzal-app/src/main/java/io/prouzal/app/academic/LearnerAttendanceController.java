@@ -5,6 +5,9 @@ import io.prouzal.catalog.application.CourseCatalogService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,12 +28,21 @@ import java.util.Map;
 public class LearnerAttendanceController {
     private static final int ORACLE_IN_LIMIT = 900;
 
+    private static final Logger log = LoggerFactory.getLogger(LearnerAttendanceController.class);
     private final JdbcTemplate jdbc;
     private final CourseCatalogService catalog;
+    private final LearnerAttendanceReadAuditRecorder readAudit;
 
     public LearnerAttendanceController(JdbcTemplate jdbc, CourseCatalogService catalog) {
+        this(jdbc, catalog, null);
+    }
+
+    @Autowired
+    public LearnerAttendanceController(JdbcTemplate jdbc, CourseCatalogService catalog,
+                                       LearnerAttendanceReadAuditRecorder readAudit) {
         this.jdbc = jdbc;
         this.catalog = catalog;
+        this.readAudit = readAudit;
     }
 
     @GetMapping
@@ -70,7 +82,7 @@ public class LearnerAttendanceController {
                             + "WHERE r.LEARNER_SUBJECT=?" + dateFilters,
                     String.class, lookupArgs.toArray());
             if (candidateCourseIds.isEmpty()) {
-                return emptyPage(page, size);
+                return audited(subject, emptyPage(page, size));
             }
             List<CourseResponse> matchingCourses = catalog.findSummariesByIds(candidateCourseIds, term);
             if (matchingCourses.isEmpty()) {
@@ -127,10 +139,21 @@ public class LearnerAttendanceController {
         )).toList();
 
         long totalElements = total == null ? 0 : total;
-        return new AttendancePage(records, new AttendanceSummary(number(summary, "TOTAL"), 
+        return audited(subject, new AttendancePage(records, new AttendanceSummary(number(summary, "TOTAL"),
                 number(summary, "PRESENT_COUNT"), number(summary, "ABSENT_COUNT"),
                 number(summary, "LATE_COUNT"), number(summary, "EXCUSED_COUNT")),
-                page, size, totalElements, (int) Math.ceil((double) totalElements / size));
+                page, size, totalElements, (int) Math.ceil((double) totalElements / size)));
+    }
+
+    private AttendancePage audited(String learner, AttendancePage result) {
+        if (readAudit != null) {
+            try {
+                readAudit.recordRead(learner, result.page(), result.size(), result.items().size());
+            } catch (RuntimeException exception) {
+                log.error("Unable to persist learner attendance read audit event", exception);
+            }
+        }
+        return result;
     }
 
     private String inPredicate(String column, int valueCount) {
