@@ -12,6 +12,9 @@ import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Max;
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -31,13 +34,24 @@ public class TeacherHomeworkController {
     private final JdbcTemplate jdbc;
     private final CourseCatalogService courses;
     private final NotificationCommandService notifications;
+    private static final Logger log = LoggerFactory.getLogger(TeacherHomeworkController.class);
     private final AuditService audit;
+    private final TeacherHomeworkReadAuditRecorder readAudit;
 
-    public TeacherHomeworkController(JdbcTemplate jdbc, CourseCatalogService courses, NotificationCommandService notifications, AuditService audit) {
+    public TeacherHomeworkController(JdbcTemplate jdbc, CourseCatalogService courses,
+            NotificationCommandService notifications, AuditService audit) {
+        this(jdbc, courses, notifications, audit, null);
+    }
+
+    @Autowired
+    public TeacherHomeworkController(JdbcTemplate jdbc, CourseCatalogService courses,
+            NotificationCommandService notifications, AuditService audit,
+            TeacherHomeworkReadAuditRecorder readAudit) {
         this.jdbc = jdbc;
         this.courses = courses;
         this.notifications = notifications;
         this.audit = audit;
+        this.readAudit = readAudit;
     }
 
     @PostMapping("/courses/{courseId}/homework")
@@ -180,6 +194,7 @@ public class TeacherHomeworkController {
         List<Submission> items = jdbc.query("SELECT s.ID,s.LEARNER_SUBJECT,s.ANSWER_TEXT,s.SUBMITTED_AT,s.SCORE,s.MAX_SCORE,s.FEEDBACK,s.REVIEWED_AT,s.REVIEWED_BY" + filter +
                         " ORDER BY s.SUBMITTED_AT DESC,s.ID DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY",
                 (row, number) -> toSubmission(row), homeworkId, classId, teacher, (long) page * size, size);
+        recordSubmissionsRead(teacher, homeworkId, classId, page, size, items.size());
         return new PageResult<>(items, page, size, total == null ? 0 : total);
     }
 
@@ -207,6 +222,16 @@ public class TeacherHomeworkController {
                 "SUCCESS", null, "homeworkId=" + homeworkId);
         return jdbc.queryForObject("SELECT ID,LEARNER_SUBJECT,ANSWER_TEXT,SUBMITTED_AT,SCORE,MAX_SCORE,FEEDBACK,REVIEWED_AT,REVIEWED_BY FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE ID=?",
                 (row, number) -> toSubmission(row), submissionId);
+    }
+
+    private void recordSubmissionsRead(String teacher, String homeworkId, String classId,
+                                       int page, int size, int itemCount) {
+        if (readAudit == null) return;
+        try {
+            readAudit.recordSubmissionsRead(teacher, homeworkId, classId, page, size, itemCount);
+        } catch (RuntimeException exception) {
+            log.error("Unable to persist teacher homework submission read audit event", exception);
+        }
     }
 
     private void validatePage(int page, int size) {
