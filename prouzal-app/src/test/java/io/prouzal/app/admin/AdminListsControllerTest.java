@@ -3,6 +3,7 @@ package io.prouzal.app.admin;
 import io.prouzal.billing.application.AdminInvoiceQueryService;
 import io.prouzal.billing.domain.model.InvoiceStatus;
 import io.prouzal.learning.application.AdminEnrollmentQueryService;
+import io.prouzal.kernel.audit.AuditService;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.notification.application.AdminNotificationQueryService;
 import io.prouzal.notification.application.NotificationCommandService;
@@ -12,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
@@ -24,8 +26,9 @@ class AdminListsControllerTest {
     private final AdminNotificationQueryService notifications = mock(AdminNotificationQueryService.class);
     private final AdminInvoiceQueryService invoices = mock(AdminInvoiceQueryService.class);
     private final NotificationCommandService notificationCommands = mock(NotificationCommandService.class);
+    private final AuditService audit = mock(AuditService.class);
     private final AdminListsController controller =
-            new AdminListsController(enrollments, notifications, invoices, notificationCommands);
+            new AdminListsController(enrollments, notifications, invoices, notificationCommands, audit);
 
     @Test
     void delegatesEnrollmentFiltersAndPaginationToAdminQueryService() {
@@ -55,9 +58,12 @@ class AdminListsControllerTest {
 
     @Test
     void allowsAdministratorsToRetryTerminalNotificationFailures() {
-        controller.retryNotification("notification-1");
+        var administrator = new UsernamePasswordAuthenticationToken("admin-subject", "n/a");
+        controller.retryNotification("notification-1", administrator);
         verify(notificationCommands).retryTerminalFailure("notification-1");
-        verifyNoMoreInteractions(notificationCommands);
+        verify(audit).record("admin-subject", "NOTIFICATION_MANUAL_RETRY", "NOTIFICATION",
+                "notification-1", "SUCCESS", null, "Manual retry requested by administrator");
+        verifyNoMoreInteractions(notificationCommands, audit);
     }
 
     @Test
