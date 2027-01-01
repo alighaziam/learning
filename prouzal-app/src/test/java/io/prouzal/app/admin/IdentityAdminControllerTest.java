@@ -99,7 +99,7 @@ class IdentityAdminControllerTest {
         });
         server.start();
         try {
-            var controller = new IdentityAdminController("http://127.0.0.1:" + server.getAddress().getPort(), "prouzal", "service", "secret");
+            var controller = controller("http://127.0.0.1:" + server.getAddress().getPort(), "secret");
             controller.resetPassword(id, new IdentityAdminController.PasswordRequest("new-password-123"), administrator());
             assertThat(passwordBody.get()).contains("new-password-123", "\"temporary\":false");
             assertThat(logoutAuthorization.get()).isEqualTo("Bearer service-token");
