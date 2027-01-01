@@ -46,7 +46,7 @@ public class AdminAssessmentController {
             Authentication authentication) {
         AssessmentPageResponse result = service.search(q, status, page, size, sort, direction);
         recordRead(() -> readAudit.recordSearch(authentication.getName(), result.page(), result.size(),
-                result.items().size()), authentication);
+                result.content().size()), authentication);
         return result;
     }
 
