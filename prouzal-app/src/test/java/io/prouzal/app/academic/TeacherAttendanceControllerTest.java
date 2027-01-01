@@ -45,6 +45,26 @@ class TeacherAttendanceControllerTest {
     }
 
     @Test
+    void auditsAuthorizedAttendanceReadsWithoutLearnerDetails() {
+        TeacherAttendanceReadAuditRecorder readAudit = mock(TeacherAttendanceReadAuditRecorder.class);
+        TeacherAttendanceController audited = new TeacherAttendanceController(jdbc, audit, readAudit);
+        LocalDate date = LocalDate.of(2026, 12, 31);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
+        when(jdbc.query(startsWith("SELECT ID FROM SCHOOL_ATTENDANCE_SESSIONS"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of("session-1"));
+        when(jdbc.query(startsWith("SELECT m.USER_SUBJECT"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(new TeacherAttendanceController.AttendanceEntry(
+                        "learner-secret", "ABSENT", "private note", Instant.parse("2026-12-31T09:00:00Z"))));
+
+        var result = audited.getAttendance(classId, courseId, date, authentication("teacher-1"));
+
+        assertThat(result.learners()).hasSize(1);
+        verify(readAudit).recordRead("teacher-1", classId, courseId, date.toString(), 1);
+    }
+
+    @Test
     void teacherCannotRecordAttendanceForCourseNotAssignedToClass() {
         when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class), eq(classId), eq("teacher-1")))
                 .thenReturn(1);
