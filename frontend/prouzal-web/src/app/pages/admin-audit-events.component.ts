@@ -49,7 +49,7 @@ interface AuditPage {
         <label>شناسه موجودیت
           <input type="text" [value]="entityId()" (input)="entityId.set($any($event.target).value)" maxlength="120">
         </label>
-        <label>نتیجه عملیات
+        <label>شناسه درخواست\n          <input type="text" [value]="requestId()" (input)="requestId.set($any($event.target).value)" maxlength="100">\n        </label>\n        <label>نتیجه عملیات
           <select [value]="outcome()" (change)="outcome.set($any($event.target).value)">
             <option value="">همه</option>
             <option value="SUCCESS">موفق</option>
@@ -149,6 +149,7 @@ export class AdminAuditEventsComponent {
   readonly entityType = signal('');
   readonly entityId = signal('');
   readonly outcome = signal('');
+  readonly requestId = signal('');
   readonly from = signal('');
   readonly to = signal('');
   readonly events = signal<AuditEvent[]>([]);
@@ -173,6 +174,7 @@ export class AdminAuditEventsComponent {
     this.entityType.set('');
     this.entityId.set('');
     this.outcome.set('');
+    this.requestId.set('');
     this.from.set('');
     this.to.set('');
     this.page.set(0);
@@ -193,7 +195,7 @@ export class AdminAuditEventsComponent {
       .set('sort', 'occurredAt').set('direction', 'DESC');
     const filters: [string, string][] = [
       ['actorSubject', this.actorSubject()], ['action', this.action()],
-      ['entityType', this.entityType()], ['entityId', this.entityId()], ['outcome', this.outcome()]
+      ['entityType', this.entityType()], ['entityId', this.entityId()], ['requestId', this.requestId()], ['outcome', this.outcome()]
     ];
     for (const [key, value] of filters) {
       if (value.trim()) params = params.set(key, value.trim());
