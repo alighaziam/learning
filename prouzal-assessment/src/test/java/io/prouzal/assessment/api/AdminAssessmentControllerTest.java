@@ -10,10 +10,13 @@ import io.prouzal.assessment.api.dto.OptionRequest;
 import io.prouzal.assessment.application.AssessmentService;
 import io.prouzal.assessment.domain.model.AssessmentStatus;
 import io.prouzal.assessment.domain.model.QuestionType;
+import io.prouzal.kernel.audit.AuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -25,7 +28,9 @@ import static org.mockito.Mockito.*;
 class AdminAssessmentControllerTest {
 
     private final AssessmentService service = mock(AssessmentService.class);
-    private final AdminAssessmentController controller = new AdminAssessmentController(service);
+    private final AuditService audit = mock(AuditService.class);
+    private final Authentication administrator = mock(Authentication.class);
+    private final AdminAssessmentController controller = new AdminAssessmentController(service, audit);
     private final AssessmentRequest assessmentRequest =
             new AssessmentRequest("Midterm", "Core concepts", 60, 2);
     private final QuestionRequest questionRequest = new QuestionRequest("Choose the answer",
@@ -62,7 +67,7 @@ class AdminAssessmentControllerTest {
         var expected = assessment("assessment-1");
         when(service.create("course-1", assessmentRequest)).thenReturn(expected);
 
-        assertThat(controller.create("course-1", assessmentRequest)).isSameAs(expected);
+        assertThat(controller.create("course-1", assessmentRequest, administrator)).isSameAs(expected);
 
         verify(service).create("course-1", assessmentRequest);
         verifyNoMoreInteractions(service);
@@ -73,7 +78,7 @@ class AdminAssessmentControllerTest {
         var expected = assessment("assessment-1");
         when(service.update("assessment-1", assessmentRequest)).thenReturn(expected);
 
-        assertThat(controller.update("assessment-1", assessmentRequest)).isSameAs(expected);
+        assertThat(controller.update("assessment-1", assessmentRequest, administrator)).isSameAs(expected);
 
         verify(service).update("assessment-1", assessmentRequest);
         verifyNoMoreInteractions(service);
@@ -84,7 +89,7 @@ class AdminAssessmentControllerTest {
         var expected = assessment("assessment-1");
         when(service.publish("assessment-1")).thenReturn(expected);
 
-        assertThat(controller.publish("assessment-1")).isSameAs(expected);
+        assertThat(controller.publish("assessment-1", administrator)).isSameAs(expected);
 
         verify(service).publish("assessment-1");
         verifyNoMoreInteractions(service);
@@ -92,7 +97,7 @@ class AdminAssessmentControllerTest {
 
     @Test
     void archivesAssessmentByIdentifier() {
-        controller.archive("assessment-1");
+        controller.archive("assessment-1", administrator);
 
         verify(service).archive("assessment-1");
         verifyNoMoreInteractions(service);
@@ -116,7 +121,7 @@ class AdminAssessmentControllerTest {
         var expected = question("question-1");
         when(service.createQuestion("assessment-1", questionRequest)).thenReturn(expected);
 
-        assertThat(controller.createQuestion("assessment-1", questionRequest)).isSameAs(expected);
+        assertThat(controller.createQuestion("assessment-1", questionRequest, administrator)).isSameAs(expected);
 
         verify(service).createQuestion("assessment-1", questionRequest);
         verifyNoMoreInteractions(service);
@@ -127,7 +132,7 @@ class AdminAssessmentControllerTest {
         var expected = question("question-1");
         when(service.updateQuestion("assessment-1", "question-1", questionRequest)).thenReturn(expected);
 
-        assertThat(controller.updateQuestion("assessment-1", "question-1", questionRequest))
+        assertThat(controller.updateQuestion("assessment-1", "question-1", questionRequest, administrator))
                 .isSameAs(expected);
 
         verify(service).updateQuestion("assessment-1", "question-1", questionRequest);
@@ -136,7 +141,7 @@ class AdminAssessmentControllerTest {
 
     @Test
     void deletesQuestionWithinAssessment() {
-        controller.deleteQuestion("assessment-1", "question-1");
+        controller.deleteQuestion("assessment-1", "question-1", administrator);
 
         verify(service).deleteQuestion("assessment-1", "question-1");
         verifyNoMoreInteractions(service);
