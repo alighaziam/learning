@@ -28,7 +28,7 @@
 - Audit events capture the actor subject, action, entity type/ID, outcome, request ID and deliberately minimized details. User emails, learner subjects, passwords, tokens, answers, feedback and uploaded content are not copied into event details.
 - External identity-provider operations use separate intent/outcome audit transactions because the IdP side effect cannot participate in the local database transaction; an intent without an outcome remains detectable for reconciliation.
 - Administrator audit search is protected by `ROLE_ADMIN`, supports exact filters and time ranges, and uses bounded server-side pagination with an explicit sort allow-list. The management UI does not expose audit mutation operations.
-- Audited local operations include identity administration, user/course/enrollment/lesson/assessment/invoice/notification changes, teacher grading and homework review, attendance registers, online-class and breakout lifecycle, academic-year/classroom roster, class schedule and offering-teacher assignments.
+- Audited local operations include identity administration, user/course/enrollment/lesson/assessment/invoice/notification changes, teacher grading and homework review, attendance registers, online-class and breakout lifecycle, academic-year/classroom roster, class schedule, offering-teacher assignments, and guardian-link creation, consent and revocation.
 - Audit details intentionally avoid learner/teacher identifiers and content payloads; actor and entity references remain available to authorized administrators for investigation.
 
 ### Files and personal data
