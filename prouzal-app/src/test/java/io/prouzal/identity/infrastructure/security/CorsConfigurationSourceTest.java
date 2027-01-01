@@ -23,6 +23,7 @@ class CorsConfigurationSourceTest {
         assertThat(cors).isNotNull();
         assertThat(cors.getAllowedOrigins())
                 .containsExactly("https://school.example", "https://admin.school.example");
+        assertThat(cors.getAllowedHeaders()).containsExactly("Authorization", "Content-Type", "X-Request-ID");
     }
 
     @Test
