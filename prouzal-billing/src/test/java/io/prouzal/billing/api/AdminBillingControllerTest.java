@@ -38,7 +38,7 @@ class AdminBillingControllerTest {
         when(queries.search(1, 10, InvoiceStatus.ISSUED, "java")).thenReturn(expected);
         var controller = new AdminBillingController(invoices, queries, mock(AuditService.class));
 
-        var result = controller.search("java", InvoiceStatus.ISSUED, 1, 10);
+        var result = controller.search("java", InvoiceStatus.ISSUED, 1, 10, mock(Authentication.class));
 
         assertThat(result).isSameAs(expected);
         verify(queries).search(1, 10, InvoiceStatus.ISSUED, "java");
@@ -84,10 +84,27 @@ class AdminBillingControllerTest {
     }
 
     @Test
+    void auditsAdminInvoiceSearchWithoutPersistingQueryOrStatus() {
+        InvoiceService invoices = mock(InvoiceService.class);
+        AdminInvoiceQueryService queries = mock(AdminInvoiceQueryService.class);
+        AdminInvoiceReadAuditRecorder readAudit = mock(AdminInvoiceReadAuditRecorder.class);
+        Authentication administrator = mock(Authentication.class);
+        when(administrator.getName()).thenReturn("admin-subject");
+        var expected = new PageImpl<AdminInvoiceQueryService.InvoiceRow>(List.of(), PageRequest.of(2, 15), 0);
+        when(queries.search(2, 15, InvoiceStatus.PAID, "private-term")).thenReturn(expected);
+        var controller = new AdminBillingController(invoices, queries, mock(AuditService.class), readAudit);
+
+        var result = controller.search("private-term", InvoiceStatus.PAID, 2, 15, administrator);
+
+        assertThat(result).isSameAs(expected);
+        verify(readAudit).recordSearch("admin-subject", 2, 15, 0);
+    }
+
+    @Test
     void validatesAdminSearchQueryAndPaginationBounds() throws NoSuchMethodException {
         assertThat(AdminBillingController.class.isAnnotationPresent(Validated.class)).isTrue();
         var method = AdminBillingController.class.getMethod(
-                "search", String.class, InvoiceStatus.class, int.class, int.class);
+                "search", String.class, InvoiceStatus.class, int.class, int.class, Authentication.class);
         var parameters = method.getParameters();
 
         assertThat(parameters[0].getAnnotation(Size.class).max()).isEqualTo(100);
