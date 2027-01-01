@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -96,4 +98,21 @@ class HomeworkAttachmentControllerTest {
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
         return new JwtAuthenticationToken(jwt);
     }
+
+    @Test
+    void allPersonalAttachmentEndpointsRequireLearnerRole() throws Exception {
+        assertLearnerOnly("upload", String.class, String.class, MultipartFile.class, JwtAuthenticationToken.class);
+        assertLearnerOnly("learnerAttachments", String.class, JwtAuthenticationToken.class);
+        assertLearnerOnly("metadataForLearner", String.class, String.class, JwtAuthenticationToken.class);
+        assertLearnerOnly("downloadForLearner", String.class, String.class, JwtAuthenticationToken.class);
+        assertLearnerOnly("deleteForLearner", String.class, String.class, JwtAuthenticationToken.class);
+    }
+
+    private void assertLearnerOnly(String method, Class<?>... parameterTypes) throws Exception {
+        var secured = HomeworkAttachmentController.class.getMethod(method, parameterTypes)
+                .getAnnotation(PreAuthorize.class);
+        assertThat(secured).isNotNull();
+        assertThat(secured.value()).isEqualTo("hasRole('LEARNER')");
+    }
+
 }

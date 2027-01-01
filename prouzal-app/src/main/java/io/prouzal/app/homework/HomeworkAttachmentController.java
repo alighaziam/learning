@@ -39,6 +39,7 @@ public class HomeworkAttachmentController {
     }
 
     @PostMapping(value="/me/courses/{courseId}/homework/{homeworkId}/attachment", consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('LEARNER')")
     @ResponseStatus(CREATED)
     @Transactional
     public AttachmentMetadata upload(@PathVariable String courseId, @PathVariable String homeworkId,
@@ -84,6 +85,7 @@ public class HomeworkAttachmentController {
     }
 
     @GetMapping("/me/courses/{courseId}/homework/attachments")
+    @PreAuthorize("hasRole('LEARNER')")
     public java.util.List<AttachmentMetadata> learnerAttachments(@PathVariable String courseId, JwtAuthenticationToken authentication) {
         String learner = requireLearnerAccess(courseId, authentication);
         return jdbc.query("SELECT a.ID,a.HOMEWORK_ID,a.LEARNER_SUBJECT,a.FILE_NAME,a.CONTENT_TYPE,a.FILE_SIZE,a.UPLOADED_AT " +
@@ -94,6 +96,7 @@ public class HomeworkAttachmentController {
     }
 
     @GetMapping("/me/courses/{courseId}/homework/{homeworkId}/attachment/metadata")
+    @PreAuthorize("hasRole('LEARNER')")
     public AttachmentMetadata metadataForLearner(@PathVariable String courseId, @PathVariable String homeworkId,
                                                    JwtAuthenticationToken authentication) {
         String learner = requireLearnerAccess(courseId, authentication);
@@ -105,6 +108,7 @@ public class HomeworkAttachmentController {
     }
 
     @GetMapping("/me/courses/{courseId}/homework/{homeworkId}/attachment")
+    @PreAuthorize("hasRole('LEARNER')")
     public ResponseEntity<byte[]> downloadForLearner(@PathVariable String courseId, @PathVariable String homeworkId,
                                                       JwtAuthenticationToken authentication) {
         String learner = requireLearnerAccess(courseId, authentication);
@@ -116,6 +120,7 @@ public class HomeworkAttachmentController {
     }
 
     @DeleteMapping("/me/courses/{courseId}/homework/{homeworkId}/attachment")
+    @PreAuthorize("hasRole('LEARNER')")
     @Transactional
     public void deleteForLearner(@PathVariable String courseId, @PathVariable String homeworkId, JwtAuthenticationToken authentication) {
         String learner = requireLearnerAccess(courseId, authentication);
