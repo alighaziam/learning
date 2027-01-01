@@ -3,6 +3,9 @@ package io.prouzal.app.academic;
 import io.prouzal.assessment.application.AssessmentService;
 import io.prouzal.catalog.application.CourseCatalogService;
 import io.prouzal.learning.application.port.PublishedLessonLookup;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -30,14 +33,24 @@ public class GuardianLearningOverviewController {
     private final JdbcTemplate jdbc;
     private final CourseCatalogService catalog;
     private final PublishedLessonLookup publishedLessons;
+    private static final Logger log = LoggerFactory.getLogger(GuardianLearningOverviewController.class);
     private final AssessmentService assessments;
+    private final GuardianOverviewAuditRecorder auditRecorder;
 
     public GuardianLearningOverviewController(JdbcTemplate jdbc, CourseCatalogService catalog,
             PublishedLessonLookup publishedLessons, AssessmentService assessments) {
+        this(jdbc, catalog, publishedLessons, assessments, null);
+    }
+
+    @Autowired
+    public GuardianLearningOverviewController(JdbcTemplate jdbc, CourseCatalogService catalog,
+            PublishedLessonLookup publishedLessons, AssessmentService assessments,
+            GuardianOverviewAuditRecorder auditRecorder) {
         this.jdbc = jdbc;
         this.catalog = catalog;
         this.publishedLessons = publishedLessons;
         this.assessments = assessments;
+        this.auditRecorder = auditRecorder;
     }
 
     @GetMapping("/{learnerSubject}/overview")
@@ -46,7 +59,7 @@ public class GuardianLearningOverviewController {
         String guardian = subject(authentication);
         if (learnerSubject == null || learnerSubject.isBlank() || learnerSubject.length() > 255)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        requireActiveLink(guardian, learnerSubject);
+        String guardianLinkId = requireActiveLink(guardian, learnerSubject);
 
         Map<String, Object> enrollmentStats = jdbc.queryForMap("""
                 SELECT COUNT(*) TOTAL_COURSES,
@@ -140,20 +153,34 @@ public class GuardianLearningOverviewController {
                         item.assessmentCount(), item.earnedPoints(), item.totalPoints(), item.percentage()))
                 .toList();
 
-        return new GuardianOverview(number(enrollmentStats, "TOTAL_COURSES"),
+        GuardianOverview result = new GuardianOverview(number(enrollmentStats, "TOTAL_COURSES"),
                 number(enrollmentStats, "COMPLETED_COURSES"), number(enrollmentStats, "ACTIVE_COURSES"),
                 number(attendanceStats, "TOTAL"), number(attendanceStats, "PRESENT_COUNT"),
                 number(attendanceStats, "ABSENT_COUNT"), number(attendanceStats, "LATE_COUNT"),
                 number(attendanceStats, "EXCUSED_COUNT"), certificateCount == null ? 0 : certificateCount,
                 progress, recentAttendance, certificates, grades);
+        recordOverviewRead(guardian, guardianLinkId);
+        return result;
     }
 
-    private void requireActiveLink(String guardian, String learner) {
-        Integer active = jdbc.queryForObject("""
-                SELECT COUNT(*) FROM SCHOOL_GUARDIAN_LINKS
+    private String requireActiveLink(String guardian, String learner) {
+        List<String> links = jdbc.queryForList("""
+                SELECT ID FROM SCHOOL_GUARDIAN_LINKS
                  WHERE GUARDIAN_SUBJECT=? AND LEARNER_SUBJECT=? AND STATUS='ACTIVE'
-                """, Integer.class, guardian, learner);
-        if (active == null || active == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+                 ORDER BY CREATED_AT DESC FETCH FIRST 1 ROWS ONLY
+                """, String.class, guardian, learner);
+        if (links.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return links.getFirst();
+    }
+
+    private void recordOverviewRead(String guardian, String guardianLinkId) {
+        if (auditRecorder == null) return;
+        try {
+            auditRecorder.recordRead(guardian, guardianLinkId);
+        } catch (RuntimeException exception) {
+            // Audit storage failure must not turn an authorized read into an API failure.
+            log.error("Unable to persist guardian overview access audit event", exception);
+        }
     }
 
     private long number(Map<String, Object> values, String key) {
