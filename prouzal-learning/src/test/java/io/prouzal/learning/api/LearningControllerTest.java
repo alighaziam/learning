@@ -9,6 +9,7 @@ import io.prouzal.learning.application.MathGamePracticeService;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.time.Instant;
 import java.util.List;
@@ -21,6 +22,11 @@ class LearningControllerTest {
     private final LearningService service = mock(LearningService.class);
     private final MathGamePracticeService games = mock(MathGamePracticeService.class);
     private final LearningController controller = new LearningController(service, games);
+
+    @Test
+    void restrictsCurrentLearnerOperationsToLearnerRole() {
+        assertThat(LearningController.class.getAnnotation(PreAuthorize.class).value()).isEqualTo("hasRole('LEARNER')");
+    }
 
     @Test
     void enrollsInCourseWithOptionalOffering() {
