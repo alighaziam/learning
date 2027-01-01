@@ -8,6 +8,7 @@ import io.prouzal.users.api.dto.UserProfileResponse;
 import io.prouzal.users.application.AdminUserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -37,7 +38,7 @@ class AdminLearnerProgressControllerTest {
                 .thenReturn(List.of(new CourseResponse("course-1", "Math", "math", null,
                         CourseStatus.PUBLISHED, now, now, 0)));
 
-        var result = controller.learning("user-1", 0, 5);
+        var result = controller.learning("user-1", 0, 5, administrator());
 
         assertEquals(1, result.getTotalElements());
         assertEquals("course-1", result.getContent().getFirst().courseId());
@@ -48,11 +49,27 @@ class AdminLearnerProgressControllerTest {
     }
 
     @Test
+    void auditsSuccessfulAdministrativeLearnerProgressRead() {
+        var recorder = mock(LearnerProgressReadAuditRecorder.class);
+        var audited = new AdminLearnerProgressController(users, progress, courses, recorder);
+        Instant now = Instant.parse("2026-12-25T10:00:00Z");
+        when(users.get("user-1")).thenReturn(new UserProfileResponse(
+                "user-1", "subject-1", "learner@example.invalid", "Learner", "ACTIVE", now, now));
+        when(progress.findByLearnerSubject("subject-1", 0, 5)).thenReturn(new PageImpl<>(List.of()));
+        when(courses.findSummariesByIds(List.of(), "")).thenReturn(List.of());
+
+        audited.learning("user-1", 0, 5, administrator());
+
+        verify(recorder).record("admin-subject", "ADMIN_LEARNER_PROGRESS_VIEWED",
+                "LEARNER_PROGRESS", "user-1", "page=0;size=5;total=0");
+    }
+
+    @Test
     void propagatesNotFoundForUnknownUsersWithoutQueryingOtherModules() {
         when(users.get("unknown")).thenThrow(new ResponseStatusException(
                 org.springframework.http.HttpStatus.NOT_FOUND, "User not found"));
 
-        assertThrows(ResponseStatusException.class, () -> controller.learning("unknown", 0, 5));
+        assertThrows(ResponseStatusException.class, () -> controller.learning("unknown", 0, 5, administrator()));
         verifyNoInteractions(progress, courses);
     }
 }
