@@ -2,6 +2,7 @@ package io.prouzal.app.academic;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.prouzal.kernel.outbox.OutboxService;
+import io.prouzal.kernel.audit.AuditService;
 import org.springframework.beans.factory.annotation.Autowired;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -36,24 +37,37 @@ public class OnlineClassController {
     private final String livekitApiKey;
     private final String livekitApiSecret;
     private final OutboxService outbox;
+    private final AuditService audit;
 
     @Autowired
     public OnlineClassController(JdbcTemplate jdbc, ObjectMapper json,
             @Value("${prouzal.livekit.url:}") String livekitUrl,
             @Value("${prouzal.livekit.api-key:}") String livekitApiKey,
             @Value("${prouzal.livekit.api-secret:}") String livekitApiSecret,
-            OutboxService outbox) {
+            OutboxService outbox, AuditService audit) {
         this.jdbc = jdbc;
         this.json = json;
         this.livekitUrl = livekitUrl == null ? "" : livekitUrl.trim();
         this.livekitApiKey = livekitApiKey == null ? "" : livekitApiKey.trim();
         this.livekitApiSecret = livekitApiSecret == null ? "" : livekitApiSecret.trim();
         this.outbox = outbox;
+        this.audit = audit;
+    }
+
+    OnlineClassController(JdbcTemplate jdbc, ObjectMapper json, String livekitUrl,
+            String livekitApiKey, String livekitApiSecret, OutboxService outbox) {
+        this(jdbc, json, livekitUrl, livekitApiKey, livekitApiSecret, outbox, null);
     }
 
     OnlineClassController(JdbcTemplate jdbc, ObjectMapper json, String livekitUrl,
             String livekitApiKey, String livekitApiSecret) {
-        this(jdbc, json, livekitUrl, livekitApiKey, livekitApiSecret, null);
+        this(jdbc, json, livekitUrl, livekitApiKey, livekitApiSecret, null, null);
+    }
+
+    private void recordAudit(String actor, String action, String entityType, String entityId, String details) {
+        if (audit != null) {
+            audit.record(actor, action, entityType, entityId, "SUCCESS", null, details);
+        }
     }
 
     private void recordAnalyticsEvent(String aggregateId, String eventType) {
@@ -86,6 +100,8 @@ public class OnlineClassController {
         jdbc.update("INSERT INTO SCHOOL_ONLINE_SESSIONS (ID,CLASSROOM_ID,COURSE_ID,TITLE,ROOM_NAME,STATUS,STARTS_AT,ENDS_AT,CREATED_BY,CREATED_AT,UPDATED_AT) VALUES (?,?,?,?,?,'SCHEDULED',?,?,?,?,?)",
                 id, classId, request.courseId(), request.title().trim(), room, Timestamp.from(starts), Timestamp.from(ends), teacher, Timestamp.from(Instant.now()), Timestamp.from(Instant.now()));
         recordAnalyticsEvent(id, "online.session.scheduled");
+        recordAudit(teacher, "ONLINE_SESSION_SCHEDULED", "ONLINE_SESSION", id,
+                "classroomId=" + classId + ";courseId=" + request.courseId());
         return new SessionView(id, classId, request.courseId(), request.title().trim(), room, "SCHEDULED", starts, ends, teacher, 0);
     }
 
@@ -145,6 +161,7 @@ public class OnlineClassController {
         SessionView session = findSession(sessionId);
         prepareAutomaticAttendance(session, teacher);
         recordAnalyticsEvent(sessionId, "online.session.started");
+        recordAudit(teacher, "ONLINE_SESSION_STARTED", "ONLINE_SESSION", sessionId, "status=LIVE");
         return session;
     }
 
@@ -161,6 +178,7 @@ public class OnlineClassController {
         SessionView session = findSession(sessionId);
         finalizeAutomaticAttendance(session);
         recordAnalyticsEvent(sessionId, "online.session.ended");
+        recordAudit(teacher, "ONLINE_SESSION_ENDED", "ONLINE_SESSION", sessionId, "status=ENDED");
         return session;
     }
 
@@ -208,6 +226,7 @@ public class OnlineClassController {
             jdbc.update("INSERT INTO SCHOOL_ONLINE_BREAKOUTS (ID,SESSION_ID,TITLE,ROOM_NAME,CREATED_BY,CREATED_AT) VALUES (?,?,?,?,?,SYSTIMESTAMP)",
                     id, sessionId, title, room, teacher);
             recordAnalyticsEvent(sessionId, "online.breakout.created");
+            recordAudit(teacher, "ONLINE_BREAKOUT_CREATED", "ONLINE_BREAKOUT", id, "sessionId=" + sessionId);
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new ResponseStatusException(CONFLICT, "Breakout room title already exists");
         }
@@ -243,6 +262,8 @@ public class OnlineClassController {
                     UUID.randomUUID().toString(), sessionId, breakoutId, learner, teacher);
         }
         recordAnalyticsEvent(sessionId, "online.breakout.assignments.updated");
+        recordAudit(teacher, "ONLINE_BREAKOUT_MEMBERS_ASSIGNED", "ONLINE_BREAKOUT", breakoutId,
+                "sessionId=" + sessionId + ";members=" + learners.size());
         String title = jdbc.queryForObject("SELECT TITLE FROM SCHOOL_ONLINE_BREAKOUTS WHERE ID=?", String.class, breakoutId);
         String room = jdbc.queryForObject("SELECT ROOM_NAME FROM SCHOOL_ONLINE_BREAKOUTS WHERE ID=?", String.class, breakoutId);
         return new BreakoutView(breakoutId, title, room, learners);

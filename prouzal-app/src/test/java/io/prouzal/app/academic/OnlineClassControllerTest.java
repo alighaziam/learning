@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import io.prouzal.kernel.outbox.OutboxService;
+import io.prouzal.kernel.audit.AuditService;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,6 +19,7 @@ import static org.mockito.Mockito.*;
 
 class OnlineClassControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
+    private final AuditService audit = mock(AuditService.class);
     private final OnlineClassController controller = new OnlineClassController(
             jdbc, new ObjectMapper(), "wss://live.example.test", "api-key", "api-secret");
     private final String classId = UUID.randomUUID().toString();
@@ -64,6 +66,25 @@ class OnlineClassControllerTest {
         verify(jdbc).update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class));
     }
 
+
+    @Test
+    void schedulesSessionAndAuditsOnlyResourceMetadata() {
+        Instant starts = Instant.now().plusSeconds(3600);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(Integer.class),
+                eq(classId), eq(teacher))).thenReturn(1);
+        when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class),
+                eq(classId), eq(courseId))).thenReturn(1);
+        when(jdbc.update(contains("INSERT INTO SCHOOL_ONLINE_SESSIONS"), any(Object[].class))).thenReturn(1);
+        OnlineClassController audited = new OnlineClassController(
+                jdbc, new ObjectMapper(), "wss://live.example.test", "api-key", "api-secret", null, audit);
+
+        var result = audited.create(classId,
+                new OnlineClassController.CreateSessionRequest(courseId, "Private session title",
+                        starts, starts.plusSeconds(3600)), auth);
+
+        verify(audit).record(teacher, "ONLINE_SESSION_SCHEDULED", "ONLINE_SESSION", result.id(),
+                "SUCCESS", null, "classroomId=" + classId + ";courseId=" + courseId);
+    }
 
     @Test
     void schedulesSessionAndAppendsMetadataOnlyAnalyticsEvent() {
