@@ -204,7 +204,7 @@ class OnlineClassControllerTest {
         var secured = OnlineClassController.class.getMethod(method, parameterTypes)
                 .getAnnotation(PreAuthorize.class);
         assertThat(secured).isNotNull();
-        assertThat(secured.value()).isEqualTo("isAuthenticated()");
+        assertThat(secured.value()).isEqualTo("hasAnyRole('TEACHER', 'LEARNER')");
     }
 
 }
