@@ -23,11 +23,20 @@
 - CSRF is disabled only for `/api/**` because these APIs authenticate with explicit bearer Authorization headers and do not use browser cookies as an authentication mechanism. Do not introduce cookie-based API authentication without revisiting this policy.
 - Non-API routes retain Spring Security CSRF protection.
 
+### Audit trail and privileged operations
+- Audit events are persisted through the shared `AuditService` and participate in the business transaction (`MANDATORY` propagation), so a failed mutation does not leave a success event and a failed audit write rolls back the local mutation.
+- Audit events capture the actor subject, action, entity type/ID, outcome, request ID and deliberately minimized details. User emails, learner subjects, passwords, tokens, answers, feedback and uploaded content are not copied into event details.
+- External identity-provider operations use separate intent/outcome audit transactions because the IdP side effect cannot participate in the local database transaction; an intent without an outcome remains detectable for reconciliation.
+- Administrator audit search is protected by `ROLE_ADMIN`, supports exact filters and time ranges, and uses bounded server-side pagination with an explicit sort allow-list. The management UI does not expose audit mutation operations.
+- Audited local operations include identity administration, user/course/enrollment/lesson/assessment/invoice/notification changes, teacher grading and homework review, attendance registers, online-class and breakout lifecycle, academic-year/classroom roster, class schedule and offering-teacher assignments.
+- Audit details intentionally avoid learner/teacher identifiers and content payloads; actor and entity references remain available to authorized administrators for investigation.
+
 ### Files and personal data
 - Lesson media uses generated UUID object names, file-signature validation, a 100 MB upload limit, no-store responses and authorization checks on upload/read.
 - Homework attachments are limited to 10 MB, validated against a small extension/signature allowlist, and associated with the authenticated learner's existing submission.
 - Homework attachment downloads set `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store`.
 - Analytics read models store event metadata rather than learner names, email addresses, answers or course content; learner-facing reports are scoped to the authenticated learner.
+- Audit events are separate from analytics. Privileged changes are written to the audit store with request correlation and exposed through an administrator-only read API; analytics events remain optimized for aggregate reporting.
 - Outbox events are written in the same transaction as the corresponding business mutation, and consumers use event IDs for idempotency.
 
 ### Architecture
@@ -59,7 +68,7 @@ These cannot be truthfully marked complete from repository-only work:
 
 1. **Runtime identity verification:** execute browser login/logout, PKCE redirect, issuer/JWKS rotation, role mapping, suspended-user denial and session-expiry tests against the deployed production Keycloak realm.
 2. **Abuse protection:** configure and verify Keycloak brute-force protections and ingress/API rate limits for authentication, search, enrollment, uploads and administrative endpoints.
-3. **Administrative auditability:** define retention and access controls for a durable audit trail of user/role/status changes, course publication, invoice lifecycle and other privileged actions. Analytics events are not a substitute for an audit log.
+3. **Audit retention and coverage:** a durable audit trail, transactional write service and administrator-only search UI/API are now implemented for the operations listed above. The school must still approve retention/archival/legal-hold periods, restrict database-level access, monitor audit-write failures, and periodically review coverage for any newly added privileged mutation. Analytics events are not a substitute for an audit log.
 4. **Media safety:** integrate malware scanning/quarantine before public delivery; verify private S3 bucket policy, encryption, least-privilege credentials, object retention, backups and recovery; verify filesystem volume permissions and backup policy where filesystem storage is used.
 5. **Secrets and infrastructure:** verify production secret-manager configuration, TLS termination, trusted forwarded headers, network isolation and non-public database/broker/cache/storage administration ports.
 6. **Payment and notification providers:** payment settlement/webhook verification, SMS and push delivery require an explicitly selected provider, credentials, sender identity and consent policy. An invoice must never become PAID from a browser-only success response.
