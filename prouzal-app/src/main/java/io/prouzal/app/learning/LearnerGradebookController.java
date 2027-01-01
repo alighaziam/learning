@@ -5,6 +5,9 @@ import io.prouzal.catalog.application.CourseCatalogService;
 import io.prouzal.assessment.application.AssessmentService;
 import io.prouzal.assessment.api.dto.LearnerGradeSummary;
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -29,12 +32,22 @@ public class LearnerGradebookController {
 
     private final JdbcTemplate jdbc;
     private final CourseCatalogService catalog;
+    private static final Logger log = LoggerFactory.getLogger(LearnerGradebookController.class);
     private final AssessmentService assessmentService;
+    private final LearnerGradebookAuditRecorder readAudit;
 
-    public LearnerGradebookController(JdbcTemplate jdbc, CourseCatalogService catalog, AssessmentService assessmentService) {
+    public LearnerGradebookController(JdbcTemplate jdbc, CourseCatalogService catalog,
+                                      AssessmentService assessmentService) {
+        this(jdbc, catalog, assessmentService, null);
+    }
+
+    @Autowired
+    public LearnerGradebookController(JdbcTemplate jdbc, CourseCatalogService catalog,
+                                      AssessmentService assessmentService, LearnerGradebookAuditRecorder readAudit) {
         this.jdbc = jdbc;
         this.catalog = catalog;
         this.assessmentService = assessmentService;
+        this.readAudit = readAudit;
     }
 
     @GetMapping
@@ -65,7 +78,7 @@ public class LearnerGradebookController {
                             + "WHERE LEARNER_SUBJECT=? AND STATUS<>'CANCELLED'",
                     String.class, subject);
             if (enrolledCourseIds.isEmpty()) {
-                return emptyPage(page, size);
+                return audited(subject, emptyPage(page, size));
             }
             List<CourseResponse> matchingCourses = catalog.findSummariesByIds(enrolledCourseIds, term);
             if (matchingCourses.isEmpty()) {
@@ -144,7 +157,18 @@ public class LearnerGradebookController {
         }).toList();
 
         int totalPages = (int) Math.ceil((double) totalElements / size);
-        return new GradebookPage(items, page, size, totalElements, totalPages);
+        return audited(subject, new GradebookPage(items, page, size, totalElements, totalPages));
+    }
+
+    private GradebookPage audited(String learnerSubject, GradebookPage result) {
+        if (readAudit != null) {
+            try {
+                readAudit.recordRead(learnerSubject, result.page(), result.size(), result.items().size());
+            } catch (RuntimeException exception) {
+                log.error("Unable to persist learner gradebook read audit event", exception);
+            }
+        }
+        return result;
     }
 
     private String inPredicate(String column, int valueCount) {
