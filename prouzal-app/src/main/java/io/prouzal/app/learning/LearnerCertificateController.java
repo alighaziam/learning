@@ -1,6 +1,10 @@
 package io.prouzal.app.learning;
 
 import io.prouzal.catalog.application.CourseCatalogService;
+import io.prouzal.kernel.audit.AuditService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,17 +23,28 @@ import java.util.UUID;
 public class LearnerCertificateController {
     private final JdbcTemplate jdbc;
     private final CourseCatalogService catalog;
+    private final AuditService audit;
+    private final LearnerCertificateReadAuditRecorder readAudit;
+    private static final Logger log = LoggerFactory.getLogger(LearnerCertificateController.class);
 
     public LearnerCertificateController(JdbcTemplate jdbc, CourseCatalogService catalog) {
+        this(jdbc, catalog, null, null);
+    }
+
+    @Autowired
+    public LearnerCertificateController(JdbcTemplate jdbc, CourseCatalogService catalog, AuditService audit,
+                                        LearnerCertificateReadAuditRecorder readAudit) {
         this.jdbc = jdbc;
         this.catalog = catalog;
+        this.audit = audit;
+        this.readAudit = readAudit;
     }
 
     @GetMapping("/api/v1/me/certificates")
     @PreAuthorize("hasRole('LEARNER')")
     public List<CertificateResponse> mine(JwtAuthenticationToken authentication) {
         String subject = subject(authentication);
-        return jdbc.query("""
+        List<CertificateResponse> certificates = jdbc.query("""
                 SELECT ID, ENROLLMENT_ID, COURSE_ID, COURSE_TITLE, SERIAL_NO, ISSUED_AT
                 FROM LEARNING_CERTIFICATES
                 WHERE LEARNER_SUBJECT=?
@@ -38,6 +53,14 @@ public class LearnerCertificateController {
                 rs.getString("ID"), rs.getString("ENROLLMENT_ID"), rs.getString("COURSE_ID"),
                 rs.getString("COURSE_TITLE"), rs.getString("SERIAL_NO"),
                 rs.getTimestamp("ISSUED_AT").toInstant()), subject);
+        if (readAudit != null) {
+            try {
+                readAudit.record(subject, certificates.size());
+            } catch (RuntimeException exception) {
+                log.error("Unable to persist learner certificate read audit event", exception);
+            }
+        }
+        return certificates;
     }
 
     @PostMapping("/api/v1/me/certificates/enrollments/{enrollmentId}")
@@ -81,6 +104,11 @@ public class LearnerCertificateController {
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     """, certificate.id(), certificate.enrollmentId(), subject, certificate.courseId(),
                     certificate.courseTitle(), certificate.serialNumber(), Timestamp.from(issuedAt));
+            if (audit != null) {
+                audit.record(subject, "LEARNER_CERTIFICATE_ISSUED", "LEARNER_CERTIFICATE",
+                        certificate.id(), "SUCCESS", null, "enrollmentId=" + enrollment.id()
+                                + ";courseId=" + enrollment.courseId());
+            }
             return certificate;
         } catch (DuplicateKeyException ex) {
             CertificateResponse concurrent = findByEnrollmentAndSubject(enrollmentId, subject);
