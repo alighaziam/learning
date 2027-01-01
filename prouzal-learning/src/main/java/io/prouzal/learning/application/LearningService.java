@@ -13,6 +13,7 @@ import io.prouzal.learning.infrastructure.persistence.repository.EnrollmentStatu
 import io.prouzal.learning.infrastructure.persistence.repository.LessonProgressRepository;
 import io.prouzal.learning.infrastructure.persistence.specification.EnrollmentSpecifications;
 import io.prouzal.kernel.outbox.OutboxService;
+import io.prouzal.kernel.audit.AuditService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -38,6 +39,7 @@ public class LearningService {
     private final OutboxService outbox;
     private final ClassroomOfferingAccess classroomOfferings;
     private final EnrollmentStatusHistoryRepository statusHistory;
+    private final AuditService auditService;
 
     @Autowired
     public LearningService(EnrollmentRepository enrollments,
@@ -47,8 +49,9 @@ public class LearningService {
                            PublishedLessonLookup lessons,
                            OutboxService outbox,
                            ClassroomOfferingAccess classroomOfferings,
-                           EnrollmentStatusHistoryRepository statusHistory) {
-        this(enrollments, progress, learner, courses, lessons, Clock.systemUTC(), outbox, classroomOfferings, statusHistory);
+                           EnrollmentStatusHistoryRepository statusHistory,
+                           AuditService auditService) {
+        this(enrollments, progress, learner, courses, lessons, Clock.systemUTC(), outbox, classroomOfferings, statusHistory, auditService);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -57,7 +60,7 @@ public class LearningService {
                     PublishedCourseLookup courses,
                     PublishedLessonLookup lessons,
                     Clock clock) {
-        this(enrollments, progress, learner, courses, lessons, clock, null, null, null);
+        this(enrollments, progress, learner, courses, lessons, clock, null, null, null, null);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -67,7 +70,7 @@ public class LearningService {
                     PublishedLessonLookup lessons,
                     Clock clock,
                     OutboxService outbox) {
-        this(enrollments, progress, learner, courses, lessons, clock, outbox, null, null);
+        this(enrollments, progress, learner, courses, lessons, clock, outbox, null, null, null);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -78,7 +81,7 @@ public class LearningService {
                     Clock clock,
                     OutboxService outbox,
                     ClassroomOfferingAccess classroomOfferings) {
-        this(enrollments, progress, learner, courses, lessons, clock, outbox, classroomOfferings, null);
+        this(enrollments, progress, learner, courses, lessons, clock, outbox, classroomOfferings, null, null);
     }
 
     LearningService(EnrollmentRepository enrollments,
@@ -90,6 +93,19 @@ public class LearningService {
                     OutboxService outbox,
                     ClassroomOfferingAccess classroomOfferings,
                     EnrollmentStatusHistoryRepository statusHistory) {
+        this(enrollments, progress, learner, courses, lessons, clock, outbox, classroomOfferings, statusHistory, null);
+    }
+
+    LearningService(EnrollmentRepository enrollments,
+                    LessonProgressRepository progress,
+                    CurrentLearner learner,
+                    PublishedCourseLookup courses,
+                    PublishedLessonLookup lessons,
+                    Clock clock,
+                    OutboxService outbox,
+                    ClassroomOfferingAccess classroomOfferings,
+                    EnrollmentStatusHistoryRepository statusHistory,
+                    AuditService auditService) {
         this.enrollments = enrollments;
         this.progress = progress;
         this.learner = learner;
@@ -99,6 +115,7 @@ public class LearningService {
         this.outbox = outbox;
         this.classroomOfferings = classroomOfferings;
         this.statusHistory = statusHistory;
+        this.auditService = auditService;
     }
 
     @Transactional
@@ -128,8 +145,10 @@ public class LearningService {
             var enrollment = existing.get();
             if (enrollment.getStatus() == EnrollmentStatus.CANCELLED) {
                 Instant now = clock.instant();
+                EnrollmentStatus previousStatus = enrollment.getStatus();
                 enrollment.reactivate(now);
                 enrollments.save(enrollment);
+                recordAuditStatusChange(enrollment, previousStatus, now);
                 recordStatusHistory(enrollment, now);
                 recordEvent(enrollment, "enrollment.created", null);
             }
@@ -138,6 +157,7 @@ public class LearningService {
         Instant now = clock.instant();
         EnrollmentEntity created = enrollments.save(new EnrollmentEntity(subject, courseId, offeringId, now));
         recordStatusHistory(created, now);
+        recordAuditStatusChange(created, null, now);
         recordEvent(created, "enrollment.created", null);
         return response(created);
     }
@@ -179,6 +199,7 @@ public class LearningService {
         if (previousStatus != enrollment.getStatus()) {
             enrollments.save(enrollment);
             recordStatusHistory(enrollment, now);
+            recordAuditStatusChange(enrollment, previousStatus, now);
             recordEvent(enrollment, "enrollment.cancelled", null);
         }
         return response(enrollment);
@@ -222,6 +243,7 @@ public class LearningService {
         recordEvent(enrollment, "lesson.progress.recorded", request.lessonId());
         if (previousStatus != enrollment.getStatus()) {
             recordStatusHistory(enrollment, now);
+            recordAuditStatusChange(enrollment, previousStatus, now);
         }
         if (previousStatus != EnrollmentStatus.COMPLETED
                 && enrollment.getStatus() == EnrollmentStatus.COMPLETED) {
@@ -322,6 +344,21 @@ public class LearningService {
                 .map(row -> new EnrollmentStatusTrend(java.time.LocalDate.parse(row.getEventDate()),
                         row.getActivatedCount(), row.getCompletedCount(), row.getCancelledCount()))
                 .toList();
+    }
+
+    /**
+     * Audit status transitions in the same transaction as the enrollment mutation.
+     * Only the opaque learner subject and status transition are recorded; no lesson
+     * content or personal profile data is copied into the audit details.
+     */
+    private void recordAuditStatusChange(EnrollmentEntity enrollment, EnrollmentStatus previousStatus,
+                                         java.time.Instant effectiveAt) {
+        if (auditService == null) return;
+        String from = previousStatus == null ? "NONE" : previousStatus.name();
+        String details = "from=" + from + ";to=" + enrollment.getStatus().name()
+                + ";effectiveAt=" + effectiveAt;
+        auditService.record(enrollment.getLearnerSubject(), "ENROLLMENT_STATUS_CHANGED",
+                "ENROLLMENT", enrollment.getId(), "SUCCESS", null, details);
     }
 
     private void recordStatusHistory(EnrollmentEntity enrollment, java.time.Instant effectiveAt) {
