@@ -26,6 +26,7 @@ import { FamilyLinksComponent } from './pages/family-links.component';
 import { GuardianPortalComponent } from './pages/guardian-portal.component';
 import { MyProfileComponent } from './pages/my-profile.component';
 import { CourseCatalogComponent } from './pages/course-catalog.component';
+import { AdminAuditEventsComponent } from './pages/admin-audit-events.component';
 
 const protectedRoutes: Routes = [
   { path: 'my-profile', component: MyProfileComponent, title: 'پروفایل من | پروزال' },
@@ -50,6 +51,7 @@ const protectedRoutes: Routes = [
   { path: 'lesson-studio', loadComponent: () => import('./pages/lesson-studio.component').then(module => module.LessonStudioComponent), title: 'کارگاه آموزش | پروزال' },
   { path: 'tutor', component: TutorComponent, title: 'یار تمرین ریاضی | پروزال' },
   { path: 'access', component: AccessManagementComponent, title: 'کاربران و دسترسی‌ها | پروزال' },
+  { path: 'audit-events', component: AdminAuditEventsComponent, title: 'گزارش رویدادهای مدیریتی | پروزال' },
   { path: '', component: DashboardComponent, title: 'نمای کلی | پروزال' },
   { path: 'courses', component: ResourcePageComponent, data: { key: 'courses' }, title: 'دوره‌ها | پروزال' },
   { path: 'learners', component: ResourcePageComponent, data: { key: 'learners' }, title: 'هنرجویان | پروزال' },
