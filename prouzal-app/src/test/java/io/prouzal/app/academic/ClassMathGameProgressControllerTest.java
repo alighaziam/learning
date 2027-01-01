@@ -80,6 +80,23 @@ class ClassMathGameProgressControllerTest {
                 eq(classId), eq(classId), eq(0L), eq(20));
     }
 
+    @Test
+    void auditsSuccessfulTeacherProgressReadWithoutLearnerDetails() {
+        var recorder = mock(io.prouzal.app.learning.LearnerProgressReadAuditRecorder.class);
+        var audited = new ClassMathGameProgressController(jdbc, recorder);
+        when(jdbc.queryForObject(contains("MEMBER_ROLE='TEACHER'"), eq(Integer.class),
+                eq(classId), eq("teacher-1"))).thenReturn(1);
+        when(jdbc.queryForObject(contains("COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS lm"),
+                eq(Long.class), eq(classId))).thenReturn(8L);
+        when(jdbc.query(contains("LEARNING_MATH_GAME_SESSIONS"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class))).thenReturn(List.of());
+
+        audited.getProgress(classId, null, 0, 20, authentication("teacher-1"));
+
+        verify(recorder).record("teacher-1", "TEACHER_CLASS_MATH_PROGRESS_VIEWED",
+                "CLASSROOM_LEARNER_PROGRESS", classId, "page=0;size=20;total=8");
+    }
+
     private JwtAuthenticationToken authentication(String subject) {
         Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").subject(subject)
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
