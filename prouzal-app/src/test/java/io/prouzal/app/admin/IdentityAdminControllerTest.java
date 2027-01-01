@@ -131,7 +131,7 @@ class IdentityAdminControllerTest {
         });
         server.start();
         try {
-            var controller = new IdentityAdminController("http://127.0.0.1:" + server.getAddress().getPort(), "prouzal", "service", "secret");
+            var controller = controller("http://127.0.0.1:" + server.getAddress().getPort(), "secret");
             assertThat(controller.users(0, 20, "student")).extracting(IdentityAdminController.User::username).containsExactly("student");
             assertThat(authHeader.get()).isEqualTo("Bearer service-token");
             assertThatThrownBy(() -> controller.users(0, 101, "")).isInstanceOf(ResponseStatusException.class);
