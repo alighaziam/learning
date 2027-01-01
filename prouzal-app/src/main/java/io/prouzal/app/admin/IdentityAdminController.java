@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,6 +32,7 @@ import org.slf4j.LoggerFactory;
 @PreAuthorize("hasRole('ADMIN')")
 public class IdentityAdminController {
     private static final Logger log = LoggerFactory.getLogger(IdentityAdminController.class);
+    private static final String REALM_ENTITY = "REALM";
     private final RestClient client;
     private final String realm;
     private final String clientId;
@@ -51,16 +53,18 @@ public class IdentityAdminController {
 
     @GetMapping("/users")
     public List<User> users(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
-                            @RequestParam(defaultValue = "") String q) {
+                            @RequestParam(defaultValue = "") String q, JwtAuthenticationToken authentication) {
         if (page < 0 || size < 1 || size > 100 || page > 100000 || q.length() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        return get("/admin/realms/{realm}/users?first={first}&max={max}&search={search}",
-                new ParameterizedTypeReference<List<User>>() {}, realm, page * size, size, q);
+        return executeAuditedRead(authentication, "IDENTITY_USERS_LIST", REALM_ENTITY,
+                () -> get("/admin/realms/{realm}/users?first={first}&max={max}&search={search}",
+                        new ParameterizedTypeReference<List<User>>() {}, realm, page * size, size, q));
     }
 
     @GetMapping("/users/count")
-    public Integer userCount(@RequestParam(defaultValue = "") String q) {
+    public Integer userCount(@RequestParam(defaultValue = "") String q, JwtAuthenticationToken authentication) {
         if (q.length() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        Integer count = get("/admin/realms/{realm}/users/count?search={search}", new ParameterizedTypeReference<Integer>() {}, realm, q);
+        Integer count = executeAuditedRead(authentication, "IDENTITY_USERS_COUNT", REALM_ENTITY,
+                () -> get("/admin/realms/{realm}/users/count?search={search}", new ParameterizedTypeReference<Integer>() {}, realm, q));
         if (count == null || count < 0) throw unavailable();
         return count;
     }
@@ -95,7 +99,10 @@ public class IdentityAdminController {
     }
 
     @GetMapping("/roles")
-    public List<Role> roles() { return get("/admin/realms/{realm}/roles", new ParameterizedTypeReference<List<Role>>() {}, realm); }
+    public List<Role> roles(JwtAuthenticationToken authentication) {
+        return executeAuditedRead(authentication, "IDENTITY_ROLES_LIST", REALM_ENTITY,
+                () -> get("/admin/realms/{realm}/roles", new ParameterizedTypeReference<List<Role>>() {}, realm));
+    }
 
     @PostMapping("/roles")
     @ResponseStatus(HttpStatus.CREATED)
@@ -118,8 +125,11 @@ public class IdentityAdminController {
     }
 
     @GetMapping("/users/{id}/roles")
-    public List<Role> userRoles(@PathVariable String id) {
-        requireUser(id); return get("/admin/realms/{realm}/users/{id}/role-mappings/realm", new ParameterizedTypeReference<List<Role>>() {}, realm, id);
+    public List<Role> userRoles(@PathVariable String id, JwtAuthenticationToken authentication) {
+        requireUser(id);
+        return executeAuditedRead(authentication, "IDENTITY_USER_ROLES_READ", id,
+                () -> get("/admin/realms/{realm}/users/{id}/role-mappings/realm",
+                        new ParameterizedTypeReference<List<Role>>() {}, realm, id));
     }
 
     @PutMapping("/users/{id}/password")
@@ -155,12 +165,19 @@ public class IdentityAdminController {
         });
     }
 
-
     private void executeAudited(JwtAuthenticationToken authentication, String action, String entityId, Runnable externalOperation) {
+        executeAuditedRead(authentication, action, entityId, () -> {
+            externalOperation.run();
+            return null;
+        });
+    }
+
+    private <T> T executeAuditedRead(JwtAuthenticationToken authentication, String action, String entityId, Supplier<T> externalOperation) {
         String actor = authentication.getToken().getSubject();
         auditRecorder.recordIntent(actor, action, entityId);
+        final T result;
         try {
-            externalOperation.run();
+            result = externalOperation.get();
         } catch (RuntimeException exception) {
             try {
                 auditRecorder.recordOutcome(actor, action, entityId, false);
@@ -174,9 +191,10 @@ public class IdentityAdminController {
             auditRecorder.recordOutcome(actor, action, entityId, true);
         } catch (RuntimeException auditException) {
             // The committed intent remains as a reconciliation signal. Do not
-            // report failure to the caller after the external side effect succeeded.
-            log.error("Identity administration succeeded but its audit outcome is pending reconciliation for action {}", action, auditException);
+            // report failure after a read or external side effect has completed.
+            log.error("Identity administration action completed but its audit outcome is pending reconciliation for action {}", action, auditException);
         }
+        return result;
     }
 
     private User requireUser(String id) {
