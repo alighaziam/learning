@@ -4,6 +4,7 @@ import io.prouzal.assessment.application.AssessmentService;
 import io.prouzal.kernel.audit.AuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,4 +105,21 @@ class ClassGradebookControllerTest {
                 authentication("teacher-1"))).getStatusCode().value());
         verifyNoInteractions(assessments);
     }
+
+    @Test
+    void auditsSuccessfulGradebookReadsWithoutPersistingSearchTermsOrLearnerData() {
+        String classId = "9f3f2a2a-0c1e-4e56-9c2a-0a0c1a0c1a0c";
+        TeacherGradebookAuditRecorder readAudit = mock(TeacherGradebookAuditRecorder.class);
+        ClassGradebookController audited = new ClassGradebookController(jdbc, assessments, audit, readAudit);
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
+        when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class))).thenReturn(java.util.List.of());
+
+        var result = audited.getGradebook(classId, "private learner search", 0, 20, authentication("teacher-1"));
+
+        assertTrue(result.items().isEmpty());
+        verify(readAudit).recordRead("teacher-1", "TEACHER_GRADEBOOK_VIEW", "CLASSROOM",
+                classId, "page=0;size=20;items=0");
+    }
+
 }
