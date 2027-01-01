@@ -74,7 +74,7 @@ class AdminListsControllerTest {
                 .when(notificationCommands).retryTerminalFailure("notification-1");
 
         assertThatThrownBy(() -> controller.retryNotification("notification-1", administrator))
-                .isInstanceOf(IllegalStateException.class);
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
 
         verify(notificationCommands).retryTerminalFailure("notification-1");
         verifyNoInteractions(audit);
