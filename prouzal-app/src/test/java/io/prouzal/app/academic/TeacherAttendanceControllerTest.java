@@ -77,9 +77,12 @@ class TeacherAttendanceControllerTest {
     @Test
     void recordsSuccessfulAttendanceChangesInTheBusinessTransaction() throws NoSuchMethodException {
         when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
-        when(jdbc.queryForList(anyString(), eq(String.class), any(Object[].class))).thenReturn(List.of("session-1"));
         when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
-        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+        when(jdbc.query(startsWith("SELECT ID FROM SCHOOL_ATTENDANCE_SESSIONS"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of("session-1"));
+        when(jdbc.query(startsWith("SELECT m.USER_SUBJECT"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
                 .thenReturn(List.of(new TeacherAttendanceController.AttendanceEntry(
                         "learner-1", "PRESENT", null, Instant.parse("2027-01-01T00:00:00Z"))));
         var request = new TeacherAttendanceController.SaveAttendance(courseId, LocalDate.now(),
