@@ -1,10 +1,14 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -18,8 +22,15 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 public class ClassScheduleController {
     private final JdbcTemplate jdbc;
+    private final AuditService audit;
 
-    public ClassScheduleController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    @Autowired
+    public ClassScheduleController(JdbcTemplate jdbc, AuditService audit) {
+        this.jdbc = jdbc;
+        this.audit = audit;
+    }
+
+    ClassScheduleController(JdbcTemplate jdbc) { this(jdbc, null); }
 
     @GetMapping("/admin/classes/{classId}/schedule")
     @PreAuthorize("hasRole('ADMIN')")
@@ -45,6 +56,8 @@ public class ClassScheduleController {
         String id = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO SCHOOL_CLASS_SCHEDULES (ID,CLASSROOM_ID,COURSE_ID,TEACHER_SUBJECT,DAY_OF_WEEK,START_MINUTE,END_MINUTE,ROOM_LABEL,CREATED_AT) VALUES (?,?,?,?,?,?,?,?,SYSTIMESTAMP)",
                 id, classId, request.courseId(), request.teacherSubject().trim(), request.dayOfWeek(), start, end, normalizeRoom(request.roomLabel()));
+        recordAudit("CLASS_SCHEDULE_CREATED", "CLASS_SCHEDULE", id,
+                "classroomId=" + classId + ";courseId=" + request.courseId() + ";dayOfWeek=" + request.dayOfWeek());
         return new ScheduleEntry(id, classId, request.courseId(), request.teacherSubject().trim(), request.dayOfWeek(),
                 request.startsAt(), request.endsAt(), normalizeRoom(request.roomLabel()));
     }
@@ -64,6 +77,8 @@ public class ClassScheduleController {
         ensureNoConflict(classId, request.teacherSubject(), request.dayOfWeek(), start, end, scheduleId);
         jdbc.update("UPDATE SCHOOL_CLASS_SCHEDULES SET COURSE_ID=?,TEACHER_SUBJECT=?,DAY_OF_WEEK=?,START_MINUTE=?,END_MINUTE=?,ROOM_LABEL=? WHERE ID=? AND CLASSROOM_ID=?",
                 request.courseId(), request.teacherSubject().trim(), request.dayOfWeek(), start, end, normalizeRoom(request.roomLabel()), scheduleId, classId);
+        recordAudit("CLASS_SCHEDULE_UPDATED", "CLASS_SCHEDULE", scheduleId,
+                "classroomId=" + classId + ";courseId=" + request.courseId() + ";dayOfWeek=" + request.dayOfWeek());
         return new ScheduleEntry(scheduleId, classId, request.courseId(), request.teacherSubject().trim(), request.dayOfWeek(),
                 request.startsAt(), request.endsAt(), normalizeRoom(request.roomLabel()));
     }
@@ -71,10 +86,12 @@ public class ClassScheduleController {
     @DeleteMapping("/admin/classes/{classId}/schedule/{scheduleId}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     public void delete(@PathVariable String classId, @PathVariable String scheduleId) {
         validateId(classId); validateId(scheduleId);
         if (jdbc.update("DELETE FROM SCHOOL_CLASS_SCHEDULES WHERE ID=? AND CLASSROOM_ID=?", scheduleId, classId) == 0)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        recordAudit("CLASS_SCHEDULE_DELETED", "CLASS_SCHEDULE", scheduleId, "classroomId=" + classId);
     }
 
     @GetMapping("/teacher/schedule")
@@ -93,6 +110,13 @@ public class ClassScheduleController {
         Integer assigned = jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER'", Integer.class, classId, teacher);
         if (assigned == null || assigned == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return listForClass(classId);
+    }
+
+    private void recordAudit(String action, String entityType, String entityId, String details) {
+        if (audit == null) return;
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        audit.record(authentication == null ? null : authentication.getName(), action, entityType,
+                entityId, "SUCCESS", null, details);
     }
 
     private List<ScheduleEntry> listForClass(String classId) {

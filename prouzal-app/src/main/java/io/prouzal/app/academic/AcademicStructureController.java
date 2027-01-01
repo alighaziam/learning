@@ -1,10 +1,14 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,11 +22,20 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 public class AcademicStructureController {
     private final JdbcTemplate jdbc;
-    public AcademicStructureController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final AuditService audit;
+
+    @Autowired
+    public AcademicStructureController(JdbcTemplate jdbc, AuditService audit) {
+        this.jdbc = jdbc;
+        this.audit = audit;
+    }
+
+    AcademicStructureController(JdbcTemplate jdbc) { this(jdbc, null); }
 
     @PostMapping("/admin/academic-years")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public AcademicYear createYear(@Valid @RequestBody CreateYear request) {
         if (!request.endsOn().isAfter(request.startsOn())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "End date must be after start date");
         String id = UUID.randomUUID().toString();
@@ -32,6 +45,7 @@ public class AcademicStructureController {
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Academic year title already exists");
         }
+        recordAudit("ACADEMIC_YEAR_CREATED", "ACADEMIC_YEAR", id, "status=PLANNED");
         return new AcademicYear(id, request.title().trim(), request.startsOn(), request.endsOn(), "PLANNED");
     }
 
@@ -44,17 +58,21 @@ public class AcademicStructureController {
 
     @PatchMapping("/admin/academic-years/{yearId}/status")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public AcademicYear changeYearStatus(@PathVariable String yearId, @Valid @RequestBody ChangeYearStatus request) {
         validateId(yearId);
         if (jdbc.update("UPDATE SCHOOL_ACADEMIC_YEARS SET STATUS=? WHERE ID=?", request.status(), yearId) == 0)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return jdbc.queryForObject("SELECT ID,TITLE,STARTS_ON,ENDS_ON,STATUS FROM SCHOOL_ACADEMIC_YEARS WHERE ID=?",
+        AcademicYear changed = jdbc.queryForObject("SELECT ID,TITLE,STARTS_ON,ENDS_ON,STATUS FROM SCHOOL_ACADEMIC_YEARS WHERE ID=?",
                 (r,n) -> new AcademicYear(r.getString(1),r.getString(2),r.getDate(3).toLocalDate(),r.getDate(4).toLocalDate(),r.getString(5)), yearId);
+        recordAudit("ACADEMIC_YEAR_STATUS_CHANGED", "ACADEMIC_YEAR", yearId, "to=" + request.status());
+        return changed;
     }
 
     @PostMapping("/admin/academic-years/{yearId}/classes")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
     public Classroom createClass(@PathVariable String yearId, @Valid @RequestBody CreateClass request) {
         validateId(yearId);
         if (jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_ACADEMIC_YEARS WHERE ID=?", Integer.class, yearId) == 0)
@@ -66,6 +84,7 @@ public class AcademicStructureController {
         } catch (org.springframework.dao.DuplicateKeyException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Class title already exists in this academic year");
         }
+        recordAudit("CLASSROOM_CREATED", "CLASSROOM", id, "academicYearId=" + yearId + ";gradeCode=" + request.gradeCode().trim() + ";capacity=" + request.capacity());
         return new Classroom(id, yearId, request.title().trim(), request.gradeCode().trim(), request.capacity(), 0, 0);
     }
 
@@ -107,6 +126,7 @@ public class AcademicStructureController {
                     (ID,MEMBER_ID,CLASSROOM_ID,USER_SUBJECT,MEMBER_ROLE,STARTED_AT)
                 VALUES (?,?,?,?,?,SYSTIMESTAMP)
                 """, UUID.randomUUID().toString(), id, classId, request.userSubject().trim(), request.role());
+        recordAudit("CLASSROOM_MEMBER_ADDED", "CLASSROOM_MEMBER", id, "classroomId=" + classId + ";role=" + request.role());
         return new Member(id, classId, request.userSubject().trim(), request.role());
     }
 
@@ -161,6 +181,7 @@ public class AcademicStructureController {
                 """, memberId, classId, classId);
         if (jdbc.update("DELETE FROM SCHOOL_CLASSROOM_MEMBERS WHERE ID=? AND CLASSROOM_ID=?", memberId, classId) == 0)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        recordAudit("CLASSROOM_MEMBER_REMOVED", "CLASSROOM_MEMBER", memberId, "classroomId=" + classId);
     }
 
 
@@ -182,6 +203,13 @@ public class AcademicStructureController {
         if (assigned == null || assigned == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return jdbc.query("SELECT ID,CLASSROOM_ID,USER_SUBJECT,MEMBER_ROLE FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND MEMBER_ROLE='LEARNER' ORDER BY CREATED_AT FETCH FIRST 500 ROWS ONLY",
                 (r,n) -> new Member(r.getString(1),r.getString(2),r.getString(3),r.getString(4)), classId);
+    }
+
+    private void recordAudit(String action, String entityType, String entityId, String details) {
+        if (audit == null) return;
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        audit.record(authentication == null ? null : authentication.getName(), action, entityType,
+                entityId, "SUCCESS", null, details);
     }
 
     private String currentSubject(org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken authentication) {
