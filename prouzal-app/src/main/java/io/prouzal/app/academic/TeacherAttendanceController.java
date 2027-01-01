@@ -2,6 +2,7 @@ package io.prouzal.app.academic;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import io.prouzal.kernel.audit.AuditService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,8 +22,12 @@ import java.util.*;
 @PreAuthorize("hasRole('TEACHER')")
 public class TeacherAttendanceController {
     private final JdbcTemplate jdbc;
+    private final AuditService audit;
 
-    public TeacherAttendanceController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public TeacherAttendanceController(JdbcTemplate jdbc, AuditService audit) {
+        this.jdbc = jdbc;
+        this.audit = audit;
+    }
 
     @GetMapping
     public AttendanceView getAttendance(@PathVariable String classId,
@@ -84,6 +89,9 @@ public class TeacherAttendanceController {
                     sessionId, mark.learnerSubject(), mark.status(), mark.note(), teacher,
                     UUID.randomUUID().toString(), sessionId, mark.learnerSubject(), mark.status(), mark.note(), teacher);
         }
+        audit.record(teacher, "TEACHER_ATTENDANCE_RECORDED", "ATTENDANCE_REGISTER", classId,
+                "SUCCESS", null, "courseId=" + request.courseId() + ";date=" + request.date()
+                        + ";records=" + request.records().size());
         return getAttendance(classId, request.courseId(), request.date(), authentication);
     }
 
