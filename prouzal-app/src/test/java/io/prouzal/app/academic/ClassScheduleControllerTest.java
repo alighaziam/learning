@@ -1,8 +1,12 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalTime;
@@ -15,7 +19,11 @@ import static org.mockito.Mockito.*;
 
 class ClassScheduleControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final ClassScheduleController controller = new ClassScheduleController(jdbc);
+    private final AuditService audit = mock(AuditService.class);
+    private final ClassScheduleController controller = new ClassScheduleController(jdbc, audit);
+
+    @AfterEach
+    void clearSecurityContext() { SecurityContextHolder.clearContext(); }
     private final String classId = UUID.randomUUID().toString();
     private final String courseId = UUID.randomUUID().toString();
     private final String teacher = "teacher-subject-1";
@@ -29,7 +37,9 @@ class ClassScheduleControllerTest {
     }
 
     @Test
-    void createsScheduleWhenCourseAndTeacherBelongToClassAndNoConflictExists() {
+    void createsScheduleWhenCourseAndTeacherBelongToClassAndNoConflictExists() { 
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("admin-subject", "n/a"));
         when(jdbc.queryForObject(contains("SCHOOL_CLASSROOMS"), eq(Integer.class), eq(classId))).thenReturn(1);
         when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_COURSES"), eq(Integer.class), eq(classId), eq(courseId))).thenReturn(1);
         when(jdbc.queryForObject(contains("SCHOOL_CLASSROOM_MEMBERS"), eq(Integer.class), eq(classId), eq(teacher))).thenReturn(1);
@@ -46,6 +56,8 @@ class ClassScheduleControllerTest {
         assertThat(result.startsAt()).isEqualTo(LocalTime.of(9,0));
         assertThat(result.endsAt()).isEqualTo(LocalTime.of(10,0));
         verify(jdbc).update(contains("INSERT INTO SCHOOL_CLASS_SCHEDULES"), any(Object[].class));
+        verify(audit).record("admin-subject", "CLASS_SCHEDULE_CREATED", "CLASS_SCHEDULE", result.id(),
+                "SUCCESS", null, "classroomId=" + classId + ";courseId=" + courseId + ";dayOfWeek=1");
     }
 
     @Test
