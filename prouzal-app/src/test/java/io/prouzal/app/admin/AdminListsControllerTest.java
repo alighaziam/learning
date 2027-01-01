@@ -19,6 +19,7 @@ import org.springframework.validation.annotation.Validated;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class AdminListsControllerTest {
@@ -64,6 +65,19 @@ class AdminListsControllerTest {
         verify(audit).record("admin-subject", "NOTIFICATION_MANUAL_RETRY", "NOTIFICATION",
                 "notification-1", "SUCCESS", null, "Manual retry requested by administrator");
         verifyNoMoreInteractions(notificationCommands, audit);
+    }
+
+    @Test
+    void doesNotAuditNotificationRetryWhenTheCommandFails() {
+        var administrator = new UsernamePasswordAuthenticationToken("admin-subject", "n/a");
+        doThrow(new IllegalStateException("notification is not retryable"))
+                .when(notificationCommands).retryTerminalFailure("notification-1");
+
+        assertThatThrownBy(() -> controller.retryNotification("notification-1", administrator))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(notificationCommands).retryTerminalFailure("notification-1");
+        verifyNoInteractions(audit);
     }
 
     @Test
