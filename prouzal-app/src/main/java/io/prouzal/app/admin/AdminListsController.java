@@ -42,17 +42,29 @@ public class AdminListsController {
     private final NotificationCommandService notificationCommands;
     private final AdminInvoiceQueryService invoices;
     private final AuditService audit;
+    private final AdminListReadAuditRecorder readAudit;
+    private static final Logger log = LoggerFactory.getLogger(AdminListsController.class);
 
     public AdminListsController(AdminEnrollmentQueryService enrollments,
                                 AdminNotificationQueryService notifications,
                                 AdminInvoiceQueryService invoices,
                                 NotificationCommandService notificationCommands,
                                 AuditService audit) {
+        this(enrollments, notifications, invoices, notificationCommands, audit, null);
+    }
+
+    @Autowired
+    public AdminListsController(AdminEnrollmentQueryService enrollments,
+                                AdminNotificationQueryService notifications,
+                                AdminInvoiceQueryService invoices,
+                                NotificationCommandService notificationCommands,
+                                AuditService audit, AdminListReadAuditRecorder readAudit) {
         this.enrollments = enrollments;
         this.notifications = notifications;
         this.invoices = invoices;
         this.notificationCommands = notificationCommands;
         this.audit = audit;
+        this.readAudit = readAudit;
     }
 
     @GetMapping("/enrollments")
