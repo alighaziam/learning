@@ -1,6 +1,7 @@
 package io.prouzal.app.homework;
 
 import io.prouzal.catalog.application.CourseCatalogService;
+import io.prouzal.kernel.audit.AuditService;
 import io.prouzal.notification.application.NotificationCommandService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
@@ -30,11 +31,13 @@ public class TeacherHomeworkController {
     private final JdbcTemplate jdbc;
     private final CourseCatalogService courses;
     private final NotificationCommandService notifications;
+    private final AuditService audit;
 
-    public TeacherHomeworkController(JdbcTemplate jdbc, CourseCatalogService courses, NotificationCommandService notifications) {
+    public TeacherHomeworkController(JdbcTemplate jdbc, CourseCatalogService courses, NotificationCommandService notifications, AuditService audit) {
         this.jdbc = jdbc;
         this.courses = courses;
         this.notifications = notifications;
+        this.audit = audit;
     }
 
     @PostMapping("/courses/{courseId}/homework")
@@ -64,6 +67,10 @@ public class TeacherHomeworkController {
             notifications.requestInApp(learner, "homework.created", "تکلیف جدید: " + title,
                     "یک تکلیف جدید برای شما ثبت شده است.", key);
         }
+        audit.record(teacher, "TEACHER_HOMEWORK_CREATED", "HOMEWORK", id,
+                "SUCCESS", null, "courseId=" + courseId);
+        audit.record(teacher, "TEACHER_CLASS_MISSION_CREATED", "CLASS_MISSION", id,
+                "SUCCESS", null, "classroomId=" + classId + ";courseId=" + courseId);
         return new HomeworkSummary(id, courseId, title, description, request.dueAt(), Instant.now());
     }
     @PostMapping("/classes/{classId}/courses/{courseId}/missions")
@@ -99,6 +106,8 @@ public class TeacherHomeworkController {
         requireEditableMission(classId, homeworkId, subject(authentication)); validateMission(request, classId);
         jdbc.update("UPDATE SCHOOL_HOMEWORK SET TITLE=?,DESCRIPTION=?,DUE_AT=? WHERE ID=?", request.title().trim(), missionDescription(request), request.dueAt()==null?null:java.sql.Timestamp.from(request.dueAt()), homeworkId);
         jdbc.update("UPDATE SCHOOL_CLASS_MISSIONS SET POINTS=?,TARGET_SUBJECT=?,MIN_PERCENT=?,CLOSE_AT_DUE=? WHERE HOMEWORK_ID=?", request.points(), target(request), request.minPercent(), request.closeAtDue()?1:0, homeworkId);
+        audit.record(teacher, "TEACHER_CLASS_MISSION_UPDATED", "CLASS_MISSION", homeworkId,
+                "SUCCESS", null, "classroomId=" + classId);
     }
     @DeleteMapping("/classes/{classId}/missions/{homeworkId}")
     @Transactional
@@ -106,6 +115,8 @@ public class TeacherHomeworkController {
         requireEditableMission(classId, homeworkId, subject(authentication));
         jdbc.update("DELETE FROM SCHOOL_CLASS_MISSIONS WHERE HOMEWORK_ID=?", homeworkId);
         jdbc.update("DELETE FROM SCHOOL_HOMEWORK WHERE ID=?", homeworkId);
+        audit.record(teacher, "TEACHER_CLASS_MISSION_DELETED", "CLASS_MISSION", homeworkId,
+                "SUCCESS", null, "classroomId=" + classId);
     }
     private void requireClassTeacher(String classId, String teacher) {
         validateId(classId); Integer allowed=jdbc.queryForObject("SELECT COUNT(*) FROM SCHOOL_CLASSROOM_MEMBERS WHERE CLASSROOM_ID=? AND USER_SUBJECT=? AND MEMBER_ROLE='TEACHER'", Integer.class, classId, teacher);
@@ -189,7 +200,9 @@ public class TeacherHomeworkController {
                 request.score(), request.maxScore(), request.feedback() == null ? null : request.feedback().trim(),
                 teacher, submissionId, homeworkId, teacher);
         if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return jdbc.queryForObject("SELECT ID,LEARNER_SUBJECT,ANSWER_TEXT,SUBMITTED_AT,SCORE,MAX_SCORE,FEEDBACK,REVIEWED_AT,REVIEWED_BY FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE ID=?",
+        audit.record(teacher, "TEACHER_HOMEWORK_SUBMISSION_REVIEWED", "HOMEWORK_SUBMISSION", submissionId,
+                "SUCCESS", null, "homeworkId=" + homeworkId);
+        return jdbc.queryForObject("SELECT ID,LEARNER_SUBJECT,ANSWER_TEXT,SUBMITTED_AT,SCORE,MAX_SCORE,FEEDBACK,REVIEWED_AT,REVIEWED_BY FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE ID=?,
                 (row, number) -> toSubmission(row), submissionId);
     }
 
