@@ -38,6 +38,20 @@ class LearnerCertificateControllerTest {
     }
 
     @Test
+    void auditsSuccessfulCertificateCollectionReadsWithoutCertificateDetails() {
+        LearnerCertificateReadAuditRecorder recorder = mock(LearnerCertificateReadAuditRecorder.class);
+        LearnerCertificateController audited = new LearnerCertificateController(jdbc, catalog, null, recorder);
+        when(jdbc.query(anyString(), any(RowMapper.class), eq("learner-1")))
+                .thenReturn(List.of(new LearnerCertificateController.CertificateResponse(
+                        "id", "enrollment", "course", "Java", "serial", Instant.parse("2026-01-01T00:00:00Z"))));
+
+        var result = audited.mine(authentication("learner-1"));
+
+        assertEquals(1, result.size());
+        verify(recorder).record("learner-1", 1);
+    }
+
+    @Test
     void refusesToIssueForAnEnrollmentThatIsNotCompleted() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq("enrollment-1"), eq("learner-1")))
                 .thenReturn(List.of());
