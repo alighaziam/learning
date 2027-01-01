@@ -17,6 +17,7 @@ class AuditEventEntityTest {
                 "USER", "user-123", "SUCCESS", "request-456", "{\"role\":\"TEACHER\"}", occurredAt);
 
         assertThat(event.getId()).isNotBlank();
+        assertThat(event.isNew()).isTrue();
         assertThat(event.getActorSubject()).isEqualTo("admin-subject");
         assertThat(event.getAction()).isEqualTo("user.role.changed");
         assertThat(event.getEntityType()).isEqualTo("USER");

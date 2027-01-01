@@ -1,7 +1,13 @@
 package io.prouzal.kernel.audit;
 
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.repository.Repository;
 
-public interface AuditEventRepository extends JpaRepository<AuditEventEntity, String>, JpaSpecificationExecutor<AuditEventEntity> {
+/**
+ * Append-oriented audit repository. Deliberately exposes no update or delete operations.
+ */
+public interface AuditEventRepository extends Repository<AuditEventEntity, String>,
+        JpaSpecificationExecutor<AuditEventEntity> {
+
+    <S extends AuditEventEntity> S save(S entity);
 }

@@ -6,6 +6,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -16,7 +18,7 @@ import java.util.UUID;
         @Index(name = "IX_AUDIT_ENTITY_TIME", columnList = "ENTITY_TYPE,ENTITY_ID,OCCURRED_AT"),
         @Index(name = "IX_AUDIT_ACTION_TIME", columnList = "ACTION,OCCURRED_AT")
 })
-public class AuditEventEntity {
+public class AuditEventEntity implements Persistable<String> {
 
     @Id
     @Column(name = "ID", length = 36, nullable = false)
@@ -92,7 +94,12 @@ public class AuditEventEntity {
         }
     }
 
+    @Override
     public String getId() { return id; }
+
+    @Override
+    @Transient
+    public boolean isNew() { return true; }
     public String getActorSubject() { return actorSubject; }
     public String getAction() { return action; }
     public String getEntityType() { return entityType; }
