@@ -49,7 +49,10 @@ interface AuditPage {
         <label>شناسه موجودیت
           <input type="text" [value]="entityId()" (input)="entityId.set($any($event.target).value)" maxlength="120">
         </label>
-        <label>شناسه درخواست\n          <input type="text" [value]="requestId()" (input)="requestId.set($any($event.target).value)" maxlength="100">\n        </label>\n        <label>نتیجه عملیات
+        <label>شناسه درخواست
+          <input type="text" [value]="requestId()" (input)="requestId.set($any($event.target).value)" maxlength="100">
+        </label>
+        <label>نتیجه عملیات
           <select [value]="outcome()" (change)="outcome.set($any($event.target).value)">
             <option value="">همه</option>
             <option value="SUCCESS">موفق</option>
