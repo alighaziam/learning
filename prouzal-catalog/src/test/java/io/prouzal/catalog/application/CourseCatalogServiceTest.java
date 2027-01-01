@@ -120,7 +120,7 @@ class CourseCatalogServiceTest {
         when(repository.existsBySlug("java")).thenReturn(false);
         when(repository.save(any(CourseEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var result = service.create(" Java ", "java", "  Fundamentals  ");
+        var result = service.create(" Java ", "java", "  Fundamentals  ", "admin");
 
         assertThat(result.title()).isEqualTo("Java");
         assertThat(result.slug()).isEqualTo("java");
@@ -136,7 +136,7 @@ class CourseCatalogServiceTest {
     void rejectsDuplicateSlugOnCreate() {
         when(repository.existsBySlug("java")).thenReturn(true);
 
-        assertThatThrownBy(() -> service.create("Java", "java", null))
+        assertThatThrownBy(() -> service.create("Java", "java", null, "admin"))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(error -> ((ResponseStatusException) error).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
@@ -160,7 +160,7 @@ class CourseCatalogServiceTest {
         archived.changeStatus(CourseStatus.ARCHIVED, NOW);
         when(repository.findById("course-1")).thenReturn(Optional.of(archived));
 
-        assertThatThrownBy(() -> service.update("course-1", "Updated", "updated", null))
+        assertThatThrownBy(() -> service.update("course-1", "Updated", "updated", null, "admin"))
                 .isInstanceOf(ResponseStatusException.class)
                 .extracting(error -> ((ResponseStatusException) error).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);

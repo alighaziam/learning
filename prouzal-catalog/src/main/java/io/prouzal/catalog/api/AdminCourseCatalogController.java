@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -59,27 +60,29 @@ public class AdminCourseCatalogController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_WRITE')")
     @ResponseStatus(HttpStatus.CREATED)
-    public CourseResponse create(@Valid @RequestBody CreateCourseRequest request) {
-        return service.create(request.title(), request.slug(), request.summary());
+    public CourseResponse create(@Valid @RequestBody CreateCourseRequest request, Authentication authentication) {
+        return service.create(request.title(), request.slug(), request.summary(), authentication.getName());
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_WRITE')")
-    public CourseResponse update(@PathVariable String id, @Valid @RequestBody UpdateCourseRequest request) {
-        return service.update(id, request.title(), request.slug(), request.summary());
+    public CourseResponse update(@PathVariable String id, @Valid @RequestBody UpdateCourseRequest request,
+                                 Authentication authentication) {
+        return service.update(id, request.title(), request.slug(), request.summary(), authentication.getName());
     }
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_WRITE')")
     public CourseResponse changeStatus(@PathVariable String id,
-                                       @Valid @RequestBody ChangeCourseStatusRequest request) {
-        return service.changeStatus(id, request.status());
+                                       @Valid @RequestBody ChangeCourseStatusRequest request,
+                                       Authentication authentication) {
+        return service.changeStatus(id, request.status(), authentication.getName());
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'COURSES_WRITE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void archive(@PathVariable String id) {
-        service.archive(id);
+    public void archive(@PathVariable String id, Authentication authentication) {
+        service.archive(id, authentication.getName());
     }
 }
