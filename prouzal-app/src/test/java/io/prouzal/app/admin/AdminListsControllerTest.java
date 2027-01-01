@@ -100,11 +100,11 @@ class AdminListsControllerTest {
                 notificationCommands, audit, recorder);
         var actor = administrator();
         Page<AdminEnrollmentQueryService.EnrollmentRow> enrollmentPage =
-                new PageImpl<>(List.of(), PageRequest.of(1, 10), 14);
+                new PageImpl<>(List.of(), PageRequest.of(1, 10), 30);
         Page<AdminNotificationQueryService.NotificationRow> notificationPage =
-                new PageImpl<>(List.of(), PageRequest.of(0, 20), 7);
+                new PageImpl<>(List.of(), PageRequest.of(0, 20), 27);
         Page<AdminInvoiceQueryService.InvoiceRow> invoicePage =
-                new PageImpl<>(List.of(), PageRequest.of(2, 25), 61);
+                new PageImpl<>(List.of(), PageRequest.of(2, 25), 100);
         when(enrollments.search(1, 10, EnrollmentStatus.ACTIVE, "private-search"))
                 .thenReturn(enrollmentPage);
         when(notifications.search(0, 20, NotificationStatus.FAILED, "private-search"))
@@ -116,9 +116,9 @@ class AdminListsControllerTest {
         audited.notifications(0, 20, NotificationStatus.FAILED, "private-search", actor);
         audited.invoices(2, 25, InvoiceStatus.ISSUED, "private-search", actor);
 
-        verify(recorder).record("admin-subject", "ADMIN_ENROLLMENT_LIST_VIEWED", "ENROLLMENTS", 1, 10, 14);
-        verify(recorder).record("admin-subject", "ADMIN_NOTIFICATION_LIST_VIEWED", "NOTIFICATIONS", 0, 20, 7);
-        verify(recorder).record("admin-subject", "ADMIN_INVOICE_LIST_VIEWED", "INVOICES", 2, 25, 61);
+        verify(recorder).record("admin-subject", "ADMIN_ENROLLMENT_LIST_VIEWED", "ENROLLMENTS", 1, 10, 30);
+        verify(recorder).record("admin-subject", "ADMIN_NOTIFICATION_LIST_VIEWED", "NOTIFICATIONS", 0, 20, 27);
+        verify(recorder).record("admin-subject", "ADMIN_INVOICE_LIST_VIEWED", "INVOICES", 2, 25, 100);
     }
 
     private UsernamePasswordAuthenticationToken administrator() {
