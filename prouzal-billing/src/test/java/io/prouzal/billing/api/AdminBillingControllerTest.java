@@ -38,7 +38,7 @@ class AdminBillingControllerTest {
         when(queries.search(1, 10, InvoiceStatus.ISSUED, "java")).thenReturn(expected);
         var controller = new AdminBillingController(invoices, queries, mock(AuditService.class));
 
-        var result = controller.search("java", InvoiceStatus.ISSUED, 1, 10);
+        var result = controller.search("java", InvoiceStatus.ISSUED, 1, 10, mock(Authentication.class));
 
         assertThat(result).isSameAs(expected);
         verify(queries).search(1, 10, InvoiceStatus.ISSUED, "java");
@@ -87,7 +87,7 @@ class AdminBillingControllerTest {
     void validatesAdminSearchQueryAndPaginationBounds() throws NoSuchMethodException {
         assertThat(AdminBillingController.class.isAnnotationPresent(Validated.class)).isTrue();
         var method = AdminBillingController.class.getMethod(
-                "search", String.class, InvoiceStatus.class, int.class, int.class);
+                "search", String.class, InvoiceStatus.class, int.class, int.class, Authentication.class);
         var parameters = method.getParameters();
 
         assertThat(parameters[0].getAnnotation(Size.class).max()).isEqualTo(100);
