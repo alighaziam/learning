@@ -10,6 +10,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -17,12 +20,21 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminAssessmentController {
 
+    private static final Logger log = LoggerFactory.getLogger(AdminAssessmentController.class);
     private final AssessmentService service;
     private final AuditService audit;
+    private final AdminAssessmentReadAuditRecorder readAudit;
 
     public AdminAssessmentController(AssessmentService service, AuditService audit) {
+        this(service, audit, null);
+    }
+
+    @Autowired
+    public AdminAssessmentController(AssessmentService service, AuditService audit,
+                                     AdminAssessmentReadAuditRecorder readAudit) {
         this.service = service;
         this.audit = audit;
+        this.readAudit = readAudit;
     }
 
     @GetMapping
@@ -30,13 +42,28 @@ public class AdminAssessmentController {
             @RequestParam(required = false) AssessmentStatus status,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "updatedAt") String sort,
-            @RequestParam(defaultValue = "DESC") Sort.Direction direction) {
-        return service.search(q, status, page, size, sort, direction);
+            @RequestParam(defaultValue = "DESC") Sort.Direction direction,
+            Authentication authentication) {
+        AssessmentPageResponse result = service.search(q, status, page, size, sort, direction);
+        recordRead(() -> readAudit.recordSearch(authentication.getName(), result.page(), result.size(),
+                result.content().size()), authentication);
+        return result;
     }
 
     @GetMapping("/{id}")
-    public AssessmentResponse get(@PathVariable String id) {
-        return service.get(id);
+    public AssessmentResponse get(@PathVariable String id, Authentication authentication) {
+        AssessmentResponse result = service.get(id);
+        recordRead(() -> readAudit.recordAssessmentRead(authentication.getName(), id), authentication);
+        return result;
+    }
+
+    private void recordRead(Runnable operation, Authentication authentication) {
+        if (readAudit == null || authentication == null || authentication.getName() == null) return;
+        try {
+            operation.run();
+        } catch (RuntimeException exception) {
+            log.error("Unable to persist administrative assessment read audit event", exception);
+        }
     }
 
     @PostMapping("/courses/{courseId}")
@@ -91,8 +118,11 @@ public class AdminAssessmentController {
     @GetMapping("/{id}/questions")
     public QuestionPageResponse questions(@PathVariable String id, @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size, @RequestParam(defaultValue = "order") String sort,
-            @RequestParam(defaultValue = "ASC") Sort.Direction direction) {
-        return service.questions(id, page, size, sort, direction);
+            @RequestParam(defaultValue = "ASC") Sort.Direction direction, Authentication authentication) {
+        QuestionPageResponse result = service.questions(id, page, size, sort, direction);
+        recordRead(() -> readAudit.recordQuestionsRead(authentication.getName(), id,
+                result.page(), result.size(), result.content().size()), authentication);
+        return result;
     }
 
     @PostMapping("/{id}/questions")
