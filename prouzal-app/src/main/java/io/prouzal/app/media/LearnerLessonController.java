@@ -3,6 +3,7 @@ package io.prouzal.app.media;
 import io.prouzal.catalog.application.CourseCatalogService;
 import io.prouzal.content.application.LessonCatalogService;
 import io.prouzal.learning.application.EnrollmentAccessService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/me/courses/{courseId}/lessons")
+@PreAuthorize("hasRole('LEARNER')")
 public class LearnerLessonController {
     private static final String NAME_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webm|awebm|mp4)";
     private final EnrollmentAccessService enrollments;
