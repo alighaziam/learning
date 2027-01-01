@@ -7,8 +7,9 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 import java.util.List;
-@RestController @RequestMapping("/api/v1/me/learning")
+@RestController @RequestMapping("/api/v1/me/learning") @PreAuthorize("hasRole('LEARNER')")
 public class LearningController {
  private final LearningService service; private final MathGamePracticeService games;
  public LearningController(LearningService service, MathGamePracticeService games){this.service=service;this.games=games;}
