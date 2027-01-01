@@ -12,6 +12,9 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -57,8 +60,11 @@ public class AdminListsController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(required = false) EnrollmentStatus status,
-            @RequestParam(required = false) @Size(max = 100) String q) {
-        return enrollments.search(page, size, status, q);
+            @RequestParam(required = false) @Size(max = 100) String q,
+            Authentication authentication) {
+        Page<AdminEnrollmentQueryService.EnrollmentRow> result = enrollments.search(page, size, status, q);
+        recordListRead(authentication, "ADMIN_ENROLLMENT_LIST_VIEWED", "ENROLLMENTS", result);
+        return result;
     }
 
     @GetMapping("/notifications")
@@ -66,8 +72,11 @@ public class AdminListsController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(required = false) NotificationStatus status,
-            @RequestParam(required = false) @Size(max = 100) String q) {
-        return notifications.search(page, size, status, q);
+            @RequestParam(required = false) @Size(max = 100) String q,
+            Authentication authentication) {
+        Page<AdminNotificationQueryService.NotificationRow> result = notifications.search(page, size, status, q);
+        recordListRead(authentication, "ADMIN_NOTIFICATION_LIST_VIEWED", "NOTIFICATIONS", result);
+        return result;
     }
 
     @PostMapping("/notifications/{id}/retry")
@@ -85,12 +94,26 @@ public class AdminListsController {
         }
     }
 
+    private void recordListRead(Authentication authentication, String action, String scope, Page<?> result) {
+        if (readAudit == null || authentication == null || authentication.getName() == null) return;
+        try {
+            readAudit.record(authentication.getName(), action, scope, result.getNumber(),
+                    result.getSize(), result.getTotalElements());
+        } catch (RuntimeException exception) {
+            // The list query has completed; audit storage failure must not fail an authorized read.
+            log.error("Unable to persist administrative list read audit event", exception);
+        }
+    }
+
     @GetMapping("/invoices")
     public Page<AdminInvoiceQueryService.InvoiceRow> invoices(
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(required = false) InvoiceStatus status,
-            @RequestParam(required = false) @Size(max = 100) String q) {
-        return invoices.search(page, size, status, q);
+            @RequestParam(required = false) @Size(max = 100) String q,
+            Authentication authentication) {
+        Page<AdminInvoiceQueryService.InvoiceRow> result = invoices.search(page, size, status, q);
+        recordListRead(authentication, "ADMIN_INVOICE_LIST_VIEWED", "INVOICES", result);
+        return result;
     }
 }
