@@ -168,7 +168,7 @@ public class CourseCatalogService {
     private void recordEvent(CourseEntity course, String eventType) {
         if (outbox != null) {
             outbox.append("COURSE", course.getId(), eventType,
-                    "{\\"courseId\\":\\"" + course.getId() + "\\"}");
+                    "{\"courseId\":\"" + course.getId() + "\"}");
         }
     }
 
