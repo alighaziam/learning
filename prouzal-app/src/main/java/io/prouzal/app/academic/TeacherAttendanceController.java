@@ -6,6 +6,9 @@ import io.prouzal.kernel.audit.AuditService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -21,12 +24,21 @@ import java.util.*;
 @RequestMapping("/api/v1/teacher/classes/{classId}/attendance")
 @PreAuthorize("hasRole('TEACHER')")
 public class TeacherAttendanceController {
+    private static final Logger log = LoggerFactory.getLogger(TeacherAttendanceController.class);
     private final JdbcTemplate jdbc;
     private final AuditService audit;
+    private final TeacherAttendanceReadAuditRecorder readAudit;
 
     public TeacherAttendanceController(JdbcTemplate jdbc, AuditService audit) {
+        this(jdbc, audit, null);
+    }
+
+    @Autowired
+    public TeacherAttendanceController(JdbcTemplate jdbc, AuditService audit,
+                                       TeacherAttendanceReadAuditRecorder readAudit) {
         this.jdbc = jdbc;
         this.audit = audit;
+        this.readAudit = readAudit;
     }
 
     @GetMapping
@@ -46,6 +58,7 @@ public class TeacherAttendanceController {
                 (row, index) -> new AttendanceEntry(row.getString(1), row.getString(2), row.getString(3),
                         row.getTimestamp(4) == null ? null : row.getTimestamp(4).toInstant()),
                 sessionId, classId);
+        recordAttendanceRead(teacher, classId, courseId, date, learners.size());
         return new AttendanceView(sessionId, classId, courseId, date, learners);
     }
 
@@ -93,6 +106,16 @@ public class TeacherAttendanceController {
                 "SUCCESS", null, "courseId=" + request.courseId() + ";date=" + request.date()
                         + ";records=" + request.records().size());
         return getAttendance(classId, request.courseId(), request.date(), authentication);
+    }
+
+    private void recordAttendanceRead(String teacher, String classId, String courseId,
+                                      LocalDate date, int itemCount) {
+        if (readAudit == null) return;
+        try {
+            readAudit.recordRead(teacher, classId, courseId, date.toString(), itemCount);
+        } catch (RuntimeException exception) {
+            log.error("Unable to persist teacher attendance read audit event", exception);
+        }
     }
 
     private void requireTeacherAndCourse(String classId, String courseId, String teacher) {
