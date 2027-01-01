@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/me/learning/progress")
-@PreAuthorize("isAuthenticated()")
+@PreAuthorize("hasRole('LEARNER')")
 public class LearnerProgressOverviewController {
     private static final int MAX_PAGE_SIZE = 50;
     private static final int MAX_SEARCH_LENGTH = 100;
