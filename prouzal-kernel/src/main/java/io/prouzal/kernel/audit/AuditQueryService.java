@@ -20,12 +20,12 @@ public class AuditQueryService {
     @Transactional(readOnly = true)
     public Page<AuditEventEntity> search(Filter filter, Pageable pageable) {
         Specification<AuditEventEntity> specification = (root, query, criteria) -> criteria.conjunction();
-        specification = specification.and(exact("actorSubject", filter.actorSubject()));
-        specification = specification.and(exact("action", filter.action()));
-        specification = specification.and(exact("entityType", filter.entityType()));
-        specification = specification.and(exact("entityId", filter.entityId()));
-        specification = specification.and(exact("outcome", filter.outcome()));
-        specification = specification.and(exact("requestId", filter.requestId()));
+        specification = andIfPresent(specification, exact("actorSubject", filter.actorSubject()));
+        specification = andIfPresent(specification, exact("action", filter.action()));
+        specification = andIfPresent(specification, exact("entityType", filter.entityType()));
+        specification = andIfPresent(specification, exact("entityId", filter.entityId()));
+        specification = andIfPresent(specification, exact("outcome", filter.outcome()));
+        specification = andIfPresent(specification, exact("requestId", filter.requestId()));
         if (filter.from() != null) {
             specification = specification.and((root, query, criteria) ->
                     criteria.greaterThanOrEqualTo(root.get("occurredAt"), filter.from()));
@@ -35,6 +35,11 @@ public class AuditQueryService {
                     criteria.lessThanOrEqualTo(root.get("occurredAt"), filter.to()));
         }
         return repository.findAll(specification, pageable);
+    }
+
+    private Specification<AuditEventEntity> andIfPresent(
+            Specification<AuditEventEntity> current, Specification<AuditEventEntity> next) {
+        return next == null ? current : current.and(next);
     }
 
     private Specification<AuditEventEntity> exact(String field, String value) {
