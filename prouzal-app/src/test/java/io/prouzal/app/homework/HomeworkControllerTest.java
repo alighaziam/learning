@@ -5,6 +5,7 @@ import io.prouzal.learning.application.EnrollmentAccessService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -61,4 +62,21 @@ class HomeworkControllerTest {
         var token = Jwt.withTokenValue("token").header("alg", "none").subject(subject).issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).build();
         return new JwtAuthenticationToken(token);
     }
+
+    @Test
+    void personalHomeworkEndpointsRequireLearnerRole() throws Exception {
+        assertLearnerOnly("learnerList", String.class, JwtAuthenticationToken.class);
+        assertLearnerOnly("submit", String.class, String.class,
+                HomeworkController.SubmitHomework.class, JwtAuthenticationToken.class);
+        assertLearnerOnly("submitStudioLesson", String.class, String.class,
+                HomeworkController.StudioLesson.class, JwtAuthenticationToken.class);
+    }
+
+    private void assertLearnerOnly(String method, Class<?>... parameterTypes) throws Exception {
+        var secured = HomeworkController.class.getMethod(method, parameterTypes)
+                .getAnnotation(PreAuthorize.class);
+        assertThat(secured).isNotNull();
+        assertThat(secured.value()).isEqualTo("hasRole('LEARNER')");
+    }
+
 }
