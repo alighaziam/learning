@@ -3,6 +3,8 @@ package io.prouzal.app.admin;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.InetSocketAddress;
@@ -13,6 +15,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class IdentityAdminControllerTest {
+    private static JwtAuthenticationToken administrator() {
+        return new JwtAuthenticationToken(Jwt.withTokenValue("test-token").header("alg", "none").subject("admin-subject").build());
+    }
+
+    private static IdentityAdminController controller(String url, String secret) {
+        return new IdentityAdminController(url, "prouzal", "service", secret, new IdentityAdminAuditRecorder(org.mockito.Mockito.mock(io.prouzal.kernel.audit.AuditService.class)));
+    }
+
     @Test
     void countsAndUpdatesUsersWithoutRetainingEmailVerification() throws Exception {
         var updateBody = new AtomicReference<String>();
@@ -43,9 +53,9 @@ class IdentityAdminControllerTest {
         });
         server.start();
         try {
-            var controller = new IdentityAdminController("http://127.0.0.1:" + server.getAddress().getPort(), "prouzal", "service", "secret");
+            var controller = controller("http://127.0.0.1:" + server.getAddress().getPort(), "secret");
             assertThat(controller.userCount("student")).isEqualTo(42);
-            controller.updateUser(id, new IdentityAdminController.UserDetails("First", "Last", "new@example.org"));
+            controller.updateUser(id, new IdentityAdminController.UserDetails("First", "Last", "new@example.org"), administrator());
             assertThat(updateBody.get()).contains("new@example.org", "\"emailVerified\":false");
             assertThatThrownBy(() -> controller.userCount("x".repeat(101))).isInstanceOf(ResponseStatusException.class);
         } finally { server.stop(0); }
@@ -53,9 +63,9 @@ class IdentityAdminControllerTest {
 
     @Test
     void rejectsServiceAccountNamesAfterNormalizingInput() {
-        var controller = new IdentityAdminController("http://localhost:1", "prouzal", "service", "secret");
+        var controller = controller("http://localhost:1", "secret");
         var request = new IdentityAdminController.NewUser(" Service-Account-example ", "student@example.org", "First", "Last", "long-password-123");
-        assertThatThrownBy(() -> controller.create(request)).isInstanceOf(ResponseStatusException.class)
+        assertThatThrownBy(() -> controller.create(request, administrator())).isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(400));
     }
 
@@ -90,7 +100,7 @@ class IdentityAdminControllerTest {
         server.start();
         try {
             var controller = new IdentityAdminController("http://127.0.0.1:" + server.getAddress().getPort(), "prouzal", "service", "secret");
-            controller.resetPassword(id, new IdentityAdminController.PasswordRequest("new-password-123"));
+            controller.resetPassword(id, new IdentityAdminController.PasswordRequest("new-password-123"), administrator());
             assertThat(passwordBody.get()).contains("new-password-123", "\"temporary\":false");
             assertThat(logoutAuthorization.get()).isEqualTo("Bearer service-token");
         } finally { server.stop(0); }
@@ -98,7 +108,7 @@ class IdentityAdminControllerTest {
 
     @Test
     void deniesManagementWhenServiceAccountIsNotConfigured() {
-        var controller = new IdentityAdminController("http://localhost:1", "prouzal", "service", "");
+        var controller = controller("http://localhost:1", "");
         assertThatThrownBy(() -> controller.users(0, 20, "")).isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode().value()).isEqualTo(503));
         assertThat(IdentityAdminController.class.getAnnotation(PreAuthorize.class).value()).isEqualTo("hasRole('ADMIN')");
