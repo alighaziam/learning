@@ -12,7 +12,7 @@ import jakarta.validation.constraints.Min;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.validation.annotation.Validated;\nimport org.springframework.security.core.Authentication;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 class AdminCourseCatalogControllerTest {
 
     private final CourseCatalogService service = mock(CourseCatalogService.class);
-    private final AdminCourseCatalogController controller = new AdminCourseCatalogController(service);
+    private final AdminCourseCatalogController controller = new AdminCourseCatalogController(service);\n    private final Authentication authentication = org.mockito.Mockito.mock(Authentication.class);
 
     @Test
     void searchesCatalogWithFiltersPaginationAndSort() {
@@ -55,11 +55,11 @@ class AdminCourseCatalogControllerTest {
     void createsCourseUsingValidatedRequestFields() {
         var request = new CreateCourseRequest("Java", "java", "Java fundamentals");
         var expected = course("course-1");
-        when(service.create("Java", "java", "Java fundamentals")).thenReturn(expected);
+        when(authentication.getName()).thenReturn("admin-subject");\n        when(service.create("Java", "java", "Java fundamentals", "admin-subject")).thenReturn(expected);
 
-        assertThat(controller.create(request)).isSameAs(expected);
+        assertThat(controller.create(request, authentication)).isSameAs(expected);
 
-        verify(service).create("Java", "java", "Java fundamentals");
+        verify(service).create("Java", "java", "Java fundamentals", "admin-subject");
         verifyNoMoreInteractions(service);
     }
 
@@ -67,12 +67,12 @@ class AdminCourseCatalogControllerTest {
     void updatesCourseUsingIdentifierAndRequestFields() {
         var request = new UpdateCourseRequest("Advanced Java", "advanced-java", "Advanced topics");
         var expected = course("course-1");
-        when(service.update("course-1", "Advanced Java", "advanced-java", "Advanced topics"))
+        when(authentication.getName()).thenReturn("admin-subject");\n        when(service.update("course-1", "Advanced Java", "advanced-java", "Advanced topics", "admin-subject"))
                 .thenReturn(expected);
 
-        assertThat(controller.update("course-1", request)).isSameAs(expected);
+        assertThat(controller.update("course-1", request, authentication)).isSameAs(expected);
 
-        verify(service).update("course-1", "Advanced Java", "advanced-java", "Advanced topics");
+        verify(service).update("course-1", "Advanced Java", "advanced-java", "Advanced topics", "admin-subject");
         verifyNoMoreInteractions(service);
     }
 
@@ -80,19 +80,19 @@ class AdminCourseCatalogControllerTest {
     void changesCourseStatusUsingRequestedValue() {
         var request = new ChangeCourseStatusRequest(CourseStatus.PUBLISHED);
         var expected = course("course-1");
-        when(service.changeStatus("course-1", CourseStatus.PUBLISHED)).thenReturn(expected);
+        when(authentication.getName()).thenReturn("admin-subject");\n        when(service.changeStatus("course-1", CourseStatus.PUBLISHED, "admin-subject")).thenReturn(expected);
 
-        assertThat(controller.changeStatus("course-1", request)).isSameAs(expected);
+        assertThat(controller.changeStatus("course-1", request, authentication)).isSameAs(expected);
 
-        verify(service).changeStatus("course-1", CourseStatus.PUBLISHED);
+        verify(service).changeStatus("course-1", CourseStatus.PUBLISHED, "admin-subject");
         verifyNoMoreInteractions(service);
     }
 
     @Test
     void archivesCourseByIdentifier() {
-        controller.archive("course-1");
+        when(authentication.getName()).thenReturn("admin-subject");\n        controller.archive("course-1", authentication);
 
-        verify(service).archive("course-1");
+        verify(service).archive("course-1", "admin-subject");
         verifyNoMoreInteractions(service);
     }
 
