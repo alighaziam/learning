@@ -1,10 +1,12 @@
 package io.prouzal.app.academic;
 
 import io.prouzal.assessment.application.AssessmentService;
+import io.prouzal.kernel.audit.AuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -14,7 +16,8 @@ import static org.mockito.Mockito.*;
 class ClassGradebookControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final AssessmentService assessments = mock(AssessmentService.class);
-    private final ClassGradebookController controller = new ClassGradebookController(jdbc, assessments);
+    private final AuditService audit = mock(AuditService.class);
+    private final ClassGradebookController controller = new ClassGradebookController(jdbc, assessments, audit);
 
     @Test
     void rejectsInvalidClassIdBeforeDatabaseAccess() {
@@ -80,6 +83,15 @@ class ClassGradebookControllerTest {
 
         verify(jdbc).queryForObject(contains("AWAITING_REVIEW"),eq(Integer.class),eq(classId),eq("teacher-1"),eq("attempt-1"));
         verify(assessments).gradeAttempt("attempt-1",request);
+        verify(audit).record("teacher-1", "TEACHER_ASSESSMENT_ATTEMPT_GRADED", "ASSESSMENT_ATTEMPT",
+                "attempt-1", "SUCCESS", null, "classroomId=" + classId);
+        try {
+            assertNotNull(ClassGradebookController.class.getMethod("gradeAssessmentAttempt", String.class, String.class,
+                    io.prouzal.assessment.api.dto.GradeAttemptRequest.class, JwtAuthenticationToken.class)
+                    .getAnnotation(Transactional.class));
+        } catch (NoSuchMethodException exception) {
+            throw new AssertionError(exception);
+        }
     }
 
     @Test
