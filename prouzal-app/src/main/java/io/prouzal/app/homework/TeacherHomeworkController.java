@@ -202,7 +202,7 @@ public class TeacherHomeworkController {
         if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         audit.record(teacher, "TEACHER_HOMEWORK_SUBMISSION_REVIEWED", "HOMEWORK_SUBMISSION", submissionId,
                 "SUCCESS", null, "homeworkId=" + homeworkId);
-        return jdbc.queryForObject("SELECT ID,LEARNER_SUBJECT,ANSWER_TEXT,SUBMITTED_AT,SCORE,MAX_SCORE,FEEDBACK,REVIEWED_AT,REVIEWED_BY FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE ID=?,
+        return jdbc.queryForObject("SELECT ID,LEARNER_SUBJECT,ANSWER_TEXT,SUBMITTED_AT,SCORE,MAX_SCORE,FEEDBACK,REVIEWED_AT,REVIEWED_BY FROM SCHOOL_HOMEWORK_SUBMISSIONS WHERE ID=?",
                 (row, number) -> toSubmission(row), submissionId);
     }
 
