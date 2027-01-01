@@ -1,8 +1,10 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
@@ -17,7 +19,8 @@ import static org.mockito.Mockito.*;
 
 class ClassroomOfferingControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final ClassroomOfferingController controller = new ClassroomOfferingController(jdbc);
+    private final AuditService audit = mock(AuditService.class);
+    private final ClassroomOfferingController controller = new ClassroomOfferingController(jdbc, audit);
     private final String offeringId = UUID.randomUUID().toString();
     private final String classroomId = UUID.randomUUID().toString();
 
@@ -38,6 +41,8 @@ class ClassroomOfferingControllerTest {
         assertThat(result.teacherSubject()).isEqualTo("teacher-1");
         assertThat(result.assignedBy()).isEqualTo("admin-1");
         verify(jdbc).update(contains("INSERT INTO SCHOOL_CLASSROOM_OFFERING_TEACHERS"), any(Object[].class));
+        verify(audit).record("admin-1", "OFFERING_TEACHER_ASSIGNED", "OFFERING_TEACHER_ASSIGNMENT",
+                result.id(), "SUCCESS", null, "offeringId=" + offeringId);
     }
 
     @Test
