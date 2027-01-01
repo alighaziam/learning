@@ -82,7 +82,7 @@ public class LearnerGradebookController {
             }
             List<CourseResponse> matchingCourses = catalog.findSummariesByIds(enrolledCourseIds, term);
             if (matchingCourses.isEmpty()) {
-                return emptyPage(page, size);
+                return audited(subject, emptyPage(page, size));
             }
             matchingCourseIds = matchingCourses.stream().map(CourseResponse::id).distinct().toList();
             matchingCourses.forEach(course -> courseTitles.put(course.id(), course.title()));
@@ -99,7 +99,7 @@ public class LearnerGradebookController {
                 Long.class, countArgs.toArray());
         long totalElements = total == null ? 0 : total;
         if (totalElements == 0) {
-            return emptyPage(page, size);
+            return audited(subject, emptyPage(page, size));
         }
 
         String sql = "WITH my_courses AS ("
