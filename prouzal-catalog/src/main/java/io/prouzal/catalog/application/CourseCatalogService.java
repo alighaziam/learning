@@ -6,6 +6,7 @@ import io.prouzal.catalog.domain.model.CourseStatus;
 import io.prouzal.catalog.infrastructure.persistence.entity.CourseEntity;
 import io.prouzal.catalog.infrastructure.persistence.repository.CourseRepository;
 import io.prouzal.catalog.infrastructure.persistence.specification.CourseSpecifications;
+import io.prouzal.kernel.audit.AuditService;
 import io.prouzal.kernel.outbox.OutboxService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -33,20 +34,22 @@ public class CourseCatalogService {
     private final CourseRepository repository;
     private final Clock clock;
     private final OutboxService outbox;
+    private final AuditService audit;
 
     @Autowired
-    public CourseCatalogService(CourseRepository repository, OutboxService outbox) {
-        this(repository, Clock.systemUTC(), outbox);
+    public CourseCatalogService(CourseRepository repository, OutboxService outbox, AuditService audit) {
+        this(repository, Clock.systemUTC(), outbox, audit);
     }
 
     CourseCatalogService(CourseRepository repository, Clock clock) {
-        this(repository, clock, null);
+        this(repository, clock, null, null);
     }
 
-    CourseCatalogService(CourseRepository repository, Clock clock, OutboxService outbox) {
+    CourseCatalogService(CourseRepository repository, Clock clock, OutboxService outbox, AuditService audit) {
         this.repository = repository;
         this.clock = clock;
         this.outbox = outbox;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -67,10 +70,6 @@ public class CourseCatalogService {
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
-    /**
-     * Returns summaries for a bounded set of known course references.
-     * Filtering stays inside Catalog so callers never query Catalog tables directly.
-     */
     @Transactional(readOnly = true)
     public List<CourseResponse> findSummariesByIds(Collection<String> ids, String titleQuery) {
         if (ids == null || ids.isEmpty()) {
@@ -113,17 +112,18 @@ public class CourseCatalogService {
     }
 
     @Transactional
-    public CourseResponse create(String title, String slug, String summary) {
+    public CourseResponse create(String title, String slug, String summary, String actorSubject) {
         if (repository.existsBySlug(slug)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Course slug already exists");
         }
         CourseEntity saved = repository.save(new CourseEntity(title.trim(), slug, normalize(summary), clock.instant()));
         recordEvent(saved, "course.created");
+        recordAudit(actorSubject, "COURSE_CREATED", saved, null, saved.getStatus());
         return toResponse(saved);
     }
 
     @Transactional
-    public CourseResponse update(String id, String title, String slug, String summary) {
+    public CourseResponse update(String id, String title, String slug, String summary, String actorSubject) {
         CourseEntity course = findCourse(id);
         if (repository.existsBySlugAndIdNot(slug, id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Course slug already exists");
@@ -135,12 +135,14 @@ public class CourseCatalogService {
         }
         CourseEntity saved = repository.save(course);
         recordEvent(saved, "course.updated");
+        recordAudit(actorSubject, "COURSE_UPDATED", saved, null, null);
         return toResponse(saved);
     }
 
     @Transactional
-    public CourseResponse changeStatus(String id, CourseStatus status) {
+    public CourseResponse changeStatus(String id, CourseStatus status, String actorSubject) {
         CourseEntity course = findCourse(id);
+        CourseStatus previous = course.getStatus();
         try {
             course.changeStatus(status, clock.instant());
         } catch (IllegalStateException ex) {
@@ -149,21 +151,33 @@ public class CourseCatalogService {
         CourseEntity saved = repository.save(course);
         recordEvent(saved, status == CourseStatus.PUBLISHED ? "course.published"
                 : status == CourseStatus.ARCHIVED ? "course.archived" : "course.status.changed");
+        recordAudit(actorSubject, "COURSE_STATUS_CHANGED", saved, previous, saved.getStatus());
         return toResponse(saved);
     }
 
     @Transactional
-    public void archive(String id) {
+    public void archive(String id, String actorSubject) {
         CourseEntity course = findCourse(id);
+        CourseStatus previous = course.getStatus();
         course.changeStatus(CourseStatus.ARCHIVED, clock.instant());
         CourseEntity saved = repository.save(course);
         recordEvent(saved, "course.archived");
+        recordAudit(actorSubject, "COURSE_ARCHIVED", saved, previous, saved.getStatus());
     }
 
     private void recordEvent(CourseEntity course, String eventType) {
         if (outbox != null) {
             outbox.append("COURSE", course.getId(), eventType,
-                    "{\"courseId\":\"" + course.getId() + "\"}");
+                    "{\\"courseId\\":\\"" + course.getId() + "\\"}");
+        }
+    }
+
+    private void recordAudit(String actorSubject, String action, CourseEntity course,
+                             CourseStatus from, CourseStatus to) {
+        if (audit != null) {
+            String details = from == null && to == null ? null
+                    : "from=" + (from == null ? "NONE" : from.name()) + ";to=" + (to == null ? "NONE" : to.name());
+            audit.record(actorSubject, action, "COURSE", course.getId(), "SUCCESS", null, details);
         }
     }
 
