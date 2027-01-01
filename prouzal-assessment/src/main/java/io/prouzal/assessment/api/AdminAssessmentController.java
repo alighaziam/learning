@@ -121,7 +121,7 @@ public class AdminAssessmentController {
             @RequestParam(defaultValue = "ASC") Sort.Direction direction, Authentication authentication) {
         QuestionPageResponse result = service.questions(id, page, size, sort, direction);
         recordRead(() -> readAudit.recordQuestionsRead(authentication.getName(), id,
-                result.page(), result.size(), result.items().size()), authentication);
+                result.page(), result.size(), result.content().size()), authentication);
         return result;
     }
 
