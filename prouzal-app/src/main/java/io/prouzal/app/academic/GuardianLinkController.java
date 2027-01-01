@@ -4,6 +4,8 @@ import io.prouzal.kernel.audit.AuditService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,14 +23,19 @@ import java.util.UUID;
 public class GuardianLinkController {
     private final JdbcTemplate jdbc;
     private final AuditService auditService;
+    private final GuardianLinkReadAuditRecorder readAuditRecorder;
+    private static final Logger log = LoggerFactory.getLogger(GuardianLinkController.class);
 
     @org.springframework.beans.factory.annotation.Autowired
-    public GuardianLinkController(JdbcTemplate jdbc, AuditService auditService) {
+    public GuardianLinkController(JdbcTemplate jdbc, AuditService auditService,
+                                  GuardianLinkReadAuditRecorder readAuditRecorder) {
         this.jdbc = jdbc;
         this.auditService = auditService;
+        this.readAuditRecorder = readAuditRecorder;
     }
 
-    GuardianLinkController(JdbcTemplate jdbc) { this(jdbc, null); }
+    GuardianLinkController(JdbcTemplate jdbc, AuditService auditService) { this(jdbc, auditService, null); }
+    GuardianLinkController(JdbcTemplate jdbc) { this(jdbc, null, null); }
 
     @PostMapping("/admin/guardian-links")
     @PreAuthorize("hasRole('ADMIN')")
@@ -57,7 +64,8 @@ public class GuardianLinkController {
 
     @GetMapping("/admin/guardian-links")
     @PreAuthorize("hasRole('ADMIN')")
-    public List<GuardianLink> adminList(@RequestParam(required = false) String status) {
+    public List<GuardianLink> adminList(@RequestParam(required = false) String status,
+                                        JwtAuthenticationToken authentication) {
         if (status != null && !List.of("PENDING_GUARDIAN", "PENDING_LEARNER", "ACTIVE", "REVOKED").contains(status))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid guardian link status");
         String sql = """
@@ -66,19 +74,24 @@ public class GuardianLinkController {
                   FROM SCHOOL_GUARDIAN_LINKS
                 """ + (status == null ? "" : " WHERE STATUS=? ")
                 + " ORDER BY CREATED_AT DESC FETCH FIRST 500 ROWS ONLY";
-        return status == null ? jdbc.query(sql, linkMapper()) : jdbc.query(sql, linkMapper(), status);
+        List<GuardianLink> result = status == null ? jdbc.query(sql, linkMapper()) : jdbc.query(sql, linkMapper(), status);
+        recordRead(subject(authentication), "GUARDIAN_LINK_ADMIN_LIST_VIEWED", "admin-list", result.size());
+        return result;
     }
 
     @GetMapping("/guardian/links/pending")
     @PreAuthorize("isAuthenticated()")
     public List<GuardianLink> pendingForGuardian(JwtAuthenticationToken authentication) {
-        return jdbc.query("""
+        String guardian = subject(authentication);
+        List<GuardianLink> result = jdbc.query("""
                 SELECT ID,GUARDIAN_SUBJECT,LEARNER_SUBJECT,STATUS,CREATED_AT,
                        GUARDIAN_CONSENT_AT,LEARNER_CONSENT_AT,REVOKED_AT
                   FROM SCHOOL_GUARDIAN_LINKS
                  WHERE GUARDIAN_SUBJECT=? AND STATUS IN ('PENDING_GUARDIAN','PENDING_LEARNER')
                  ORDER BY CREATED_AT DESC FETCH FIRST 100 ROWS ONLY
-                """, linkMapper(), subject(authentication));
+                """, linkMapper(), guardian);
+        recordRead(guardian, "GUARDIAN_PENDING_LINKS_VIEWED", "guardian-pending-list", result.size());
+        return result;
     }
 
     @PostMapping("/guardian/links/{linkId}/accept")
@@ -116,26 +129,32 @@ public class GuardianLinkController {
     @GetMapping("/me/guardian-links")
     @PreAuthorize("hasRole('LEARNER')")
     public List<GuardianLink> learnerLinks(JwtAuthenticationToken authentication) {
-        return jdbc.query("""
+        String learner = subject(authentication);
+        List<GuardianLink> result = jdbc.query("""
                 SELECT ID,GUARDIAN_SUBJECT,LEARNER_SUBJECT,STATUS,CREATED_AT,
                        GUARDIAN_CONSENT_AT,LEARNER_CONSENT_AT,REVOKED_AT
                   FROM SCHOOL_GUARDIAN_LINKS
                  WHERE LEARNER_SUBJECT=?
                  ORDER BY CREATED_AT DESC FETCH FIRST 100 ROWS ONLY
-                """, linkMapper(), subject(authentication));
+                """, linkMapper(), learner);
+        recordRead(learner, "LEARNER_GUARDIAN_LINKS_VIEWED", "learner-link-list", result.size());
+        return result;
     }
 
     @GetMapping("/guardian/children")
     @PreAuthorize("isAuthenticated()")
     public List<GuardianChild> activeChildren(JwtAuthenticationToken authentication) {
-        return jdbc.query("""
+        String guardian = subject(authentication);
+        List<GuardianChild> result = jdbc.query("""
                 SELECT ID,LEARNER_SUBJECT,CREATED_AT,GUARDIAN_CONSENT_AT,LEARNER_CONSENT_AT
                   FROM SCHOOL_GUARDIAN_LINKS
                  WHERE GUARDIAN_SUBJECT=? AND STATUS='ACTIVE'
                  ORDER BY CREATED_AT DESC FETCH FIRST 100 ROWS ONLY
                 """, (rs, row) -> new GuardianChild(rs.getString("ID"), rs.getString("LEARNER_SUBJECT"),
                 rs.getTimestamp("CREATED_AT").toInstant(), rs.getTimestamp("GUARDIAN_CONSENT_AT").toInstant(),
-                rs.getTimestamp("LEARNER_CONSENT_AT").toInstant()), subject(authentication));
+                rs.getTimestamp("LEARNER_CONSENT_AT").toInstant()), guardian);
+        recordRead(guardian, "GUARDIAN_ACTIVE_CHILDREN_VIEWED", "guardian-active-children", result.size());
+        return result;
     }
 
     @DeleteMapping("/guardian/links/{linkId}")
@@ -199,6 +218,16 @@ public class GuardianLinkController {
     }
 
     private java.time.Instant instant(java.sql.Timestamp value) { return value == null ? null : value.toInstant(); }
+
+    private void recordRead(String actor, String action, String scope, int itemCount) {
+        if (readAuditRecorder == null) return;
+        try {
+            readAuditRecorder.recordRead(actor, action, scope, itemCount);
+        } catch (RuntimeException exception) {
+            // Audit storage failure must not make an authorized relationship read unavailable.
+            log.error("Unable to persist guardian-link read audit event", exception);
+        }
+    }
 
     private void audit(String id, String action, String actor) {
         if (auditService != null) {
