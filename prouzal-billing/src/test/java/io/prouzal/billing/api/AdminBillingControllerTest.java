@@ -84,6 +84,23 @@ class AdminBillingControllerTest {
     }
 
     @Test
+    void auditsAdminInvoiceSearchWithoutPersistingQueryOrStatus() {
+        InvoiceService invoices = mock(InvoiceService.class);
+        AdminInvoiceQueryService queries = mock(AdminInvoiceQueryService.class);
+        AdminInvoiceReadAuditRecorder readAudit = mock(AdminInvoiceReadAuditRecorder.class);
+        Authentication administrator = mock(Authentication.class);
+        when(administrator.getName()).thenReturn("admin-subject");
+        var expected = new PageImpl<>(List.of(), PageRequest.of(2, 15), 0);
+        when(queries.search(2, 15, InvoiceStatus.PAID, "private-term")).thenReturn(expected);
+        var controller = new AdminBillingController(invoices, queries, mock(AuditService.class), readAudit);
+
+        var result = controller.search("private-term", InvoiceStatus.PAID, 2, 15, administrator);
+
+        assertThat(result).isSameAs(expected);
+        verify(readAudit).recordSearch("admin-subject", 2, 15, 0);
+    }
+
+    @Test
     void validatesAdminSearchQueryAndPaginationBounds() throws NoSuchMethodException {
         assertThat(AdminBillingController.class.isAnnotationPresent(Validated.class)).isTrue();
         var method = AdminBillingController.class.getMethod(
