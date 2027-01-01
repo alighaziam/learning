@@ -9,6 +9,7 @@ import io.prouzal.assessment.application.AssessmentService;
 import io.prouzal.assessment.domain.model.AttemptStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.Authentication;
 
 import java.time.Instant;
 import java.util.List;
@@ -94,7 +95,7 @@ class LearnerAssessmentControllerTest {
         var expected = attempt("attempt-1");
         when(service.getAttempt("attempt-1")).thenReturn(expected);
 
-        assertThat(controller.getAttempt("attempt-1")).isSameAs(expected);
+        assertThat(controller.getAttempt("attempt-1", mock(Authentication.class))).isSameAs(expected);
 
         verify(service).getAttempt("attempt-1");
         verifyNoMoreInteractions(service);
@@ -105,10 +106,35 @@ class LearnerAssessmentControllerTest {
         var expected = new AttemptPageResponse(List.of(), 1, 10, 11, 2);
         when(service.myAttempts(1, 10, "scorePercent", Sort.Direction.ASC)).thenReturn(expected);
 
-        assertThat(controller.myAttempts(1, 10, "scorePercent", Sort.Direction.ASC)).isSameAs(expected);
+        assertThat(controller.myAttempts(1, 10, "scorePercent", Sort.Direction.ASC, mock(Authentication.class))).isSameAs(expected);
 
         verify(service).myAttempts(1, 10, "scorePercent", Sort.Direction.ASC);
         verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void auditsLearnerAttemptListAndSensitiveAttemptReviewReads() {
+        var readAudit = mock(LearnerAssessmentReadAuditRecorder.class);
+        var authentication = mock(Authentication.class);
+        when(authentication.getName()).thenReturn("learner-subject");
+        var audited = new LearnerAssessmentController(service, readAudit);
+        var page = new AttemptPageResponse(List.of(), 2, 10, 0, 0);
+        var attempt = attempt("attempt-1");
+        var review = new io.prouzal.assessment.api.dto.AttemptReviewResponse("attempt-1","assessment-1",
+                AttemptStatus.SUBMITTED,8,10,80,true,List.of());
+        when(service.myAttempts(2, 10, "startedAt", Sort.Direction.DESC)).thenReturn(page);
+        when(service.getAttempt("attempt-1")).thenReturn(attempt);
+        when(service.learnerReviewAttempt("attempt-1")).thenReturn(review);
+
+        audited.myAttempts(2, 10, "startedAt", Sort.Direction.DESC, authentication);
+        audited.getAttempt("attempt-1", authentication);
+        audited.review("attempt-1", authentication);
+
+        verify(readAudit).recordAttemptsListRead("learner-subject", 2, 10, 0);
+        verify(readAudit).recordAttemptRead("learner-subject", "attempt-1",
+                "LEARNER_ASSESSMENT_ATTEMPT_VIEWED");
+        verify(readAudit).recordAttemptRead("learner-subject", "attempt-1",
+                "LEARNER_ASSESSMENT_ATTEMPT_REVIEWED");
     }
 
     private AttemptResponse attempt(String id) {
@@ -124,7 +150,7 @@ class LearnerAssessmentControllerTest {
                         "A common interface",8,"Good explanation")));
         when(service.learnerReviewAttempt("attempt-1")).thenReturn(expected);
 
-        assertThat(controller.review("attempt-1")).isSameAs(expected);
+        assertThat(controller.review("attempt-1", mock(Authentication.class))).isSameAs(expected);
 
         verify(service).learnerReviewAttempt("attempt-1");
         verifyNoMoreInteractions(service);
