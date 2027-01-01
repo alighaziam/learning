@@ -75,7 +75,7 @@ class TeacherAttendanceControllerTest {
     }
 
     @Test
-    void recordsSuccessfulAttendanceChangesInTheBusinessTransaction() {
+    void recordsSuccessfulAttendanceChangesInTheBusinessTransaction() throws NoSuchMethodException {
         when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
         when(jdbc.queryForList(anyString(), eq(String.class), any(Object[].class))).thenReturn(List.of("session-1"));
         when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
