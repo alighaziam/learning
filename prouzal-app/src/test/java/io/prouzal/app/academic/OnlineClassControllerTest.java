@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import io.prouzal.kernel.outbox.OutboxService;
 import io.prouzal.kernel.audit.AuditService;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -189,6 +190,21 @@ class OnlineClassControllerTest {
 
         assertThatThrownBy(() -> controller.heartbeat(classId, auth))
                 .isInstanceOf(ResponseStatusException.class);
+    }
+
+
+    @Test
+    void onlineClassParticipationEndpointsRequireAuthentication() throws Exception {
+        assertAuthenticated("join", String.class, String.class, JwtAuthenticationToken.class);
+        assertAuthenticated("heartbeat", String.class, JwtAuthenticationToken.class);
+        assertAuthenticated("leave", String.class, JwtAuthenticationToken.class);
+    }
+
+    private void assertAuthenticated(String method, Class<?>... parameterTypes) throws Exception {
+        var secured = OnlineClassController.class.getMethod(method, parameterTypes)
+                .getAnnotation(PreAuthorize.class);
+        assertThat(secured).isNotNull();
+        assertThat(secured.value()).isEqualTo("isAuthenticated()");
     }
 
 }
