@@ -1,10 +1,12 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -19,7 +21,8 @@ import static org.mockito.Mockito.*;
 
 class TeacherAttendanceControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final TeacherAttendanceController controller = new TeacherAttendanceController(jdbc);
+    private final AuditService audit = mock(AuditService.class);
+    private final TeacherAttendanceController controller = new TeacherAttendanceController(jdbc, audit);
     private final String classId = UUID.randomUUID().toString();
     private final String courseId = UUID.randomUUID().toString();
 
@@ -69,6 +72,27 @@ class TeacherAttendanceControllerTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
         verify(jdbc, never()).update(startsWith("MERGE INTO SCHOOL_ATTENDANCE_SESSIONS"), any(Object[].class));
+    }
+
+    @Test
+    void recordsSuccessfulAttendanceChangesInTheBusinessTransaction() {
+        when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class))).thenReturn(1);
+        when(jdbc.queryForList(anyString(), eq(String.class), any(Object[].class))).thenReturn(List.of("session-1"));
+        when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
+        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenReturn(List.of(new TeacherAttendanceController.AttendanceEntry(
+                        "learner-1", "PRESENT", null, Instant.parse("2027-01-01T00:00:00Z"))));
+        var request = new TeacherAttendanceController.SaveAttendance(courseId, LocalDate.now(),
+                List.of(new TeacherAttendanceController.AttendanceMark("learner-1", "PRESENT", null)));
+
+        var result = controller.saveAttendance(classId, request, authentication("teacher-1"));
+
+        assertThat(result.sessionId()).isEqualTo("session-1");
+        verify(audit).record("teacher-1", "TEACHER_ATTENDANCE_RECORDED", "ATTENDANCE_REGISTER", classId,
+                "SUCCESS", null, "courseId=" + courseId + ";date=" + request.date() + ";records=1");
+        assertThat(TeacherAttendanceController.class.getMethod("saveAttendance", String.class,
+                TeacherAttendanceController.SaveAttendance.class, JwtAuthenticationToken.class)
+                .getAnnotation(Transactional.class)).isNotNull();
     }
 
     private static JwtAuthenticationToken authentication(String subject) {
