@@ -4,6 +4,9 @@ import io.prouzal.assessment.api.dto.TeacherAssessmentGradeSummary;
 import io.prouzal.assessment.application.AssessmentService;
 import io.prouzal.kernel.audit.AuditService;
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,12 +28,21 @@ import java.util.stream.Collectors;
 public class ClassGradebookController {
     private final JdbcTemplate jdbc;
     private final AssessmentService assessments;
+    private static final Logger log = LoggerFactory.getLogger(ClassGradebookController.class);
     private final AuditService audit;
+    private final TeacherGradebookAuditRecorder readAudit;
 
     public ClassGradebookController(JdbcTemplate jdbc, AssessmentService assessments, AuditService audit) {
+        this(jdbc, assessments, audit, null);
+    }
+
+    @Autowired
+    public ClassGradebookController(JdbcTemplate jdbc, AssessmentService assessments, AuditService audit,
+                                    TeacherGradebookAuditRecorder readAudit) {
         this.jdbc = jdbc;
         this.assessments = assessments;
         this.audit = audit;
+        this.readAudit = readAudit;
     }
 
     @PutMapping("/assessment-attempts/{attemptId}/grade")
@@ -52,8 +64,11 @@ public class ClassGradebookController {
         validateId(classId);
         String teacher = authentication == null ? null : authentication.getToken().getSubject();
         if (teacher == null || teacher.isBlank()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        return jdbc.query("SELECT a.ID ATTEMPT_ID,a.ASSESSMENT_ID,ass.TITLE ASSESSMENT_TITLE,a.LEARNER_SUBJECT,NVL(u.DISPLAY_NAME,a.LEARNER_SUBJECT) LEARNER_NAME,a.STARTED_AT FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=ass.COURSE_ID AND cc.CLASSROOM_ID=? JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=a.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' LEFT JOIN APP_USERS u ON u.EXTERNAL_SUBJECT=a.LEARNER_SUBJECT WHERE a.STATUS='AWAITING_REVIEW' ORDER BY a.STARTED_AT ASC,a.ID ASC",
+        List<PendingAssessmentReview> pending = jdbc.query("SELECT a.ID ATTEMPT_ID,a.ASSESSMENT_ID,ass.TITLE ASSESSMENT_TITLE,a.LEARNER_SUBJECT,NVL(u.DISPLAY_NAME,a.LEARNER_SUBJECT) LEARNER_NAME,a.STARTED_AT FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=ass.COURSE_ID AND cc.CLASSROOM_ID=? JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=a.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' LEFT JOIN APP_USERS u ON u.EXTERNAL_SUBJECT=a.LEARNER_SUBJECT WHERE a.STATUS='AWAITING_REVIEW' ORDER BY a.STARTED_AT ASC,a.ID ASC",
                 (rs,row)->new PendingAssessmentReview(rs.getString("ATTEMPT_ID"),rs.getString("ASSESSMENT_ID"),rs.getString("ASSESSMENT_TITLE"),rs.getString("LEARNER_SUBJECT"),rs.getString("LEARNER_NAME"),rs.getTimestamp("STARTED_AT").toInstant()),classId,teacher);
+        recordRead(teacher, "TEACHER_PENDING_ASSESSMENT_REVIEWS_VIEW", "CLASSROOM", classId,
+                "items=" + pending.size());
+        return pending;
     }
 
     @GetMapping("/assessment-attempts/{attemptId}")
@@ -63,7 +78,10 @@ public class ClassGradebookController {
         if(teacher==null||teacher.isBlank())throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         Integer authorized=jdbc.queryForObject("SELECT COUNT(*) FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=ass.COURSE_ID AND cc.CLASSROOM_ID=? JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=a.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' WHERE a.ID=? AND a.STATUS IN ('AWAITING_REVIEW','SUBMITTED')",Integer.class,classId,teacher,attemptId);
         if(authorized==null||authorized==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return assessments.teacherReviewAttempt(attemptId);
+        var review = assessments.teacherReviewAttempt(attemptId);
+        recordRead(teacher, "TEACHER_ASSESSMENT_ATTEMPT_REVIEW_VIEW", "ASSESSMENT_ATTEMPT",
+                attemptId, "classroomId=" + classId);
+        return review;
     }
 
     @GetMapping
@@ -142,7 +160,10 @@ public class ClassGradebookController {
                 rs.getBigDecimal("PERCENTAGE"), 0, 0, 0, null), parameters.toArray());
 
         if (roster.isEmpty()) {
-            return new GradebookPage(roster, page, size, total == null ? 0 : total);
+            var empty = new GradebookPage(roster, page, size, total == null ? 0 : total);
+            recordRead(teacher, "TEACHER_GRADEBOOK_VIEW", "CLASSROOM", classId,
+                    "page=" + page + ";size=" + size + ";items=0");
+            return empty;
         }
         List<String> learnerSubjects = roster.stream().map(GradebookRow::learnerSubject).distinct().toList();
         List<String> courseIds = jdbc.queryForList(
@@ -172,7 +193,21 @@ public class ClassGradebookController {
                     summary == null ? 0 : summary.totalPoints(),
                     summary == null ? null : summary.percentage());
         }).toList();
-        return new GradebookPage(rows, page, size, total == null ? 0 : total);
+        GradebookPage result = new GradebookPage(rows, page, size, total == null ? 0 : total);
+        recordRead(teacher, "TEACHER_GRADEBOOK_VIEW", "CLASSROOM", classId,
+                "page=" + page + ";size=" + size + ";items=" + rows.size());
+        return result;
+    }
+
+    private void recordRead(String actor, String action, String entityType, String entityId, String details) {
+        if (readAudit == null) return;
+        try {
+            readAudit.recordRead(actor, action, entityType, entityId, details);
+        } catch (RuntimeException exception) {
+            // Preserve the completed read; a failed audit write must not turn a
+            // successful gradebook response into an apparent application failure.
+            log.error("Unable to persist teacher gradebook read audit event for action {}", action, exception);
+        }
     }
 
     private BigDecimal percentage(long earned, long total) {
