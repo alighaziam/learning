@@ -44,7 +44,7 @@ class AdminAssessmentControllerTest {
                 "title", Sort.Direction.ASC)).thenReturn(expected);
 
         assertThat(controller.search("java", AssessmentStatus.PUBLISHED, 1, 10,
-                "title", Sort.Direction.ASC)).isSameAs(expected);
+                "title", Sort.Direction.ASC, administrator)).isSameAs(expected);
 
         verify(service).search("java", AssessmentStatus.PUBLISHED, 1, 10,
                 "title", Sort.Direction.ASC);
@@ -56,10 +56,33 @@ class AdminAssessmentControllerTest {
         var expected = assessment("assessment-1");
         when(service.get("assessment-1")).thenReturn(expected);
 
-        assertThat(controller.get("assessment-1")).isSameAs(expected);
+        assertThat(controller.get("assessment-1", administrator)).isSameAs(expected);
 
         verify(service).get("assessment-1");
         verifyNoMoreInteractions(service);
+    }
+
+    @Test
+    void auditsAssessmentSearchDetailAndQuestionReadsWithoutQuestionContent() {
+        var readAudit = mock(AdminAssessmentReadAuditRecorder.class);
+        when(administrator.getName()).thenReturn("admin-subject");
+        var audited = new AdminAssessmentController(service, audit, readAudit);
+        var searchPage = new AssessmentPageResponse(List.of(), 1, 10, 0, 0);
+        var questionPage = new QuestionPageResponse(List.of(), 2, 15, 0, 0);
+        when(service.search("private-search", AssessmentStatus.PUBLISHED, 1, 10,
+                "title", Sort.Direction.ASC)).thenReturn(searchPage);
+        when(service.get("assessment-1")).thenReturn(assessment("assessment-1"));
+        when(service.questions("assessment-1", 2, 15, "points", Sort.Direction.DESC))
+                .thenReturn(questionPage);
+
+        audited.search("private-search", AssessmentStatus.PUBLISHED, 1, 10,
+                "title", Sort.Direction.ASC, administrator);
+        audited.get("assessment-1", administrator);
+        audited.questions("assessment-1", 2, 15, "points", Sort.Direction.DESC, administrator);
+
+        verify(readAudit).recordSearch("admin-subject", 1, 10, 0);
+        verify(readAudit).recordAssessmentRead("admin-subject", "assessment-1");
+        verify(readAudit).recordQuestionsRead("admin-subject", "assessment-1", 2, 15, 0);
     }
 
     @Test
@@ -109,7 +132,7 @@ class AdminAssessmentControllerTest {
         when(service.questions("assessment-1", 1, 10, "points", Sort.Direction.DESC))
                 .thenReturn(expected);
 
-        assertThat(controller.questions("assessment-1", 1, 10, "points", Sort.Direction.DESC))
+        assertThat(controller.questions("assessment-1", 1, 10, "points", Sort.Direction.DESC, administrator))
                 .isSameAs(expected);
 
         verify(service).questions("assessment-1", 1, 10, "points", Sort.Direction.DESC);
