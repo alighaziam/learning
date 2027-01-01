@@ -1,5 +1,6 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -19,8 +20,15 @@ import java.util.UUID;
 @RequestMapping("/api/v1")
 public class GuardianLinkController {
     private final JdbcTemplate jdbc;
+    private final AuditService auditService;
 
-    public GuardianLinkController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    @org.springframework.beans.factory.annotation.Autowired
+    public GuardianLinkController(JdbcTemplate jdbc, AuditService auditService) {
+        this.jdbc = jdbc;
+        this.auditService = auditService;
+    }
+
+    GuardianLinkController(JdbcTemplate jdbc) { this(jdbc, null); }
 
     @PostMapping("/admin/guardian-links")
     @PreAuthorize("hasRole('ADMIN')")
@@ -193,6 +201,10 @@ public class GuardianLinkController {
     private java.time.Instant instant(java.sql.Timestamp value) { return value == null ? null : value.toInstant(); }
 
     private void audit(String id, String action, String actor) {
+        if (auditService != null) {
+            auditService.record(actor, "GUARDIAN_LINK_" + action, "GUARDIAN_LINK", id,
+                    "SUCCESS", null, "transition=" + action);
+        }
         jdbc.update("""
                 INSERT INTO SCHOOL_GUARDIAN_LINK_AUDIT (ID,LINK_ID,ACTION,ACTOR_SUBJECT,OCCURRED_AT)
                 VALUES (?,?,?,?,SYSTIMESTAMP)

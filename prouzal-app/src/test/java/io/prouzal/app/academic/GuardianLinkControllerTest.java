@@ -1,5 +1,6 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,7 +21,8 @@ import static org.mockito.Mockito.*;
 class GuardianLinkControllerTest {
     private static final String LINK_ID = "00000000-0000-0000-0000-000000000001";
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final GuardianLinkController controller = new GuardianLinkController(jdbc);
+    private final AuditService audit = mock(AuditService.class);
+    private final GuardianLinkController controller = new GuardianLinkController(jdbc, audit);
 
     @Test
     void rejectsSelfLinkBeforeWriting() {
@@ -67,6 +69,8 @@ class GuardianLinkControllerTest {
         assertEquals("PENDING_LEARNER", result.status());
         verify(jdbc).update(contains("GUARDIAN_CONSENT_AT"), eq("PENDING_LEARNER"), eq(LINK_ID));
         verify(jdbc).update(contains("SCHOOL_GUARDIAN_LINK_AUDIT"), any(Object[].class));
+        verify(audit).record("guardian-1", "GUARDIAN_LINK_GUARDIAN_ACCEPTED", "GUARDIAN_LINK",
+                LINK_ID, "SUCCESS", null, "transition=GUARDIAN_ACCEPTED");
     }
 
     @Test
