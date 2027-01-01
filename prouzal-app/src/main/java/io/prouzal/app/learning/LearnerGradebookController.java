@@ -23,7 +23,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/me/gradebook")
-@PreAuthorize("isAuthenticated()")
+@PreAuthorize("hasRole('LEARNER')")
 public class LearnerGradebookController {
     private static final int ORACLE_IN_LIMIT = 900;
 

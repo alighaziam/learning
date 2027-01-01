@@ -21,7 +21,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/me/attendance")
-@PreAuthorize("isAuthenticated()")
+@PreAuthorize("hasRole('LEARNER')")
 public class LearnerAttendanceController {
     private static final int ORACLE_IN_LIMIT = 900;
 

@@ -1,5 +1,6 @@
 package io.prouzal.app.learning;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -15,6 +16,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/me/learning")
+@PreAuthorize("hasRole('LEARNER')")
 public class LearnerClassroomOfferingController {
     private final JdbcTemplate jdbc;
 

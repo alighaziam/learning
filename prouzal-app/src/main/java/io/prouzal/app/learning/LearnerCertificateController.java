@@ -26,7 +26,7 @@ public class LearnerCertificateController {
     }
 
     @GetMapping("/api/v1/me/certificates")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('LEARNER')")
     public List<CertificateResponse> mine(JwtAuthenticationToken authentication) {
         String subject = subject(authentication);
         return jdbc.query("""
@@ -42,7 +42,7 @@ public class LearnerCertificateController {
 
     @PostMapping("/api/v1/me/certificates/enrollments/{enrollmentId}")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasRole('LEARNER')")
     @Transactional
     public CertificateResponse issue(@PathVariable String enrollmentId,
                                      JwtAuthenticationToken authentication) {
