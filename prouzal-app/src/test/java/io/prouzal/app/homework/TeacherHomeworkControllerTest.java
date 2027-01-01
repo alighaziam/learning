@@ -2,6 +2,7 @@ package io.prouzal.app.homework;
 
 import io.prouzal.catalog.application.CourseCatalogService;
 import io.prouzal.notification.application.NotificationCommandService;
+import io.prouzal.kernel.audit.AuditService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,7 +23,8 @@ class TeacherHomeworkControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final CourseCatalogService courses = mock(CourseCatalogService.class);
     private final NotificationCommandService notifications = mock(NotificationCommandService.class);
-    private final TeacherHomeworkController controller = new TeacherHomeworkController(jdbc, courses, notifications);
+    private final AuditService audit = mock(AuditService.class);
+    private final TeacherHomeworkController controller = new TeacherHomeworkController(jdbc, courses, notifications, audit);
     private final String courseId = UUID.randomUUID().toString();
     private final String homeworkId = UUID.randomUUID().toString();
 
@@ -43,6 +45,8 @@ class TeacherHomeworkControllerTest {
         verify(jdbc).update(contains("INSERT INTO SCHOOL_HOMEWORK"), any(Object[].class));
         verify(notifications).requestInApp(eq("learner-1"), eq("homework.created"), eq("تکلیف جدید: تمرین اول"),
                 eq("یک تکلیف جدید برای شما ثبت شده است."), startsWith("homework-created:"));
+        verify(audit).record("teacher-1", "TEACHER_HOMEWORK_CREATED", "HOMEWORK", result.id(),
+                "SUCCESS", null, "courseId=" + courseId);
     }
 
     @Test
@@ -134,6 +138,24 @@ class TeacherHomeworkControllerTest {
                         error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verify(jdbc).update(contains("SCHOOL_CLASSROOM_COURSES"), any(Object[].class));
         verify(jdbc, never()).queryForObject(anyString(), any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class));
+    }
+
+    @Test
+    void auditsSuccessfulSubmissionReviewWithoutCopyingScoreOrFeedback() {
+        String submissionId = UUID.randomUUID().toString();
+        var request = new TeacherHomeworkController.ReviewSubmission(new BigDecimal("8"), new BigDecimal("10"), "Private feedback");
+        var expected = new TeacherHomeworkController.Submission(submissionId, "learner-1", "answer",
+                Instant.parse("2027-01-01T00:00:00Z"), new BigDecimal("8"), new BigDecimal("10"),
+                "Private feedback", Instant.parse("2027-01-01T01:00:00Z"), "teacher-1");
+        when(jdbc.update(contains("SCHOOL_CLASSROOM_COURSES"), any(Object[].class))).thenReturn(1);
+        when(jdbc.queryForObject(contains("SELECT ID,LEARNER_SUBJECT"), any(org.springframework.jdbc.core.RowMapper.class),
+                eq(submissionId))).thenReturn(expected);
+
+        var result = controller.review(homeworkId, submissionId, request, authentication("teacher-1"));
+
+        assertThat(result).isSameAs(expected);
+        verify(audit).record("teacher-1", "TEACHER_HOMEWORK_SUBMISSION_REVIEWED", "HOMEWORK_SUBMISSION",
+                submissionId, "SUCCESS", null, "homeworkId=" + homeworkId);
     }
 
     private static JwtAuthenticationToken authentication(String subject) {
