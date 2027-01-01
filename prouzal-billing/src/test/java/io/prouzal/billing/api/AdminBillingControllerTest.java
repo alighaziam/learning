@@ -90,7 +90,7 @@ class AdminBillingControllerTest {
         AdminInvoiceReadAuditRecorder readAudit = mock(AdminInvoiceReadAuditRecorder.class);
         Authentication administrator = mock(Authentication.class);
         when(administrator.getName()).thenReturn("admin-subject");
-        var expected = new PageImpl<>(List.of(), PageRequest.of(2, 15), 0);
+        var expected = new PageImpl<AdminInvoiceQueryService.InvoiceRow>(List.of(), PageRequest.of(2, 15), 0);
         when(queries.search(2, 15, InvoiceStatus.PAID, "private-term")).thenReturn(expected);
         var controller = new AdminBillingController(invoices, queries, mock(AuditService.class), readAudit);
 
