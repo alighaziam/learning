@@ -1,7 +1,11 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
@@ -12,7 +16,24 @@ import static org.mockito.Mockito.*;
 
 class AcademicStructureControllerTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final AcademicStructureController controller = new AcademicStructureController(jdbc);
+    private final AuditService audit = mock(AuditService.class);
+    private final AcademicStructureController controller = new AcademicStructureController(jdbc, audit);
+
+    @AfterEach
+    void clearSecurityContext() { SecurityContextHolder.clearContext(); }
+
+    @Test
+    void auditsAcademicYearCreationWithoutStoringItsTitle() {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("admin-subject", "n/a"));
+        when(jdbc.update(contains("INSERT INTO SCHOOL_ACADEMIC_YEARS"), any(Object[].class))).thenReturn(1);
+
+        var result = controller.createYear(new AcademicStructureController.CreateYear(
+                "۱۴۰۶-۱۴۰۷", LocalDate.of(2027, 9, 1), LocalDate.of(2028, 6, 30)));
+
+        verify(audit).record("admin-subject", "ACADEMIC_YEAR_CREATED", "ACADEMIC_YEAR", result.id(),
+                "SUCCESS", null, "status=PLANNED");
+    }
 
     @Test
     void rejectsAcademicYearWithEndBeforeStart() {
