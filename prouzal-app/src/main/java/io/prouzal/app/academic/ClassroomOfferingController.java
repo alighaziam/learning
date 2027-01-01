@@ -1,11 +1,15 @@
 package io.prouzal.app.academic;
 
+import io.prouzal.kernel.audit.AuditService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -20,10 +24,15 @@ import java.util.UUID;
 @PreAuthorize("hasRole('ADMIN')")
 public class ClassroomOfferingController {
     private final JdbcTemplate jdbc;
+    private final AuditService audit;
 
-    public ClassroomOfferingController(JdbcTemplate jdbc) {
+    @Autowired
+    public ClassroomOfferingController(JdbcTemplate jdbc, AuditService audit) {
         this.jdbc = jdbc;
+        this.audit = audit;
     }
+
+    ClassroomOfferingController(JdbcTemplate jdbc) { this(jdbc, null); }
 
     @GetMapping("/classes/{classId}/offerings")
     public List<ClassroomOffering> offerings(@PathVariable String classId) {
@@ -86,6 +95,8 @@ public class ClassroomOfferingController {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Teacher is already assigned to this active offering");
         }
+        recordAudit(assignedBy, "OFFERING_TEACHER_ASSIGNED", "OFFERING_TEACHER_ASSIGNMENT", id,
+                "offeringId=" + offeringId);
         return new OfferingTeacher(id, offeringId, teacher, startedAt, null, assignedBy);
     }
 
@@ -109,6 +120,17 @@ public class ClassroomOfferingController {
             if (exists == null || exists == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Teacher assignment has already ended");
         }
+        recordAudit(currentActor(), "OFFERING_TEACHER_ASSIGNMENT_ENDED", "OFFERING_TEACHER_ASSIGNMENT",
+                assignmentId, "offeringId=" + offeringId);
+    }
+
+    private String currentActor() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication == null ? null : authentication.getName();
+    }
+
+    private void recordAudit(String actor, String action, String entityType, String entityId, String details) {
+        if (audit != null) audit.record(actor, action, entityType, entityId, "SUCCESS", null, details);
     }
 
     private String activeOfferingClass(String offeringId) {
