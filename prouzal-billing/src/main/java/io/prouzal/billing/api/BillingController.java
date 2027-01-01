@@ -2,11 +2,13 @@ package io.prouzal.billing.api;
 import io.prouzal.billing.api.dto.InvoiceResponse;
 import io.prouzal.billing.application.InvoiceService;
 import io.prouzal.billing.domain.model.InvoiceStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.data.domain.Page;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/me/billing/invoices")
+@PreAuthorize("hasRole('LEARNER')")
 public class BillingController {
  private final InvoiceService service;
  public BillingController(InvoiceService service){this.service=service;}
