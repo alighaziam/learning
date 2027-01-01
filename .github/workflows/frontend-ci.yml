@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   push:
-    branches: [main, "feature/**"]
+    branches: [main, "feature/**", "ci/**"]
     paths:
       - "frontend/prouzal-web/**"
       - ".github/workflows/frontend-ci.yml"
@@ -32,7 +32,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/prouzal-web/package-lock.json
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Build production bundle
         run: npm run build
       - name: Smoke-test production bundle
