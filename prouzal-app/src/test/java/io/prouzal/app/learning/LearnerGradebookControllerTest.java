@@ -70,6 +70,19 @@ class LearnerGradebookControllerTest {
         verifyNoInteractions(jdbc, catalog);
     }
 
+    @Test
+    void auditsEmptyGradebookReadsWithoutPersistingGradesOrCourseDetails() {
+        LearnerGradebookAuditRecorder readAudit = mock(LearnerGradebookAuditRecorder.class);
+        LearnerGradebookController audited = new LearnerGradebookController(
+                jdbc, catalog, assessmentService, readAudit);
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class))).thenReturn(0L);
+
+        var result = audited.getGradebook(null, 3, 10, authentication("learner-123"));
+
+        assertEquals(0, result.totalElements());
+        verify(readAudit).recordRead("learner-123", 3, 10, 0);
+    }
+
     private JwtAuthenticationToken authentication(String subject) {
         Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").subject(subject).build();
         return new JwtAuthenticationToken(jwt);
