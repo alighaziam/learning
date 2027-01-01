@@ -37,7 +37,7 @@ class AdminListsControllerTest {
                 new PageImpl<>(List.of(), PageRequest.of(1, 10), 0);
         when(enrollments.search(1, 10, EnrollmentStatus.ACTIVE, "alice")).thenReturn(expected);
 
-        var result = controller.enrollments(1, 10, EnrollmentStatus.ACTIVE, "alice");
+        var result = controller.enrollments(1, 10, EnrollmentStatus.ACTIVE, "alice", administrator());
 
         assertThat(result).isSameAs(expected);
         verify(enrollments).search(1, 10, EnrollmentStatus.ACTIVE, "alice");
@@ -50,7 +50,7 @@ class AdminListsControllerTest {
                 new PageImpl<>(List.of(), PageRequest.of(2, 25), 0);
         when(notifications.search(2, 25, NotificationStatus.FAILED, "delivery")).thenReturn(expected);
 
-        var result = controller.notifications(2, 25, NotificationStatus.FAILED, "delivery");
+        var result = controller.notifications(2, 25, NotificationStatus.FAILED, "delivery", administrator());
 
         assertThat(result).isSameAs(expected);
         verify(notifications).search(2, 25, NotificationStatus.FAILED, "delivery");
@@ -86,11 +86,43 @@ class AdminListsControllerTest {
                 new PageImpl<>(List.of(), PageRequest.of(0, 50), 0);
         when(invoices.search(0, 50, InvoiceStatus.ISSUED, "INV-")).thenReturn(expected);
 
-        var result = controller.invoices(0, 50, InvoiceStatus.ISSUED, "INV-");
+        var result = controller.invoices(0, 50, InvoiceStatus.ISSUED, "INV-", administrator());
 
         assertThat(result).isSameAs(expected);
         verify(invoices).search(0, 50, InvoiceStatus.ISSUED, "INV-");
         verifyNoInteractions(enrollments, notifications);
+    }
+
+    @Test
+    void auditsSuccessfulAdministrativeListReadsWithoutSearchFilters() {
+        AdminListReadAuditRecorder recorder = mock(AdminListReadAuditRecorder.class);
+        AdminListsController audited = new AdminListsController(enrollments, notifications, invoices,
+                notificationCommands, audit, recorder);
+        var actor = administrator();
+        Page<AdminEnrollmentQueryService.EnrollmentRow> enrollmentPage =
+                new PageImpl<>(List.of(), PageRequest.of(1, 10), 30);
+        Page<AdminNotificationQueryService.NotificationRow> notificationPage =
+                new PageImpl<>(List.of(), PageRequest.of(0, 20), 27);
+        Page<AdminInvoiceQueryService.InvoiceRow> invoicePage =
+                new PageImpl<>(List.of(), PageRequest.of(2, 25), 100);
+        when(enrollments.search(1, 10, EnrollmentStatus.ACTIVE, "private-search"))
+                .thenReturn(enrollmentPage);
+        when(notifications.search(0, 20, NotificationStatus.FAILED, "private-search"))
+                .thenReturn(notificationPage);
+        when(invoices.search(2, 25, InvoiceStatus.ISSUED, "private-search"))
+                .thenReturn(invoicePage);
+
+        audited.enrollments(1, 10, EnrollmentStatus.ACTIVE, "private-search", actor);
+        audited.notifications(0, 20, NotificationStatus.FAILED, "private-search", actor);
+        audited.invoices(2, 25, InvoiceStatus.ISSUED, "private-search", actor);
+
+        verify(recorder).record("admin-subject", "ADMIN_ENROLLMENT_LIST_VIEWED", "ENROLLMENTS", 1, 10, 30);
+        verify(recorder).record("admin-subject", "ADMIN_NOTIFICATION_LIST_VIEWED", "NOTIFICATIONS", 0, 20, 27);
+        verify(recorder).record("admin-subject", "ADMIN_INVOICE_LIST_VIEWED", "INVOICES", 2, 25, 100);
+    }
+
+    private UsernamePasswordAuthenticationToken administrator() {
+        return new UsernamePasswordAuthenticationToken("admin-subject", "n/a");
     }
 
     @Test
