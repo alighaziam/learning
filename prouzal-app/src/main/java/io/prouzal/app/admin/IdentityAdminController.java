@@ -23,24 +23,30 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api/v1/admin/identity")
 @PreAuthorize("hasRole('ADMIN')")
 public class IdentityAdminController {
+    private static final Logger log = LoggerFactory.getLogger(IdentityAdminController.class);
     private final RestClient client;
     private final String realm;
     private final String clientId;
     private final String secret;
+    private final IdentityAdminAuditRecorder auditRecorder;
 
     public IdentityAdminController(@Value("${prouzal.identity.admin-url:http://localhost:8081}") String url,
                                    @Value("${prouzal.identity.realm:prouzal}") String realm,
                                    @Value("${prouzal.identity.client-id:prouzal-admin-service}") String clientId,
-                                   @Value("${prouzal.identity.client-secret:}") String secret) {
+                                   @Value("${prouzal.identity.client-secret:}") String secret,
+                                   IdentityAdminAuditRecorder auditRecorder) {
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000); factory.setReadTimeout(10000);
         this.client = RestClient.builder().baseUrl(url).requestFactory(factory).build();
         this.realm = realm; this.clientId = clientId; this.secret = secret;
+        this.auditRecorder = auditRecorder;
     }
 
     @GetMapping("/users")
@@ -61,28 +67,31 @@ public class IdentityAdminController {
 
     @PutMapping("/users/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void updateUser(@PathVariable String id, @Valid @RequestBody UserDetails request) {
+    public void updateUser(@PathVariable String id, @Valid @RequestBody UserDetails request, JwtAuthenticationToken authentication) {
         User user = requireUser(id);
         var changes = new HashMap<String, Object>();
         changes.put("firstName", request.firstName().trim());
         changes.put("lastName", request.lastName().trim());
         changes.put("email", request.email().trim());
         if (!request.email().trim().equalsIgnoreCase(user.email())) changes.put("emailVerified", false);
-        try {
-            client.put().uri("/admin/realms/{realm}/users/{id}", realm, id)
-                    .headers(headers -> headers.setBearerAuth(token())).contentType(MediaType.APPLICATION_JSON)
-                    .body(changes)
-                    .retrieve().toBodilessEntity();
-        } catch (RestClientException exception) { throw unavailable(); }
+        executeAudited(authentication, "IDENTITY_USER_UPDATE", id, () -> {
+            try {
+                client.put().uri("/admin/realms/{realm}/users/{id}", realm, id)
+                        .headers(headers -> headers.setBearerAuth(token())).contentType(MediaType.APPLICATION_JSON)
+                        .body(changes).retrieve().toBodilessEntity();
+            } catch (RestClientException exception) { throw unavailable(); }
+        });
     }
 
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
-    public void create(@Valid @RequestBody NewUser request) {
+    public void create(@Valid @RequestBody NewUser request, JwtAuthenticationToken authentication) {
         if (request.username().trim().toLowerCase(Locale.ROOT).startsWith("service-account-")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        post("/admin/realms/{realm}/users", Map.of("username", request.username().trim(), "email", request.email().trim(),
-                "firstName", request.firstName().trim(), "lastName", request.lastName().trim(), "enabled", true,
-                "credentials", List.of(Map.of("type", "password", "value", request.password(), "temporary", false))), realm);
+        String operationId = UUID.randomUUID().toString();
+        executeAudited(authentication, "IDENTITY_USER_CREATE", operationId, () ->
+                post("/admin/realms/{realm}/users", Map.of("username", request.username().trim(), "email", request.email().trim(),
+                        "firstName", request.firstName().trim(), "lastName", request.lastName().trim(), "enabled", true,
+                        "credentials", List.of(Map.of("type", "password", "value", request.password(), "temporary", false))), realm));
     }
 
     @GetMapping("/roles")
@@ -90,10 +99,10 @@ public class IdentityAdminController {
 
     @PostMapping("/roles")
     @ResponseStatus(HttpStatus.CREATED)
-    public void createRole(@Valid @RequestBody RoleRequest request) {
+    public void createRole(@Valid @RequestBody RoleRequest request, JwtAuthenticationToken authentication) {
         if (!request.name().matches("[A-Za-z][A-Za-z0-9_-]{0,99}") || request.name().startsWith("default-roles-"))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        post("/admin/realms/{realm}/roles", Map.of("name", request.name()), realm);
+        executeAudited(authentication, "IDENTITY_ROLE_CREATE", request.name(), () -> post("/admin/realms/{realm}/roles", Map.of("name", request.name()), realm));
     }
 
     @PatchMapping("/users/{id}/enabled")
@@ -101,9 +110,11 @@ public class IdentityAdminController {
     public void setEnabled(@PathVariable String id, @Valid @RequestBody EnableRequest request, JwtAuthenticationToken authentication) {
         requireUser(id);
         if (!request.enabled() && authentication.getToken().getSubject().equals(id)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        try { client.put().uri("/admin/realms/{realm}/users/{id}", realm, id).headers(headers -> headers.setBearerAuth(token()))
-                .contentType(MediaType.APPLICATION_JSON).body(Map.of("enabled", request.enabled())).retrieve().toBodilessEntity(); }
-        catch (RestClientException exception) { throw unavailable(); }
+        executeAudited(authentication, request.enabled() ? "IDENTITY_USER_ENABLE" : "IDENTITY_USER_DISABLE", id, () -> {
+            try { client.put().uri("/admin/realms/{realm}/users/{id}", realm, id).headers(headers -> headers.setBearerAuth(token()))
+                    .contentType(MediaType.APPLICATION_JSON).body(Map.of("enabled", request.enabled())).retrieve().toBodilessEntity(); }
+            catch (RestClientException exception) { throw unavailable(); }
+        });
     }
 
     @GetMapping("/users/{id}/roles")
@@ -113,30 +124,59 @@ public class IdentityAdminController {
 
     @PutMapping("/users/{id}/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void resetPassword(@PathVariable String id, @Valid @RequestBody PasswordRequest request) {
+    public void resetPassword(@PathVariable String id, @Valid @RequestBody PasswordRequest request, JwtAuthenticationToken authentication) {
         requireUser(id);
-        try {
-            client.put().uri("/admin/realms/{realm}/users/{id}/reset-password", realm, id)
-                    .headers(headers -> headers.setBearerAuth(token())).contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("type", "password", "value", request.password(), "temporary", false))
-                    .retrieve().toBodilessEntity();
-            post("/admin/realms/{realm}/users/{id}/logout", Map.of(), realm, id);
-        } catch (RestClientException exception) { throw unavailable(); }
+        executeAudited(authentication, "IDENTITY_USER_PASSWORD_RESET", id, () -> {
+            try {
+                client.put().uri("/admin/realms/{realm}/users/{id}/reset-password", realm, id)
+                        .headers(headers -> headers.setBearerAuth(token())).contentType(MediaType.APPLICATION_JSON)
+                        .body(Map.of("type", "password", "value", request.password(), "temporary", false))
+                        .retrieve().toBodilessEntity();
+                post("/admin/realms/{realm}/users/{id}/logout", Map.of(), realm, id);
+            } catch (RestClientException exception) { throw unavailable(); }
+        });
     }
 
     @PostMapping("/users/{id}/roles")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void addRole(@PathVariable String id, @Valid @RequestBody RoleRequest request) {
-        requireUser(id); Role role = role(request.name()); post("/admin/realms/{realm}/users/{id}/role-mappings/realm", List.of(role), realm, id);
+    public void addRole(@PathVariable String id, @Valid @RequestBody RoleRequest request, JwtAuthenticationToken authentication) {
+        requireUser(id); Role role = role(request.name());
+        executeAudited(authentication, "IDENTITY_USER_ROLE_ADD", id, () -> post("/admin/realms/{realm}/users/{id}/role-mappings/realm", List.of(role), realm, id));
     }
 
     @DeleteMapping("/users/{id}/roles/{name}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removeRole(@PathVariable String id, @PathVariable String name) {
+    public void removeRole(@PathVariable String id, @PathVariable String name, JwtAuthenticationToken authentication) {
         requireUser(id); Role role = role(name);
-        try { client.method(org.springframework.http.HttpMethod.DELETE).uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", realm, id)
-                .headers(headers -> headers.setBearerAuth(token())).contentType(MediaType.APPLICATION_JSON).body(List.of(role)).retrieve().toBodilessEntity(); }
-        catch (RestClientException exception) { throw unavailable(); }
+        executeAudited(authentication, "IDENTITY_USER_ROLE_REMOVE", id, () -> {
+            try { client.method(org.springframework.http.HttpMethod.DELETE).uri("/admin/realms/{realm}/users/{id}/role-mappings/realm", realm, id)
+                    .headers(headers -> headers.setBearerAuth(token())).contentType(MediaType.APPLICATION_JSON).body(List.of(role)).retrieve().toBodilessEntity(); }
+            catch (RestClientException exception) { throw unavailable(); }
+        });
+    }
+
+
+    private void executeAudited(JwtAuthenticationToken authentication, String action, String entityId, Runnable externalOperation) {
+        String actor = authentication.getToken().getSubject();
+        auditRecorder.recordIntent(actor, action, entityId);
+        try {
+            externalOperation.run();
+        } catch (RuntimeException exception) {
+            try {
+                auditRecorder.recordOutcome(actor, action, entityId, false);
+            } catch (RuntimeException auditException) {
+                exception.addSuppressed(auditException);
+                log.error("Unable to persist identity administration failure outcome for action {}", action, auditException);
+            }
+            throw exception;
+        }
+        try {
+            auditRecorder.recordOutcome(actor, action, entityId, true);
+        } catch (RuntimeException auditException) {
+            // The committed intent remains as a reconciliation signal. Do not
+            // report failure to the caller after the external side effect succeeded.
+            log.error("Identity administration succeeded but its audit outcome is pending reconciliation for action {}", action, auditException);
+        }
     }
 
     private User requireUser(String id) {
