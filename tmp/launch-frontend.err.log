@@ -1,7 +1,0 @@
-▲ [WARNING] NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. [plugin angular-compiler]
-
-    src/app/pages/my-assessments.component.ts:38:413:
-      38 │ ...p>@if(question.type === 'ESSAY'){<textarea rows="5" maxlength="...
-         ╵                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-
