@@ -277,7 +277,7 @@ public class OnlineClassController {
     }
 
     @PostMapping("/online-sessions/{sessionId}/join")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('TEACHER', 'LEARNER')")
     @Transactional
     public JoinResponse join(@PathVariable String sessionId, @RequestParam(required = false) String breakoutId,
                              JwtAuthenticationToken authentication) {
@@ -312,7 +312,7 @@ public class OnlineClassController {
     }
 
     @PostMapping("/online-sessions/{sessionId}/heartbeat")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('TEACHER', 'LEARNER')")
     @ResponseStatus(NO_CONTENT)
     public void heartbeat(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
         validateId(sessionId);
@@ -323,7 +323,7 @@ public class OnlineClassController {
     }
 
     @PostMapping("/online-sessions/{sessionId}/leave")
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyRole('TEACHER', 'LEARNER')")
     @ResponseStatus(NO_CONTENT)
     public void leave(@PathVariable String sessionId, JwtAuthenticationToken authentication) {
         validateId(sessionId);
