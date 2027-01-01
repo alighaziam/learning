@@ -3,6 +3,7 @@ package io.prouzal.app.admin;
 import io.prouzal.billing.application.AdminInvoiceQueryService;
 import io.prouzal.billing.domain.model.InvoiceStatus;
 import io.prouzal.learning.application.AdminEnrollmentQueryService;
+import io.prouzal.kernel.audit.AuditService;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.notification.application.AdminNotificationQueryService;
 import io.prouzal.notification.application.NotificationCommandService;
@@ -13,6 +14,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,15 +38,18 @@ public class AdminListsController {
     private final AdminNotificationQueryService notifications;
     private final NotificationCommandService notificationCommands;
     private final AdminInvoiceQueryService invoices;
+    private final AuditService audit;
 
     public AdminListsController(AdminEnrollmentQueryService enrollments,
                                 AdminNotificationQueryService notifications,
                                 AdminInvoiceQueryService invoices,
-                                NotificationCommandService notificationCommands) {
+                                NotificationCommandService notificationCommands,
+                                AuditService audit) {
         this.enrollments = enrollments;
         this.notifications = notifications;
         this.invoices = invoices;
         this.notificationCommands = notificationCommands;
+        this.audit = audit;
     }
 
     @GetMapping("/enrollments")
@@ -68,9 +73,11 @@ public class AdminListsController {
     @PostMapping("/notifications/{id}/retry")
     @Transactional
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void retryNotification(@PathVariable String id) {
+    public void retryNotification(@PathVariable String id, Authentication authentication) {
         try {
             notificationCommands.retryTerminalFailure(id);
+            audit.record(authentication.getName(), "NOTIFICATION_MANUAL_RETRY", "NOTIFICATION",
+                    id, "SUCCESS", null, "Manual retry requested by administrator");
         } catch (NoSuchElementException exception) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found", exception);
         } catch (IllegalStateException exception) {
