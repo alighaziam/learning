@@ -93,6 +93,34 @@ class MyNotificationControllerTest {
         assertEquals(401, error.getStatusCode().value());
     }
 
+    @Test
+    void auditsSuccessfulInboxReadsWithoutRecordingNotificationPayload() {
+        NotificationInboxAuditRecorder recorder = mock(NotificationInboxAuditRecorder.class);
+        MyNotificationController audited = new MyNotificationController(notifications, recorder);
+        var page = new NotificationInboxService.NotificationPage(List.of(), 0, 20, 4, 1, 2);
+        when(notifications.list(SUBJECT, 0, 20, false)).thenReturn(page);
+
+        assertSame(page, audited.list(0, 20, false, authentication(SUBJECT)));
+
+        verify(recorder).record(SUBJECT, "NOTIFICATION_INBOX_VIEWED", "inbox-list", 4);
+    }
+
+    @Test
+    void auditsSuccessfulMarkReadAndMarkAllReadActions() {
+        NotificationInboxAuditRecorder recorder = mock(NotificationInboxAuditRecorder.class);
+        MyNotificationController audited = new MyNotificationController(notifications, recorder);
+        var item = new NotificationInboxService.NotificationItem("notification-9", "IN_APP",
+                "reminder", "{\"private\":true}", "READ", Instant.now(), Instant.now(), Instant.now());
+        when(notifications.markRead("notification-9", SUBJECT)).thenReturn(item);
+        when(notifications.markAllRead(SUBJECT)).thenReturn(3);
+
+        assertSame(item, audited.markRead("notification-9", authentication(SUBJECT)));
+        assertEquals(3, audited.markAllRead(authentication(SUBJECT)));
+
+        verify(recorder).record(SUBJECT, "NOTIFICATION_MARKED_READ", "notification-9", 1);
+        verify(recorder).record(SUBJECT, "NOTIFICATIONS_MARKED_ALL_READ", "inbox-all", 3);
+    }
+
     private JwtAuthenticationToken authentication(String subject) {
         Jwt jwt = Jwt.withTokenValue("test-token").header("alg", "none").subject(subject).build();
         return new JwtAuthenticationToken(jwt);

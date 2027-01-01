@@ -1,6 +1,8 @@
 package io.prouzal.app.notification;
 
 import io.prouzal.notification.application.NotificationInboxService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpStatus;
@@ -18,9 +20,17 @@ import java.util.NoSuchElementException;
 @PreAuthorize("isAuthenticated()")
 public class MyNotificationController {
     private final NotificationInboxService notifications;
+    private final NotificationInboxAuditRecorder auditRecorder;
+    private static final Logger log = LoggerFactory.getLogger(MyNotificationController.class);
 
     public MyNotificationController(NotificationInboxService notifications) {
+        this(notifications, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public MyNotificationController(NotificationInboxService notifications, NotificationInboxAuditRecorder auditRecorder) {
         this.notifications = notifications;
+        this.auditRecorder = auditRecorder;
     }
 
     @GetMapping
@@ -30,7 +40,10 @@ public class MyNotificationController {
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             JwtAuthenticationToken authentication) {
         try {
-            return notifications.list(subject(authentication), page, size, unreadOnly);
+            String actor = subject(authentication);
+            NotificationInboxService.NotificationPage result = notifications.list(actor, page, size, unreadOnly);
+            recordRead(actor, "NOTIFICATION_INBOX_VIEWED", "inbox-list", result.totalElements());
+            return result;
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
@@ -40,7 +53,10 @@ public class MyNotificationController {
     public NotificationInboxService.NotificationItem markRead(
             @PathVariable String id, JwtAuthenticationToken authentication) {
         try {
-            return notifications.markRead(id, subject(authentication));
+            String actor = subject(authentication);
+            NotificationInboxService.NotificationItem result = notifications.markRead(id, actor);
+            recordRead(actor, "NOTIFICATION_MARKED_READ", id, 1);
+            return result;
         } catch (NoSuchElementException ex) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, ex.getMessage(), ex);
         } catch (IllegalStateException ex) {
@@ -53,9 +69,22 @@ public class MyNotificationController {
     @PatchMapping("/read-all")
     public int markAllRead(JwtAuthenticationToken authentication) {
         try {
-            return notifications.markAllRead(subject(authentication));
+            String actor = subject(authentication);
+            int updated = notifications.markAllRead(actor);
+            recordRead(actor, "NOTIFICATIONS_MARKED_ALL_READ", "inbox-all", updated);
+            return updated;
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, ex.getMessage(), ex);
+        }
+    }
+
+    private void recordRead(String actor, String action, String scope, long itemCount) {
+        if (auditRecorder == null) return;
+        try {
+            auditRecorder.record(actor, action, scope, itemCount);
+        } catch (RuntimeException exception) {
+            // Notification operations have already completed; audit failure must not change their outcome.
+            log.error("Unable to persist notification inbox audit event", exception);
         }
     }
 
