@@ -5,6 +5,7 @@ import io.prouzal.billing.domain.model.InvoiceStatus;
 import io.prouzal.billing.infrastructure.persistence.entity.InvoiceEntity;
 import io.prouzal.billing.infrastructure.persistence.repository.InvoiceRepository;
 import io.prouzal.learning.application.AdminEnrollmentQueryService;
+import io.prouzal.kernel.audit.AuditService;
 import io.prouzal.learning.domain.model.EnrollmentStatus;
 import io.prouzal.learning.infrastructure.persistence.entity.EnrollmentEntity;
 import io.prouzal.learning.infrastructure.persistence.repository.EnrollmentRepository;
@@ -40,7 +41,7 @@ class AdminListsIntegrationTest {
 
     private AdminListsController controller() {
         return new AdminListsController(new AdminEnrollmentQueryService(enrollments),
-                new AdminNotificationQueryService(notifications), new AdminInvoiceQueryService(invoices), mock(NotificationCommandService.class));
+                new AdminNotificationQueryService(notifications), new AdminInvoiceQueryService(invoices), mock(NotificationCommandService.class), mock(AuditService.class));
     }
 
     @Test
