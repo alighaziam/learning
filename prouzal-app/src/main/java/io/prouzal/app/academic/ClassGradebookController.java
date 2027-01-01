@@ -2,9 +2,11 @@ package io.prouzal.app.academic;
 
 import io.prouzal.assessment.api.dto.TeacherAssessmentGradeSummary;
 import io.prouzal.assessment.application.AssessmentService;
+import io.prouzal.kernel.audit.AuditService;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,20 +25,26 @@ import java.util.stream.Collectors;
 public class ClassGradebookController {
     private final JdbcTemplate jdbc;
     private final AssessmentService assessments;
+    private final AuditService audit;
 
-    public ClassGradebookController(JdbcTemplate jdbc, AssessmentService assessments) {
+    public ClassGradebookController(JdbcTemplate jdbc, AssessmentService assessments, AuditService audit) {
         this.jdbc = jdbc;
         this.assessments = assessments;
+        this.audit = audit;
     }
 
     @PutMapping("/assessment-attempts/{attemptId}/grade")
+    @Transactional
     public io.prouzal.assessment.api.dto.AttemptResponse gradeAssessmentAttempt(@PathVariable String classId, @PathVariable String attemptId, @jakarta.validation.Valid @RequestBody io.prouzal.assessment.api.dto.GradeAttemptRequest request, JwtAuthenticationToken authentication) {
         validateId(classId);
         String teacher = authentication == null ? null : authentication.getToken().getSubject();
         if (teacher == null || teacher.isBlank()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         Integer authorized = jdbc.queryForObject("SELECT COUNT(*) FROM ASSESSMENT_ATTEMPTS a JOIN ASSESSMENTS ass ON ass.ID=a.ASSESSMENT_ID JOIN SCHOOL_CLASSROOM_COURSES cc ON cc.COURSE_ID=ass.COURSE_ID AND cc.CLASSROOM_ID=? JOIN SCHOOL_CLASSROOM_MEMBERS tm ON tm.CLASSROOM_ID=cc.CLASSROOM_ID AND tm.USER_SUBJECT=? AND tm.MEMBER_ROLE='TEACHER' JOIN SCHOOL_CLASSROOM_MEMBERS lm ON lm.CLASSROOM_ID=cc.CLASSROOM_ID AND lm.USER_SUBJECT=a.LEARNER_SUBJECT AND lm.MEMBER_ROLE='LEARNER' WHERE a.ID=? AND a.STATUS='AWAITING_REVIEW'", Integer.class, classId, teacher, attemptId);
         if (authorized == null || authorized == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return assessments.gradeAttempt(attemptId, request);
+        var graded = assessments.gradeAttempt(attemptId, request);
+        audit.record(teacher, "TEACHER_ASSESSMENT_ATTEMPT_GRADED", "ASSESSMENT_ATTEMPT", attemptId,
+                "SUCCESS", null, "classroomId=" + classId);
+        return graded;
     }
 
     @GetMapping("/pending-assessments")
