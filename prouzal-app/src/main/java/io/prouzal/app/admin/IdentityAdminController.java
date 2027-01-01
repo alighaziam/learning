@@ -63,10 +63,12 @@ public class IdentityAdminController {
     @GetMapping("/users/count")
     public Integer userCount(@RequestParam(defaultValue = "") String q, JwtAuthenticationToken authentication) {
         if (q.length() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        Integer count = executeAuditedRead(authentication, "IDENTITY_USERS_COUNT", REALM_ENTITY,
-                () -> get("/admin/realms/{realm}/users/count?search={search}", new ParameterizedTypeReference<Integer>() {}, realm, q));
-        if (count == null || count < 0) throw unavailable();
-        return count;
+        return executeAuditedRead(authentication, "IDENTITY_USERS_COUNT", REALM_ENTITY, () -> {
+            Integer count = get("/admin/realms/{realm}/users/count?search={search}",
+                    new ParameterizedTypeReference<Integer>() {}, realm, q);
+            if (count == null || count < 0) throw unavailable();
+            return count;
+        });
     }
 
     @PutMapping("/users/{id}")
